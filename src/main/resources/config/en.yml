@@ -133,3 +133,17 @@ ban-words:
   enable: true
   log-to-console: true
   words: "fuck,damn,shit,dog,junk,**"
+
+# NitroWater remote monitoring. Do NOT put an api key here: use `/velochatx remote set <key>`
+# or the VCX_REMOTE_API_KEY environment variable. The instance UUID is generated and persisted
+# by the plugin; there is intentionally no remote.instance-id option.
+remote:
+  enable: false
+  endpoint: "" # site root, e.g. https://n.example.com or http://127.0.0.1:8080; /api/public/instance is built in (legacy full-path values still work)
+  heartbeat-interval: 30000 # ms, N enforces a 5s minimum
+  report-interval: 5000 # fallback when N does not advertise an interval
+  sse-ping: 20000 # server comment ping hint, ms
+  payload-limit: 2048 # status data UTF-8 bytes, N rejects anything larger
+  tls:
+    verify: true # disable only for local debugging
+  queue-limit: 200 # max command-result outbox rows

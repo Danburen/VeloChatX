@@ -5,6 +5,8 @@ import org.nitrowater.velochatx.domain.broadcast.BroadcastEntryConfigMigration;
 import org.nitrowater.velochatx.domain.broadcast.BroadcastService;
 import org.nitrowater.velochatx.domain.broadcast.BroadcastServiceImpl;
 import org.nitrowater.velochatx.domain.channel.ChannelService;
+import com.google.gson.JsonObject;
+import org.nitrowater.velochatx.domain.remote.*;
 import org.nitrowater.velochatx.domain.channel.ChannelServiceImpl;
 import org.nitrowater.velochatx.domain.chat.ChatService;
 import org.nitrowater.velochatx.domain.chat.ChatServiceImpl;
@@ -18,6 +20,7 @@ import org.nitrowater.velochatx.domain.tablist.TabListService;
 import org.nitrowater.velochatx.domain.tablist.TabListServiceImpl;
 import org.nitrowater.velochatx.mapper.migration.V001__CreatePlayerTables;
 import org.nitrowater.velochatx.mapper.migration.V002__CreateIgnoreRejectTables;
+import org.nitrowater.velochatx.mapper.migration.V003__CreateRemoteTables;
 import org.nitrowater.waterapi.domain.infra.io.database.Database;
 import org.nitrowater.waterapi.domain.infra.io.database.H2DataBase;
 import org.nitrowater.waterapi.domain.infra.io.database.migration.MigrationManager;
@@ -40,6 +43,7 @@ import java.io.File;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -67,6 +71,8 @@ public class ServiceFactory {
     private final CommandRegistrar commandRegistrar;
     private final CommandHelper commandHelper;
     private final DiagnosticsService diagnosticsService;
+    private final RemoteCredentialService remoteCredentialService;
+    private final RemoteClient remoteClient;
 
     @Getter
     private final PlayerActionService playerActionService;
@@ -146,6 +152,52 @@ public class ServiceFactory {
                 kernel
         );
 
+        // Remote monitoring: credential + instance UUID in H2, AES-GCM keystore in the data
+        // folder, durable result outbox, and an explicitly whitelisted RPC surface.
+        RemoteSecretCodec secretCodec;
+        try {
+            secretCodec = new RemoteSecretCodec(dataFolder);
+        } catch (Exception e) {
+            loggerService.warning("Remote keystore unavailable; stored credentials cannot be decrypted: "
+                    + e.getMessage());
+            byte[] fallback = new byte[32];
+            new java.security.SecureRandom().nextBytes(fallback);
+            try {
+                secretCodec = new RemoteSecretCodec(fallback);
+            } catch (java.security.GeneralSecurityException impossible) {
+                throw new IllegalStateException("AES unavailable", impossible);
+            }
+        }
+        this.remoteCredentialService = new RemoteCredentialService(
+                mainConfig, new RemoteCredentialRepository(database), secretCodec);
+        RemoteEventQueue remoteOutbox = new RemoteEventQueue(database);
+        RpcRegistry remoteRpc = new RpcRegistry(new RemoteRpcActions(
+                diagnosticsService, wProxyServer, actionService, scheduler, () -> {
+                    try {
+                        reloadAll();
+                    } catch (java.io.IOException e) {
+                        loggerService.warning("Remote reload failed: " + e.getMessage());
+                    }
+                }));
+        Supplier<JsonObject> statusSupplier = () -> {
+            StatusSnapshot snapshot = diagnosticsService.snapshot();
+            JsonObject data = RemoteJson.object();
+            data.addProperty("onlinePlayers", wProxyServer.getAllOnlinePlayers().size());
+            data.addProperty("servers", snapshot.getServerOnline());
+            data.addProperty("declaredServers", snapshot.getServerBound());
+            data.addProperty("channels", snapshot.getChannelCount());
+            data.addProperty("broadcasts", snapshot.getBroadcastMessageTotal());
+            return data;
+        };
+        String pluginVersion = kernel.getPluginContext().getMeta().getVersion();
+        com.velocitypowered.api.proxy.ProxyServer nativeProxy = wProxyServer.toNative();
+        String proxyVersion = String.valueOf(nativeProxy.getVersion());
+        this.remoteClient = new RemoteClient(
+                remoteCredentialService,
+                new JdkRemoteTransport(remoteCredentialService.endpoint(),
+                        remoteCredentialService::apiKey, remoteCredentialService.tlsVerify()),
+                remoteOutbox, remoteRpc, loggerService, statusSupplier, pluginVersion, proxyVersion);
+
         placeholderService.registerContributors(
                 serverService,
                 channelService,
@@ -171,9 +223,12 @@ public class ServiceFactory {
     public void startSchedulers() {
         broadcastService.startScheduler();
         tabListService.startConsumer();
+        remoteClient.start();
     }
 
     public void stopSchedulers() {
+        // Remote goes first: stop SSE / heartbeat before other scheduled work is cancelled.
+        remoteClient.pause();
         broadcastService.stopScheduler();
         tabListService.stopConsumer();
         scheduler.cancelAll();
@@ -181,7 +236,8 @@ public class ServiceFactory {
 
     /**
      * Reload hook: broadcast / tab-list intervals are captured when their tasks are
-     * registered, so a config reload alone does not reschedule them.
+     * registered, so a config reload alone does not reschedule them. Remote config
+     * changes take effect on the next heartbeat/status tick.
      */
     private void restartSchedulers() {
         stopSchedulers();
@@ -190,6 +246,7 @@ public class ServiceFactory {
 
     public void close() {
         stopSchedulers();
+        remoteClient.stop(); // flush the outbox before H2 is closed
         database.close();
     }
 
@@ -201,7 +258,8 @@ public class ServiceFactory {
         MigrationManager migrationManager = new MigrationManager(db,
                 List.of(
                         new V001__CreatePlayerTables(),
-                        new V002__CreateIgnoreRejectTables()
+                        new V002__CreateIgnoreRejectTables(),
+                        new V003__CreateRemoteTables()
                 ),
                 loggerService
         );

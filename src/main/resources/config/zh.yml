@@ -137,3 +137,17 @@ ban-words:
   enable: true
   log-to-console: true
   words: "操,干,日,狗,垃圾,傻逼"
+
+# NitroWater 远程监控。不要把密钥写在这里：请使用 `/velochatx remote set <key>`
+# 或环境变量 VCX_REMOTE_API_KEY。实例 UUID 由插件自行生成并持久化，
+# 因此刻意不提供 remote.instance-id 配置项。
+remote:
+  enable: false
+  endpoint: "" # 站点根地址，例如 https://n.example.com 或 http://127.0.0.1:8080；/api/public/instance 由插件内置，旧配置填完整路径也可
+  heartbeat-interval: 30000 # 毫秒，N 侧最快 5s
+  report-interval: 5000 # N 未下发间隔时的兜底值
+  sse-ping: 20000 # 服务端注释心跳提示，毫秒
+  payload-limit: 2048 # status data 的 UTF-8 字节上限，超限会被 N 拒绝
+  tls:
+    verify: true # 仅本地调试时可关闭
+  queue-limit: 200 # 命令结果 outbox 行数上限

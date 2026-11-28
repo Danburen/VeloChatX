@@ -51,7 +51,17 @@ public enum VeloChatXSystemMessage implements MessageTemplate {
     BINDING_LEGACY_HINT("binding-legacy-hint"),
     STATUS_BINDING_TITLE("status-binding-title"),
     STATUS_BINDING_ENTRY("status-binding-entry"),
-    STATUS_BINDING_ISSUES("status-binding-issues");
+    STATUS_BINDING_ISSUES("status-binding-issues"),
+    // Remote monitoring (/velochatx remote)
+    REMOTE_COMMAND_FORMAT("remote-command-format-message"),
+    REMOTE_STATUS_TITLE("remote-status-title"),
+    REMOTE_STATUS_LINE("remote-status-line"),
+    REMOTE_STATUS_DETAIL_LINE("remote-status-detail-line"),
+    REMOTE_SET_SUCCESS("remote-set-success"),
+    REMOTE_SET_FAILURE("remote-set-failure"),
+    REMOTE_CONNECTED("remote-connected"),
+    REMOTE_DISCONNECTED("remote-disconnected"),
+    REMOTE_DISABLED("remote-disabled");
 
     private final String key;
 

@@ -8,6 +8,8 @@ import org.nitrowater.waterapi.domain.spi.CommandNode;
 import org.nitrowater.waterapi.domain.spi.CommandSource;
 import org.nitrowater.waterapi.plugin.PluginContext;
 import org.nitrowater.velochatx.domain.player.PlayerService;
+import org.nitrowater.velochatx.domain.remote.RemoteClient;
+import org.nitrowater.velochatx.domain.remote.RemoteCredentialService;
 import org.nitrowater.velochatx.domain.shared.BindingDiagnostics;
 import org.nitrowater.velochatx.domain.shared.CommandHelper;
 import org.nitrowater.velochatx.domain.shared.DiagnosticsService;
@@ -38,6 +40,7 @@ public class ControlCommandHandler implements CommandHandler {
     private static final List<String> BLOCK_ACTIONS = List.of("block", "unblock");
     private static final List<String> CONFIG_FILES = List.of("config", "message", "broadcast");
     private static final List<String> CONFIG_ACTIONS = List.of("reload", "update", "diff", "migrate");
+    private static final List<String> REMOTE_ACTIONS = List.of("set", "status", "connect", "disconnect");
     /** Valid config targets for the third token: a managed file name or {@code all}. */
     private static final List<String> CONFIG_TARGETS =
             Stream.concat(CONFIG_FILES.stream(), Stream.of("all")).toList();
@@ -79,6 +82,7 @@ public class ControlCommandHandler implements CommandHandler {
         root.child(child("reload", CommandNode.Access.ADMIN, false));
         root.child(child("show-channel-info", CommandNode.Access.ADMIN, false));
         root.child(child("status", CommandNode.Access.ADMIN, false));
+        root.child(child("remote", CommandNode.Access.ADMIN, false));
         root.child(child("placeholder", CommandNode.Access.ADMIN, true));
         root.child(child("on", CommandNode.Access.PLAYER, true));
         root.child(child("off", CommandNode.Access.PLAYER, true));
@@ -118,6 +122,7 @@ public class ControlCommandHandler implements CommandHandler {
                 case "help" -> VeloChatXSystemMessage.HELP_COMMAND_FORMAT;
                 case "show-channel-info" -> VeloChatXSystemMessage.SHOW_CHANNEL_INFO_COMMAND_FORMAT;
                 case "status" -> VeloChatXSystemMessage.STATUS_COMMAND_FORMAT;
+                case "remote" -> VeloChatXSystemMessage.REMOTE_COMMAND_FORMAT;
                 case "placeholder" -> VeloChatXSystemMessage.PLACEHOLDER_COMMAND_FORMAT;
                 case "config" -> VeloChatXSystemMessage.CONFIG_COMMAND_FORMAT;
                 case "reload" -> VeloChatXSystemMessage.RELOAD_COMMAND_FORMAT;
@@ -188,6 +193,73 @@ public class ControlCommandHandler implements CommandHandler {
             }
         }
         return true;
+    }
+
+    /**
+     * {@code /velochatx remote <set|status|connect|disconnect>}. The api key is accepted as an
+     * argument but never echoed: status and logs only show {@code nw_live_****<last4>}.
+     */
+    private boolean handleRemote(CommandSource source, String[] args) {
+        RemoteClient client = serviceFactory.getRemoteClient();
+        RemoteCredentialService credentials = serviceFactory.getRemoteCredentialService();
+        if (args.length < 2) {
+            helper.sendInfo(source, helper.getMessage(
+                    VeloChatXSystemMessage.REMOTE_COMMAND_FORMAT, source));
+            return true;
+        }
+        switch (args[1].toLowerCase(Locale.ROOT)) {
+            case "set" -> {
+                if (args.length != 3) {
+                    helper.sendError(source, VeloChatXCustomMessage.INCORRECT_COMMAND_ARGUMENTS);
+                    helper.sendInfo(source, helper.getMessage(
+                            VeloChatXSystemMessage.REMOTE_COMMAND_FORMAT, source));
+                    return false;
+                }
+                try {
+                    credentials.setKey(args[2]);
+                } catch (IllegalArgumentException e) {
+                    helper.sendError(source, VeloChatXSystemMessage.REMOTE_SET_FAILURE);
+                    return false;
+                }
+                helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.REMOTE_SET_SUCCESS,
+                        source, credentials.instanceId().orElse("<none>")));
+                client.start();
+                return true;
+            }
+            case "status" -> {
+                RemoteClient.RemoteStatusInfo info = client.statusInfo();
+                helper.sendInfo(source, helper.getMessage(
+                        VeloChatXSystemMessage.REMOTE_STATUS_TITLE, source));
+                helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.REMOTE_STATUS_LINE,
+                        source, info.configured(), info.connectionState(), info.key(),
+                        info.instanceId(), info.displayName()));
+                helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.REMOTE_STATUS_DETAIL_LINE,
+                        source, info.viewers(), info.reportIntervalMs(), info.queuedResults(),
+                        info.lastEventId().isEmpty() ? "-" : info.lastEventId(),
+                        info.haltReason().isEmpty() ? "-" : info.haltReason()));
+                return true;
+            }
+            case "connect" -> {
+                if (!credentials.enabled() || !credentials.hasKey()) {
+                    helper.sendError(source, VeloChatXSystemMessage.REMOTE_DISABLED);
+                    return false;
+                }
+                client.start();
+                helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.REMOTE_CONNECTED, source));
+                return true;
+            }
+            case "disconnect" -> {
+                client.pause();
+                helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.REMOTE_DISCONNECTED, source));
+                return true;
+            }
+            default -> {
+                helper.sendError(source, VeloChatXCustomMessage.UNKNOWN_COMMAND);
+                helper.sendInfo(source, helper.getMessage(
+                        VeloChatXSystemMessage.REMOTE_COMMAND_FORMAT, source));
+                return false;
+            }
+        }
     }
 
     private boolean handlePlayerCommand(CommandSource source, String subCommand, String[] args) {
@@ -347,6 +419,9 @@ public class ControlCommandHandler implements CommandHandler {
             case "status" -> {
                 return handleStatus(source);
             }
+            case "remote" -> {
+                return handleRemote(source, args);
+            }
             case "placeholder" -> {
                 // The whole tail is the template: `/vcx placeholder hello {player}` must not be
                 // truncated to its first token.
@@ -400,6 +475,13 @@ public class ControlCommandHandler implements CommandHandler {
                 default -> List.of();
             };
         }
+        // /<cmd> remote <set <key>|status|connect|disconnect>
+        CommandNode remoteNode = root.getChild("remote");
+        if (args.length == 2 && subCommand.equals("remote")
+                && remoteNode != null && source.hasAnyPermission(remoteNode.getPermissions())) {
+            return REMOTE_ACTIONS;
+        }
+
         CommandNode blockNode = BLOCK_ACTIONS.contains(subCommand) ? root.getChild(subCommand) : null;
         if (args.length == 2 && blockNode != null
                 && source.isPlayer() && source.hasAnyPermission(blockNode.getPermissions())) {

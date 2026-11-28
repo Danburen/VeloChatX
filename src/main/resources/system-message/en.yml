@@ -48,3 +48,14 @@ binding-legacy-hint: "§eLegacy server bindings (server-display.display / channe
 status-binding-title: "§7Server binding (§f%d§7):§r"
 status-binding-entry: "  %s : %s"
 status-binding-issues: "§7Binding issues: §f%d §7(§c%d warning§7)§r"
+
+# Remote monitoring (/velochatx remote)
+remote-command-format-message: "§6/velochatx remote <set <key>|status|connect|disconnect>§r - §4Manage NitroWater remote monitoring (key is never echoed)§r"
+remote-status-title: "§6VeloChatX remote monitoring:§r"
+remote-status-line: "  §7enabled: §f%s§7 | state: §f%s§7 | key: §f%s§7 | instance: §f%s§7 | name: §f%s§r"
+remote-status-detail-line: "  §7viewers: §f%d§7 | report interval: §f%dms§7 | queued results: §f%d§7 | last event: §f%s§7 | halt: §f%s§r"
+remote-set-success: "§aRemote api key stored. Instance id kept: {0}§r"
+remote-set-failure: "§cInvalid api key: expected nw_live_ followed by 43 base64url characters. Nothing was changed.§r"
+remote-connected: "§aRemote monitoring connecting.§r"
+remote-disconnected: "§eRemote monitoring disconnected; no further outbound requests.§r"
+remote-disabled: "§cRemote monitoring is disabled (remote.enable=false or no api key).§r"
