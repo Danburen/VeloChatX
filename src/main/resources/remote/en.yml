@@ -1,0 +1,11 @@
+# VeloChatX remote monitoring (NitroWater)
+# Version of this file; normally leave it unchanged (used by update checks).
+config-version: 2.1.0
+
+# Connect to remote monitoring automatically on proxy startup. Off by default.
+enable: false
+
+# Site root, e.g. https://n.example.com or http://127.0.0.1:8080.
+# /api/public/instance is built in; do not paste the full endpoint path.
+# Do NOT put the api key here: use `/velochatx remote set <key>` or VCX_REMOTE_API_KEY.
+endpoint: ""

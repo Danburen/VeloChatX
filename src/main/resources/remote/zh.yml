@@ -1,0 +1,11 @@
+# VeloChatX 远程监控配置（NitroWater）
+# 此文件的版本，通常不需要改变，检测更新需要用到
+config-version: 2.1.0
+
+# 是否随代理启动自动连接远程监控。默认关闭。
+enable: false
+
+# 站点根地址，例如 https://n.example.com 或 http://127.0.0.1:8080
+# /api/public/instance 由插件内置，无需填写完整接口路径。
+# 注意：密钥不要写在这里，请使用 `/velochatx remote set <密钥>` 或环境变量 VCX_REMOTE_API_KEY。
+endpoint: ""

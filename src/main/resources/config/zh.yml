@@ -72,15 +72,15 @@ server:
     lobby:
       display: "[§d大厅服§r]"
       channels:
-        - login
-    server1:
-      display: "[§3小游戏服§r]"
-      channels:
-        - games
-    server2:
+        - lobby
+    factions:
       display: "[§2生存服§r]"
       channels:
-        - survive
+        - factions
+    minigames:
+      display: "[§3小游戏服§r]"
+      channels:
+        - minigames
 
 # @自 1.4.0 版本加入
 # 为每个服务器分组
@@ -94,21 +94,21 @@ server:
 channels:
   global: true
   channel-list:
-    login:
-      display: "[§6登录频道§r]"
+    lobby:
+      display: "[§6大厅频道§r]"
       welcome:
         enable: true
-        message: "欢迎加入登录频道"
-    games:
-      display: "[§6小游戏频道§r]"
-      welcome:
-        enable: true
-        message: "欢迎加入小游戏频道"
-    survive:
+        message: "欢迎加入大厅频道"
+    factions:
       display: "[§6生存频道§r]"
       welcome:
         enable: true
         message: "欢迎加入生存频道"
+    minigames:
+      display: "[§6小游戏频道§r]"
+      welcome:
+        enable: true
+        message: "欢迎加入小游戏频道"
     # 可以按照以上的格式往下添加多个频道(请注意格式要保持一致)
 
 # 是否在提醒的时候给玩家大屏幕显示标题
@@ -137,17 +137,3 @@ ban-words:
   enable: true
   log-to-console: true
   words: "操,干,日,狗,垃圾,傻逼"
-
-# NitroWater 远程监控。不要把密钥写在这里：请使用 `/velochatx remote set <key>`
-# 或环境变量 VCX_REMOTE_API_KEY。实例 UUID 由插件自行生成并持久化，
-# 因此刻意不提供 remote.instance-id 配置项。
-remote:
-  enable: false
-  endpoint: "" # 站点根地址，例如 https://n.example.com 或 http://127.0.0.1:8080；/api/public/instance 由插件内置，旧配置填完整路径也可
-  heartbeat-interval: 30000 # 毫秒，N 侧最快 5s
-  report-interval: 5000 # N 未下发间隔时的兜底值
-  sse-ping: 20000 # 服务端注释心跳提示，毫秒
-  payload-limit: 2048 # status data 的 UTF-8 字节上限，超限会被 N 拒绝
-  tls:
-    verify: true # 仅本地调试时可关闭
-  queue-limit: 200 # 命令结果 outbox 行数上限

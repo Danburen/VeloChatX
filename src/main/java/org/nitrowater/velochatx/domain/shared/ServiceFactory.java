@@ -93,9 +93,9 @@ public class ServiceFactory {
         // Load configs from kernel
         Config mainConfig = new Config(kernel.getPluginConfigService().getConfigData());
         File dataFolder = kernel.getPluginContext().getDataFolder();
-        // broadcast.yml is self-loaded by BroadcastServiceImpl; hand it the config loader.
-        ConfigLoader broadcastConfigLoader = kernel.getConfigLoader(FileExtension.YML);
-        LocaleConfig broadcastLocale = kernel.getPluginConfigService().getLocaleConfig();
+        // Self-loaded config files.
+        ConfigLoader yamlConfigLoader = kernel.getConfigLoader(FileExtension.YML);
+        LocaleConfig localeConfig = kernel.getPluginConfigService().getLocaleConfig();
         // Infrastructure
         this.scheduler = new VelocitySchedulerService(wProxyServer.toNative(), pluginInstance, loggerService);
         this.database = initDatabase(dataFolder.getAbsolutePath(), loggerService);
@@ -121,8 +121,10 @@ public class ServiceFactory {
                 scheduler, loggerService);
 
         this.broadcastService = new BroadcastServiceImpl(
-                broadcastConfigLoader, broadcastLocale, serverService, channelService, wProxyServer,
+                yamlConfigLoader, localeConfig, serverService, channelService, wProxyServer,
                 placeholderService, actionService, scheduler, loggerService);
+        RemoteConfigService remoteConfigService =
+                new RemoteConfigServiceImpl(yamlConfigLoader, localeConfig, loggerService);
         // Register the services' user-owned config collections (also whitelists them from config
         // diffs / self-update). Must run before Kernel#checkConfigContent().
         this.kernel.getConfigManager().registerSchemas(
@@ -169,7 +171,7 @@ public class ServiceFactory {
             }
         }
         this.remoteCredentialService = new RemoteCredentialService(
-                mainConfig, new RemoteCredentialRepository(database), secretCodec);
+                mainConfig, remoteConfigService, new RemoteCredentialRepository(database), secretCodec);
         RemoteEventQueue remoteOutbox = new RemoteEventQueue(database);
         RpcRegistry remoteRpc = new RpcRegistry(new RemoteRpcActions(
                 diagnosticsService, wProxyServer, actionService, scheduler, () -> {
@@ -196,7 +198,8 @@ public class ServiceFactory {
                 remoteCredentialService,
                 new JdkRemoteTransport(remoteCredentialService.endpoint(),
                         remoteCredentialService::apiKey, remoteCredentialService.tlsVerify()),
-                remoteOutbox, remoteRpc, loggerService, statusSupplier, pluginVersion, proxyVersion);
+                remoteOutbox, remoteRpc, loggerService, statusSupplier, pluginVersion, proxyVersion,
+                template -> kernel.getMessageService().getMessage(template, kernel.getLocale().getLanguage()));
 
         placeholderService.registerContributors(
                 serverService,
@@ -209,7 +212,7 @@ public class ServiceFactory {
                 serverService, chatService, channelService, tabListService, broadcastService
         );
 
-        kernel.registerConfigServices(broadcastService);
+        kernel.registerConfigServices(broadcastService, remoteConfigService);
 
         // Full reload (/<cmd> reload) re-reads configs; restart schedulers so interval
         // changes (broadcast / tab-list) take effect without a restart, and re-run the binding

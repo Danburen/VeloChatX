@@ -9,6 +9,8 @@ public final class RemoteCodes {
     public static final String CONFLICT = "instance_conflict";
     public static final String RATE_LIMITED = "instance_rate_limited";
     public static final String OFFLINE = "instance_offline";
+    /** NitroWater switched the whole instance integration off (503). */
+    public static final String DISABLED = "instance_integration_disabled";
     public static final String NOT_FOUND = "not_found";
     public static final String SUCCESS = "success";
 

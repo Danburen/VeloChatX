@@ -1,6 +1,7 @@
 package org.nitrowater.velochatx.domain.remote;
 
 import com.google.gson.JsonObject;
+import org.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
 import org.nitrowater.waterapi.domain.logger.LoggerService;
 
 import java.io.IOException;
@@ -14,6 +15,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -25,6 +27,9 @@ import java.util.function.Supplier;
  * </p>
  */
 public final class RemoteClient {
+
+    /** The server validates diagnostic version fields with {@code @Size(max = 64)}. */
+    private static final int MAX_VERSION_LENGTH = 64;
 
     private static final long LOOP_TICK_MS = 1_000L;
     private static final long MAX_SSE_BACKOFF_MS = 30_000L;
@@ -42,6 +47,9 @@ public final class RemoteClient {
     private final long startTime = System.currentTimeMillis();
     private final String pluginVersion;
     private final String proxyVersion;
+    private final Function<VeloChatXSystemMessage, String> messageRenderer;
+    /** Test-only payload cap override; <= 0 uses the protocol default. */
+    private final int payloadLimitOverride;
     private final ExecutorService worker;
     private final ExecutorService rpcPool;
 
@@ -50,11 +58,17 @@ public final class RemoteClient {
     private volatile boolean reconnectRequested;
     private volatile boolean running;
     private volatile IOException lastNetworkError;
+    /** A site-wide shutdown is reported once per connection attempt, not once per request path. */
+    private volatile boolean siteDisabledNotified;
+    /** A transport outage warns once when it starts instead of on every retry tick. */
+    private volatile boolean transportDegraded;
 
     public RemoteClient(RemoteCredentialService credentials, RemoteTransport transport,
                         RemoteResultOutbox outbox, RpcRegistry rpc, LoggerService logger,
-                        Supplier<JsonObject> statusSupplier, String pluginVersion, String proxyVersion) {
+                        Supplier<JsonObject> statusSupplier, String pluginVersion, String proxyVersion,
+                        Function<VeloChatXSystemMessage, String> messageRenderer) {
         this(credentials, transport, outbox, rpc, logger, statusSupplier, pluginVersion, proxyVersion,
+                messageRenderer, -1,
                 Executors.newSingleThreadExecutor(runnable -> {
                     Thread thread = new Thread(runnable, "velochatx-remote-worker");
                     thread.setDaemon(true);
@@ -71,6 +85,7 @@ public final class RemoteClient {
     RemoteClient(RemoteCredentialService credentials, RemoteTransport transport,
                  RemoteResultOutbox outbox, RpcRegistry rpc, LoggerService logger,
                  Supplier<JsonObject> statusSupplier, String pluginVersion, String proxyVersion,
+                 Function<VeloChatXSystemMessage, String> messageRenderer, int payloadLimitOverride,
                  ExecutorService worker, ExecutorService rpcPool) {
         this.credentials = credentials;
         this.transport = transport;
@@ -78,10 +93,23 @@ public final class RemoteClient {
         this.rpc = rpc;
         this.logger = logger;
         this.statusSupplier = statusSupplier;
-        this.pluginVersion = pluginVersion == null ? "unknown" : pluginVersion;
-        this.proxyVersion = proxyVersion == null ? "unknown" : proxyVersion;
+        // Velocity's ProxyServer#getVersion()#toString() can carry a long build string; the server
+        // rejects anything over 64 chars for either version field, so clamp here before any request.
+        this.pluginVersion = clampVersion(pluginVersion);
+        this.proxyVersion = clampVersion(proxyVersion);
+        this.messageRenderer = messageRenderer == null ? template -> template.getKey() : messageRenderer;
+        this.payloadLimitOverride = payloadLimitOverride;
         this.worker = worker;
         this.rpcPool = rpcPool;
+    }
+
+    /** Trim to the server's 64-char limit; never emit an empty or oversized diagnostic field. */
+    static String clampVersion(String value) {
+        if (value == null || value.isBlank()) {
+            return "unknown";
+        }
+        String trimmed = value.trim();
+        return trimmed.length() > MAX_VERSION_LENGTH ? trimmed.substring(0, MAX_VERSION_LENGTH) : trimmed;
     }
 
     public boolean isRunning() {
@@ -100,13 +128,32 @@ public final class RemoteClient {
     /** Start (or resume after {@code disconnect}) when config and credential allow it. */
     public void start() {
         if (running) {
+            if (state.isHalted()) {
+                // An explicit reconnect (CLI `remote connect` / a fresh `set`) must re-arm a client
+                // that a fatal server rejection halted; otherwise start() was a no-op forever.
+                state.resume();
+                siteDisabledNotified = false;
+                transportDegraded = false;
+                reconnectRequested = true;
+                logger.info("Remote monitoring reconnecting as " + credentials.maskedKey()
+                        + " / instance " + credentials.instanceId().orElse("<none>"));
+            }
             return;
         }
-        if (!credentials.enabled() || !credentials.hasKey()) {
-            logger.warning("Remote monitoring is disabled (remote.enable=false or no api key).");
+        boolean disabled = !credentials.enabled();
+        boolean missingKey = !credentials.hasKey();
+        boolean missingEndpoint = credentials.endpoint().isEmpty();
+        String reasons = disabledReasons(disabled, missingKey, missingEndpoint);
+        if (!reasons.isEmpty()) {
+            logger.info(renderDisabledMessage(reasons));
+            if (!disabled && missingKey) {
+                logger.info(messageRenderer.apply(VeloChatXSystemMessage.REMOTE_KEY_HINT));
+            }
             return;
         }
         state.resume();
+        siteDisabledNotified = false;
+        transportDegraded = false;
         running = true;
         worker.execute(this::workLoop);
         Thread stream = new Thread(this::sseLoop, "velochatx-remote-sse");
@@ -115,6 +162,45 @@ public final class RemoteClient {
         stream.start();
         logger.info("Remote monitoring connecting as " + credentials.maskedKey()
                 + " / instance " + credentials.instanceId().orElse("<none>"));
+        logger.debug("Remote client started: endpoint={0}, key={1}, instance={2}, "
+                        + "heartbeatInterval={3}ms, reportInterval={4}ms, payloadLimit={5}",
+                credentials.endpoint(), credentials.maskedKey(), credentials.instanceId().orElse("<none>"),
+                credentials.heartbeatInterval(), credentials.reportInterval(),
+                payloadLimitOverride > 0 ? payloadLimitOverride : credentials.payloadLimit());
+    }
+
+    /**
+     * Collect every condition that prevents a connection, in a stable order. Keeping this as a
+     * short reason code makes the otherwise generic "off" log self-explanatory.
+     */
+    private String disabledReasons(boolean disabled, boolean missingKey, boolean missingEndpoint) {
+        StringBuilder reasons = new StringBuilder();
+        if (disabled) {
+            reasons.append("DISABLE");
+        }
+        if (missingKey) {
+            appendReason(reasons, "KEY_EMPTY");
+        }
+        if (missingEndpoint) {
+            appendReason(reasons, "NO_ENDPOINT");
+        }
+        return reasons.toString();
+    }
+
+    private static void appendReason(StringBuilder reasons, String reason) {
+        if (reasons.length() > 0) {
+            reasons.append('/');
+        }
+        reasons.append(reason);
+    }
+
+    private String renderDisabledMessage(String reasons) {
+        String message = messageRenderer.apply(VeloChatXSystemMessage.REMOTE_DISABLED_INFO);
+        try {
+            return String.format(message, reasons);
+        } catch (java.util.IllegalFormatException e) {
+            return message + " (" + reasons + ")";
+        }
     }
 
     /** Stop outbound traffic without shutting the executors down; {@link #start()} can resume. */
@@ -129,6 +215,7 @@ public final class RemoteClient {
         }
         closeActiveSse();
         credentials.markStatus("DISCONNECTED");
+        transportDegraded = false;
         logger.info("Remote monitoring disconnected.");
     }
 
@@ -171,26 +258,39 @@ public final class RemoteClient {
             logger.warning("Remote monitoring has no instance id; refusing to heartbeat.");
             return;
         }
+        long seq = state.nextHeartbeatSeq();
         RemoteDto.HeartbeatReq request = new RemoteDto.HeartbeatReq(
-                1, instanceId, bootId, state.nextHeartbeatSeq(), startTime,
-                pluginVersion, proxyVersion);
+                1, instanceId, bootId, seq, startTime, pluginVersion, proxyVersion);
+        logger.debug("Remote heartbeat #{0} sending: instance={1}, plugin={2}, proxy={3}",
+                seq, instanceId, pluginVersion, proxyVersion);
         try {
             JsonObject data = transport.post("/heartbeat", request);
             state.acceptHeartbeat(data, credentials.reportInterval());
             credentials.updateDisplayName(RemoteJson.string(data, "displayName", ""));
             credentials.markStatus("CONNECTED");
             lastNetworkError = null;
+            transportDegraded = false;
             state.clearConflict();
             state.clearNotFound();
             state.heartbeatSent(System.currentTimeMillis(), credentials.heartbeatInterval());
+            logger.debug("Remote heartbeat #{0} ok: viewers={1}, interval={2}ms, state={3}, displayName={4}",
+                    seq, RemoteJson.number(data, "viewers", 0),
+                    RemoteJson.number(data, "reportIntervalMs", 0),
+                    RemoteJson.string(data, "instanceState", ""),
+                    RemoteJson.string(data, "displayName", ""));
         } catch (RemoteApiException e) {
+            logger.debug("Remote heartbeat #{0} rejected: {1}", seq, e.describe());
             handleError(e, false);
-            if (e.is(RemoteCodes.NOT_FOUND)) {
+            // Advance the schedule for every rejection. Previously only 404 did, so an unknown
+            // server error (e.g. 502 upstream_unavailable) stayed "due" and retried on every
+            // 1s loop tick, flooding the log. Rate limiting keeps its own longer backoff.
+            if (!e.is(RemoteCodes.RATE_LIMITED)) {
                 state.heartbeatSent(System.currentTimeMillis(), credentials.heartbeatInterval());
             }
         } catch (IOException e) {
+            logger.debug("Remote heartbeat #{0} network error: {1}", seq, e.toString());
             lastNetworkError = e;
-            credentials.markStatus("RECONNECTING");
+            noteTransportFailure("heartbeat: " + e.getMessage());
             state.heartbeatSent(System.currentTimeMillis(), credentials.heartbeatInterval());
         }
     }
@@ -201,19 +301,26 @@ public final class RemoteClient {
         if (!running || !credentials.hasKey() || !state.statusDue(now)) {
             return;
         }
-        JsonObject data = fit(statusSupplier.get(), credentials.payloadLimit());
-        RemoteDto.StatusReq request = new RemoteDto.StatusReq(
-                1, credentials.instanceId().orElse(""), state.nextStatusSeq(), now, data);
+        int payloadLimit = payloadLimitOverride > 0 ? payloadLimitOverride : credentials.payloadLimit();
+        JsonObject data = fit(statusSupplier.get(), payloadLimit);
+        String instanceId = credentials.instanceId().orElse("");
+        long seq = state.nextStatusSeq();
+        RemoteDto.StatusReq request = new RemoteDto.StatusReq(1, instanceId, seq, now, data);
+        logger.debug("Remote status #{0} sending: instance={1}, bytes={2}, data={3}",
+                seq, instanceId, size(data), RemoteJson.write(data));
         try {
             transport.post("/status", request);
             state.statusSent(System.currentTimeMillis());
+            logger.debug("Remote status #{0} ok", seq);
         } catch (RemoteApiException e) {
+            logger.debug("Remote status #{0} rejected: {1}", seq, e.describe());
             handleError(e, true);
-            if (e.is(RemoteCodes.BAD_PROTOCOL)) {
+            if (!e.is(RemoteCodes.RATE_LIMITED)) {
                 state.statusSent(System.currentTimeMillis());
             }
         } catch (IOException e) {
             lastNetworkError = e;
+            noteTransportFailure("status: " + e.getMessage());
             state.statusSent(System.currentTimeMillis());
         }
     }
@@ -265,8 +372,12 @@ public final class RemoteClient {
                 connection = transport.openSse(instanceId, state.lastEventId());
                 activeSse = connection;
                 backoff = 0L;
+                logger.debug("Remote SSE connected: instance={0}, lastEventId={1}",
+                        instanceId, state.lastEventId());
                 SseReader reader = new SseReader(connection.reader(), state.lastEventId());
                 reader.readLoop(frame -> {
+                    logger.debug("Remote SSE frame: event={0}, lastEventId={1}, data={2}",
+                            frame.event(), reader.lastEventId(), frame.data());
                     if (frame.event().isEmpty() || "command".equals(frame.event())) {
                         try {
                             handleCommand(SseReader.parseCommand(frame.data()));
@@ -283,7 +394,7 @@ public final class RemoteClient {
                 backoff = backoff == 0 ? 1_000L : Math.min(MAX_SSE_BACKOFF_MS, backoff * 2);
             } catch (IOException e) {
                 lastNetworkError = e;
-                credentials.markStatus("RECONNECTING");
+                noteTransportFailure("command stream: " + e.getMessage());
                 backoff = backoff == 0 ? 500L : Math.min(MAX_SSE_BACKOFF_MS, backoff * 2);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -303,6 +414,7 @@ public final class RemoteClient {
             // A 409 rotated the UUID: reconnect immediately with the new identity instead of
             // sleeping off the read error caused by closing the old stream.
             if (backoff > 0 && !reconnectNow && !reconnectRequested) {
+                logger.debug("Remote SSE reconnecting in {0}ms", backoff);
                 try {
                     Thread.sleep(backoff);
                 } catch (InterruptedException e) {
@@ -335,8 +447,11 @@ public final class RemoteClient {
         if (!state.rememberCommand(frame.commandId())) {
             return; // replay after reconnect: already executed
         }
+        JsonObject params = frame.params() == null ? RemoteJson.object() : frame.params();
+        logger.debug("Remote command received: id={0}, event={1}, method={2}, params={3}, issuedAt={4}",
+                frame.commandId(), frame.eventId(), frame.method(), RemoteJson.write(params), frame.issuedAt());
         RpcOutcome outcome;
-        Future<RpcOutcome> future = rpcPool.submit(() -> rpc.dispatch(frame.method(), frame.params()));
+        Future<RpcOutcome> future = rpcPool.submit(() -> rpc.dispatch(frame.method(), params));
         try {
             outcome = future.get(RPC_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (TimeoutException e) {
@@ -350,6 +465,10 @@ public final class RemoteClient {
             future.cancel(true);
             outcome = RpcOutcome.error(e.getMessage());
         }
+        logger.debug("Remote command {0} finished: method={1}, result={2}, data={3}, error={4}",
+                frame.commandId(), frame.method(), outcome.result(),
+                RemoteJson.write(outcome.data() == null ? RemoteJson.object() : outcome.data()),
+                outcome.error());
         RemoteDto.CommandResultReq result = new RemoteDto.CommandResultReq(
                 frame.commandId(), outcome.result(), outcome.data(), outcome.error());
         try {
@@ -371,6 +490,9 @@ public final class RemoteClient {
             logger.warning("Failed to read remote result outbox: " + e.getMessage());
             return;
         }
+        if (!batch.isEmpty()) {
+            logger.debug("Remote outbox flush: {0} row(s) queued", batch.size());
+        }
         for (RemoteResultOutbox.QueuedResult item : batch) {
             if (state.isHalted()) {
                 return;
@@ -378,13 +500,17 @@ public final class RemoteClient {
             try {
                 String path = "/commands/"
                         + URLEncoder.encode(item.result().commandId(), StandardCharsets.UTF_8) + "/result";
+                logger.debug("Remote result uploading: id={0}, command={1}, result={2}, error={3}",
+                        item.id(), item.result().commandId(), item.result().result(), item.result().error());
                 transport.post(path, item.result());
                 outbox.delete(item.id());
+                logger.debug("Remote result acknowledged: command={0}", item.result().commandId());
             } catch (RemoteApiException e) {
                 handleError(e, false);
                 return;
             } catch (IOException e) {
                 lastNetworkError = e;
+                noteTransportFailure("result upload: " + e.getMessage());
                 return;
             } catch (RuntimeException e) {
                 logger.warning("Failed to update remote result outbox: " + e.getMessage());
@@ -414,6 +540,17 @@ public final class RemoteClient {
                 logger.warning("Remote monitoring stopped: this key already has 3 instances. "
                         + "Remove one in N's instance page, then reconnect.");
             }
+            case RemoteCodes.DISABLED -> {
+                // The site's kill switch rejects every instance request before authentication, so
+                // heartbeat / status / SSE / result all land here. Stopping the state machine is
+                // what actually silences the heartbeat and the outbox; no local retry can help.
+                state.halt("NitroWater integration disabled (503)");
+                credentials.markStatus("DISCONNECTED");
+                if (!siteDisabledNotified) {
+                    siteDisabledNotified = true;
+                    logger.warning(messageRenderer.apply(VeloChatXSystemMessage.REMOTE_SITE_DISABLED));
+                }
+            }
             case RemoteCodes.CONFLICT -> {
                 if (state.noteConflict() >= 3) {
                     state.halt("repeated instance conflicts (409)");
@@ -438,8 +575,37 @@ public final class RemoteClient {
                     logger.warning("Instance is still unregistered after 3 heartbeats: " + error.describe());
                 }
             }
-            default -> logger.warning("Remote request failed: " + error.describe());
+            default -> {
+                if (isTransient(error)) {
+                    // 5xx / offline / upstream failures are recoverable: keep retrying quietly
+                    // and warn once when the outage starts instead of on every attempt.
+                    noteTransportFailure(error.describe());
+                } else {
+                    logger.warning("Remote request failed: " + error.describe());
+                }
+            }
         }
+    }
+
+    /** 5xx and offline/upstream failures are transient: retry with backoff, never give up. */
+    private static boolean isTransient(RemoteApiException error) {
+        String code = error.code() == null ? "" : error.code();
+        return error.status() >= 500 || RemoteCodes.OFFLINE.equals(code) || code.startsWith("http_5");
+    }
+
+    /**
+     * Mark the connection degraded and warn exactly once per outage, at non-debug level so an
+     * operator notices. Later failures log at debug; a successful heartbeat clears the flag.
+     */
+    private void noteTransportFailure(String detail) {
+        credentials.markStatus("RECONNECTING");
+        if (transportDegraded) {
+            logger.debug("Remote still unreachable: {0}", detail);
+            return;
+        }
+        transportDegraded = true;
+        logger.warning("Remote connection lost (" + detail + "). Retrying in the background; "
+                + "run `vcx remote connect` to retry immediately.");
     }
 
     public RemoteStatusInfo statusInfo() {

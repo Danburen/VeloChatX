@@ -5,6 +5,7 @@ import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.Plugin;
+import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import org.nitrowater.velochatx.commands.ControlCommandHandler;
 import org.nitrowater.velochatx.commands.MentionCommandHandler;
@@ -27,6 +28,8 @@ import org.nitrowater.waterapi.domain.shared.common.KernelMessage;
 import org.nitrowater.waterapi.domain.spi.*;
 import org.nitrowater.waterapi.plugin.WaterPlugin;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -49,17 +52,22 @@ public class VeloChatX extends WaterPlugin {
     private final Metrics.Factory metricsFactory;
     private ServiceFactory serviceFactory;
     private final ProxyServer proxyServer;
+    private final Path dataDirectory;
 
     @Inject
-    public VeloChatX(ProxyServer server, Metrics.Factory metricsFactory) {
+    public VeloChatX(ProxyServer server, Metrics.Factory metricsFactory,
+                     @DataDirectory Path dataDirectory) {
         super();
         this.metricsFactory = metricsFactory;
         this.proxyServer = server;
+        this.dataDirectory = dataDirectory;
     }
 
     @Subscribe
     public void onProxyInitialization(ProxyInitializeEvent event) {
         long start = System.currentTimeMillis();
+        // Check before the kernel creates config.yml.
+        boolean firstLaunch = !Files.exists(dataDirectory.resolve("config.yml"));
         // Enable the kernel in the initialization phase so all of this plugin's startup
         // output (banner, config, services, enable message) stays in one contiguous block
         // instead of being split across the construction phase.
@@ -69,7 +77,7 @@ public class VeloChatX extends WaterPlugin {
             return;
         }
         // Initialize services
-        init();
+        init(firstLaunch);
         long elapsed = System.currentTimeMillis() - start;
         // Localized enable message (i18n); renders from default/{locale}.properties.
         getKernel().getMessageLoggerService().auto(
@@ -87,7 +95,7 @@ public class VeloChatX extends WaterPlugin {
         this.disable();
     }
 
-    private void init() {
+    private void init(boolean firstLaunch) {
         Kernel kernel = getKernel();
         VelocityPlayerPlatformStrategy strategy = new VelocityPlayerPlatformStrategy();
         WProxyServer wProxyServer = new VelocityWProxyServerModel(proxyServer, strategy);
@@ -102,11 +110,10 @@ public class VeloChatX extends WaterPlugin {
                 kernel, this, wProxyServer,
                 permissionService, actionService, tabListProvider, commandRegistrar
         );
+        serviceFactory.getDiagnosticsService().reportFirstLaunchGuide(firstLaunch);
         // One-shot startup self-check: report loaded servers / channels / broadcasts.
         serviceFactory.getDiagnosticsService().reportLoadSummary();
-        // Report server-display / channel binding mismatches at WARNING level (unbound backends,
-        // phantom entries, dead channel servers) so degraded chat formatting is not silent.
-        serviceFactory.getDiagnosticsService().reportBindingProblems();
+        serviceFactory.getDiagnosticsService().reportBindingProblems(firstLaunch);
         serviceFactory.startSchedulers();
         // Register event handlers
         VCXEventHandler eventHandler = new VCXEventHandler(

@@ -5,6 +5,14 @@
 EN： https://danburen.github.io/nitrowater-plugin-docs/velochatx/en/
 中国大陆(ZH_CN)： https://docs.nitrowater.cn/plugin/velochatx/
 
+#### ⚙️ Plugin configuration guide / 插件配置文档
+- International (EN): https://danburen.github.io/nitrowater-plugin-docs/velochatx/en/
+- 中国大陆 (ZH_CN): https://docs.nitrowater.cn/plugin/velochatx/
+
+首次启动请参考上面的配置文档完成配置，配置后请重启服务器。
+
+On first launch, please complete the setup using the docs above, then restart the proxy.
+
 <img src="https://danburen.github.io/nitrowater-plugin-docs/velochatx/logo.svg" width="480" height="480" alt="VeloChatX">
 
 ![GitHub Release](https://img.shields.io/github/v/release/Danburen/VeloChatX?label=Latest%20Release)

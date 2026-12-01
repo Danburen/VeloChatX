@@ -75,7 +75,7 @@ public final class RemoteStateMachine {
         return haltReason;
     }
 
-    /** 401/403/instance_limit_exceeded stop every outbound call until an explicit reconnect. */
+    /** Fatal rejections (401/403/limit/disabled) stop every outbound call until an explicit reconnect. */
     public void halt(String reason) {
         halted = true;
         haltReason = reason == null ? "" : reason;

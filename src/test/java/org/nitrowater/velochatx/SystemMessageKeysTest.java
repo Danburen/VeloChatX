@@ -32,6 +32,25 @@ class SystemMessageKeysTest {
         }
     }
 
+    /**
+     * The first-launch guide links are locale-owned text, not per-language enum keys: one key
+     * carries both doc sites, with a real line break between them.
+     */
+    @Test
+    void firstLaunchDocsIsOneLocaleOwnedMessageWithBothLinks() throws Exception {
+        for (String lang : new String[]{"en", "zh"}) {
+            Map<String, Object> yml = loadYaml("system-message/" + lang + ".yml");
+            String docs = (String) yml.get(VeloChatXSystemMessage.FIRST_LAUNCH_DOCS.getKey());
+            assertNotNull(docs, lang + ".yml must localize first-launch-docs");
+            assertTrue(docs.contains("https://danburen.github.io/nitrowater-plugin-docs/velochatx/en/"),
+                    lang + " first-launch-docs lost the international link");
+            assertTrue(docs.contains("https://docs.nitrowater.cn/plugin/velochatx/"),
+                    lang + " first-launch-docs lost the China link");
+            assertTrue(docs.contains("\n"),
+                    lang + " first-launch-docs must keep the two links on separate lines");
+        }
+    }
+
     /** Reverse check: every non-bookkeeping yml key must still have a live enum constant. */
     @Test
     void noOrphanSystemMessageKeysInTemplates() throws Exception {

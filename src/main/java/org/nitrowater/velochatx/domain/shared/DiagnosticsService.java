@@ -68,6 +68,21 @@ public final class DiagnosticsService {
         return BindingDiagnostics.analyze(serverService, channelService);
     }
 
+    /** Print the one-time setup guide when {@code config.yml} did not exist at startup. */
+    public void reportFirstLaunchGuide(boolean firstLaunch) {
+        if (!firstLaunch) {
+            return;
+        }
+        LoggerService logger = kernel.getLoggerService();
+        if (logger == null) {
+            return;
+        }
+        BindingDiagnostics.Renderer r = messageRenderer();
+        logger.info(r.render(VeloChatXSystemMessage.FIRST_LAUNCH_TITLE));
+        // Both doc sites stay in one locale-owned message; the key carries no language marker.
+        logger.info(r.render(VeloChatXSystemMessage.FIRST_LAUNCH_DOCS));
+    }
+
     /**
      * Log the one-shot startup self-check summary for the loaded servers, channels and
      * broadcasts at debug level. Intended to run once on first load.
@@ -112,12 +127,15 @@ public final class DiagnosticsService {
         }
     }
 
-    /**
-     * Log every server/channel binding problem at WARNING level once during startup, so admins
-     * see why a backend may be printed with its raw name or an empty {@code {channel}}.
-     * <p>The legacy-binding migration hint is suppressed when {@code config} already has a
-     * pending migration: {@code checkConfigContent} prints one combined upgrade note instead.</p>
-     */
+    /** Report binding problems; skipped on the very first launch so the setup guide stands alone. */
+    public void reportBindingProblems(boolean silent) {
+        if (silent) {
+            return;
+        }
+        reportBindingProblems();
+    }
+
+    /** Report server/channel binding problems at WARNING level, with migration hints when relevant. */
     public void reportBindingProblems() {
         boolean legacy = serverService.hasLegacyBindings();
         boolean migrationCarriesHint = false;

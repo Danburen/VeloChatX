@@ -9,6 +9,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Owns the remote API key and the plugin-generated instance UUID.
@@ -22,18 +23,32 @@ import java.util.UUID;
 public final class RemoteCredentialService {
 
     public static final String ENV_KEY = "VCX_REMOTE_API_KEY";
-    private static final String PREFIX = "nw_live_";
+    private static final String PREFIX = "nw_";
     private static final int KEY_BODY_LENGTH = 43;
 
-    private final Config config;
+    private final Config mainConfig;
+    private final Supplier<Config> remoteConfig;
     private final RemoteCredentialStore repository;
     private final RemoteSecretCodec codec;
 
     private volatile RemoteCredential credential;
     private volatile String environmentKey;
 
+    /** Single-config constructor for tests. */
     public RemoteCredentialService(Config config, RemoteCredentialStore repository, RemoteSecretCodec codec) {
-        this.config = config;
+        this(config, () -> config, repository, codec);
+    }
+
+    /** Production constructor: options from {@code remote.yml}, debug flag from the main config. */
+    public RemoteCredentialService(Config mainConfig, RemoteConfigService remoteConfig,
+                                   RemoteCredentialStore repository, RemoteSecretCodec codec) {
+        this(mainConfig, remoteConfig::getConfig, repository, codec);
+    }
+
+    private RemoteCredentialService(Config mainConfig, Supplier<Config> remoteConfig,
+                                    RemoteCredentialStore repository, RemoteSecretCodec codec) {
+        this.mainConfig = mainConfig;
+        this.remoteConfig = remoteConfig;
         this.repository = repository;
         this.codec = codec;
         this.credential = repository.find().orElse(null);
@@ -56,38 +71,44 @@ public final class RemoteCredentialService {
     }
 
     public boolean enabled() {
-        return config.get(RemoteConfigKey.ENABLED);
+        return remoteConfig.get().get(RemoteConfigKey.ENABLED);
     }
 
     public String endpoint() {
-        String value = config.get(RemoteConfigKey.ENDPOINT);
+        String value = remoteConfig.get().get(RemoteConfigKey.ENDPOINT);
         return value == null ? "" : value.trim();
     }
 
     public long heartbeatInterval() {
-        return positive(config.get(RemoteConfigKey.HEARTBEAT_INTERVAL), 30_000L);
+        return RemoteDefaults.HEARTBEAT_INTERVAL_MS;
     }
 
     public long reportInterval() {
-        return positive(config.get(RemoteConfigKey.REPORT_INTERVAL), 5_000L);
+        return RemoteDefaults.REPORT_INTERVAL_MS;
     }
 
     public long ssePing() {
-        return positive(config.get(RemoteConfigKey.SSE_PING), 20_000L);
+        return RemoteDefaults.SSE_PING_MS;
     }
 
     public int payloadLimit() {
-        return (int) Math.min(Integer.MAX_VALUE,
-                positive(config.get(RemoteConfigKey.PAYLOAD_LIMIT), 2_048L));
+        return RemoteDefaults.PAYLOAD_LIMIT_BYTES;
     }
 
+    /** Always on, except for a debug-only system property / environment override. */
     public boolean tlsVerify() {
-        return config.get(RemoteConfigKey.TLS_VERIFY);
+        if (mainConfig == null || !Boolean.TRUE.equals(mainConfig.get("debug", false))) {
+            return RemoteDefaults.TLS_VERIFY;
+        }
+        String override = System.getProperty(RemoteDefaults.TLS_VERIFY_PROPERTY);
+        if (override == null || override.isBlank()) {
+            override = System.getenv(RemoteDefaults.TLS_VERIFY_ENV);
+        }
+        return !"false".equalsIgnoreCase(override == null ? "" : override.trim());
     }
 
     public int queueLimit() {
-        return (int) Math.min(Integer.MAX_VALUE,
-                positive(config.get(RemoteConfigKey.QUEUE_LIMIT), 200L));
+        return RemoteDefaults.QUEUE_LIMIT;
     }
 
     /** @return the active key (environment first), or {@code null} when none is configured */
@@ -110,7 +131,7 @@ public final class RemoteCredentialService {
         return apiKey() != null;
     }
 
-    /** @return a log-safe form, e.g. {@code nw_live_****ab12} */
+    /** @return a log-safe form, e.g. {@code nw_****ab12} */
     public String maskedKey() {
         String key = apiKey();
         return key == null ? "<none>" : mask(key);
@@ -168,11 +189,11 @@ public final class RemoteCredentialService {
     /**
      * Install or rotate the API key. The instance UUID and display name are deliberately kept.
      *
-     * @throws IllegalArgumentException when the key does not match {@code nw_live_<43 base64url>}
+     * @throws IllegalArgumentException when the key does not match {@code nw_<43 base64url>}
      */
     public void setKey(String rawKey) {
         if (!isValidKey(rawKey)) {
-            throw new IllegalArgumentException("Invalid api key: expected nw_live_ + 43 base64url characters");
+            throw new IllegalArgumentException("Invalid api key: expected nw_ + 43 base64url characters");
         }
         RemoteCredential current = credential;
         long now = System.currentTimeMillis();
@@ -266,9 +287,5 @@ public final class RemoteCredentialService {
 
     private static String newInstanceId() {
         return UUID.randomUUID().toString();
-    }
-
-    private static long positive(Number value, long fallback) {
-        return value == null || value.longValue() <= 0 ? fallback : value.longValue();
     }
 }

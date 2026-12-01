@@ -13,7 +13,7 @@ class RemoteCredentialServiceTest {
 
     private static RemoteCredentialService service(RemoteTestSupport.FakeStore store) throws Exception {
         Config config = new Config(new FileConfigData(new HashMap<>(
-                Map.of("remote.enable", true, "remote.endpoint", "https://example.test/api/public/instance"))));
+                Map.of("enable", true, "endpoint", "https://example.test/api/public/instance"))));
         return new RemoteCredentialService(config, store, new RemoteSecretCodec(new byte[32]));
     }
 
@@ -31,7 +31,7 @@ class RemoteCredentialServiceTest {
 
         assertEquals(originalId, credentials.instanceId().orElseThrow());
         assertEquals("my-instance", credentials.displayName());
-        assertEquals("nw_live_****BBBB", credentials.maskedKey());
+        assertEquals("nw_****BBBB", credentials.maskedKey());
         assertEquals(RemoteTestSupport.KEY_TWO, credentials.apiKey());
         // Only ciphertext is stored; the raw key is never written to the repository.
         assertNotEquals(RemoteTestSupport.KEY_TWO,
@@ -71,10 +71,36 @@ class RemoteCredentialServiceTest {
     @Test
     void keyFormatIsValidatedAndMasked() {
         assertTrue(RemoteCredentialService.isValidKey(RemoteTestSupport.KEY_ONE));
-        assertFalse(RemoteCredentialService.isValidKey("nw_live_short"));
-        assertFalse(RemoteCredentialService.isValidKey("nw_live_" + "A".repeat(42) + "!"));
+        assertFalse(RemoteCredentialService.isValidKey("nw_live_" + "A".repeat(43)));
+        assertFalse(RemoteCredentialService.isValidKey("nw_short"));
+        assertFalse(RemoteCredentialService.isValidKey("nw_" + "A".repeat(42) + "!"));
         assertFalse(RemoteCredentialService.isValidKey(null));
-        assertEquals("nw_live_****1234", RemoteCredentialService.mask("nw_live_" + "A".repeat(39) + "1234"));
+        assertEquals("nw_****1234", RemoteCredentialService.mask("nw_" + "A".repeat(39) + "1234"));
+    }
+
+    @Test
+    void tlsVerificationCanOnlyBeDisabledInDebugMode() throws Exception {
+        RemoteTestSupport.FakeStore store = new RemoteTestSupport.FakeStore();
+        Config plain = new Config(new FileConfigData(new HashMap<>(Map.of("debug", false))));
+        RemoteCredentialService normal =
+                new RemoteCredentialService(plain, store, new RemoteSecretCodec(new byte[32]));
+        assertTrue(normal.tlsVerify());
+
+        String previous = System.getProperty(RemoteDefaults.TLS_VERIFY_PROPERTY);
+        Config debug = new Config(new FileConfigData(new HashMap<>(Map.of("debug", true))));
+        RemoteCredentialService dev =
+                new RemoteCredentialService(debug, store, new RemoteSecretCodec(new byte[32]));
+        try {
+            System.setProperty(RemoteDefaults.TLS_VERIFY_PROPERTY, "false");
+            assertFalse(dev.tlsVerify());
+            assertTrue(normal.tlsVerify(), "non-debug installs must ignore the override");
+        } finally {
+            if (previous == null) {
+                System.clearProperty(RemoteDefaults.TLS_VERIFY_PROPERTY);
+            } else {
+                System.setProperty(RemoteDefaults.TLS_VERIFY_PROPERTY, previous);
+            }
+        }
     }
 
     @Test

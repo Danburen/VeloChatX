@@ -50,7 +50,7 @@ locale:
         - "Welcome to the server family!"
         - "§dThis server§r offers a variety of §agame modes§r, come and experience them!"
       channel-list:
-        - login
+        - lobby
       server-list:
         -
     example2:
@@ -63,8 +63,8 @@ locale:
         - "§bThe new§r newbie village has opened, come and start your adventure, new players!"
       channel-list:
         - lobby
-        - games
-        - survive
+        - factions
+        - minigames
       server-list:
         -
 

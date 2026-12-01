@@ -9,6 +9,7 @@ import org.nitrowater.waterapi.domain.shared.config.FileConfigData;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -23,8 +24,8 @@ import java.util.logging.Logger;
 /** Shared in-memory fakes for the remote unit tests. */
 final class RemoteTestSupport {
 
-    static final String KEY_ONE = "nw_live_" + "A".repeat(43);
-    static final String KEY_TWO = "nw_live_" + "B".repeat(43);
+    static final String KEY_ONE = "nw_" + "A".repeat(43);
+    static final String KEY_TWO = "nw_" + "B".repeat(43);
 
     private RemoteTestSupport() {
     }
@@ -115,6 +116,8 @@ final class RemoteTestSupport {
 
     static final class FakeLogger implements LoggerService {
         final List<String> warnings = new ArrayList<>();
+        final List<String> infos = new ArrayList<>();
+        final List<String> debugs = new ArrayList<>();
 
         @Override
         public Logger getLogger() {
@@ -123,6 +126,7 @@ final class RemoteTestSupport {
 
         @Override
         public void info(String message) {
+            infos.add(message);
         }
 
         @Override
@@ -149,6 +153,7 @@ final class RemoteTestSupport {
 
         @Override
         public void debug(String template, Object... args) {
+            debugs.add(MessageFormat.format(template, args));
         }
 
         @Override
@@ -157,6 +162,7 @@ final class RemoteTestSupport {
 
         @Override
         public void debug(String message) {
+            debugs.add(message);
         }
 
         @Override
@@ -237,8 +243,8 @@ final class RemoteTestSupport {
 
     static RemoteCredentialService credentials(FakeStore store, Map<String, Object> overrides) throws Exception {
         Map<String, Object> values = new HashMap<>(Map.of(
-                "remote.enable", true,
-                "remote.endpoint", "https://example.test/api/public/instance"));
+                "enable", true,
+                "endpoint", "https://example.test/api/public/instance"));
         values.putAll(overrides);
         Config config = new Config(new FileConfigData(new HashMap<>(values)));
         return new RemoteCredentialService(config, store, new RemoteSecretCodec(new byte[32]));
@@ -247,8 +253,15 @@ final class RemoteTestSupport {
     static RemoteClient client(RemoteCredentialService credentials, RemoteTransport transport,
                                RemoteResultOutbox outbox, RpcRegistry rpc, FakeLogger logger,
                                Supplier<JsonObject> statusSupplier) {
+        return client(credentials, transport, outbox, rpc, logger, statusSupplier, -1);
+    }
+
+    static RemoteClient client(RemoteCredentialService credentials, RemoteTransport transport,
+                               RemoteResultOutbox outbox, RpcRegistry rpc, FakeLogger logger,
+                               Supplier<JsonObject> statusSupplier, int payloadLimitOverride) {
         return new RemoteClient(credentials, transport, outbox, rpc, logger, statusSupplier,
-                "2.1.0", "3.4.0", new DirectExecutor(), new DirectExecutor());
+                "2.1.0", "3.4.0", template -> template.getKey(), payloadLimitOverride,
+                new DirectExecutor(), new DirectExecutor());
     }
 
     static JsonObject heartbeatData(int viewers, int interval) {

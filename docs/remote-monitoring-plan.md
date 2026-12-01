@@ -245,6 +245,7 @@ nitrowater 的 JSON 错误体是 `ApiResponse`：`success=false`、`code` 为下
 | 409 | `instance_conflict` | 同一 `(key, instanceId)` 已有活 SSE；V 收到后自动生成新 UUID 重连 |
 | 429 | `instance_rate_limited` | 限流（命令频率 / 上报频率超限），响应携带新的 `reportIntervalMs` |
 | 503 | `instance_offline` | 实例离线（无 SSE 连接） |
+| 503 | `instance_integration_disabled` | NW 站点关闭了整个 VeloChatX 集成；V 在鉴权前收到此 code，立即 halt（停心跳/状态/SSE/结果回传），提示用户联系插件作者获取支持 |
 | 200 | — | 命令执行结果在结果回传的 `status:"OK"/"ERROR"/"TIMEOUT"` 中 |
 
 ---
@@ -269,7 +270,7 @@ nitrowater 的 JSON 错误体是 `ApiResponse`：`success=false`、`code` 为下
 
 1. 用户在 NW 管理页填备注后点击「生成实例凭据」→ N 签发一把**用户级** api-key（带 `kid`、`scopes`、`owner_uid`，**不绑定任何实例 id**），明文**只展示一次**，服务端只存 hash。
 2. 运维把**同一把 key** 贴到最多 3 台 V，各执行 `vcx remote set <api-key>`：
-   - 校验前缀/长度（如 `nw_live_` + 43 字符）
+   - 校验前缀/长度（如 `nw_` + 43 字符）
    - 本地 AES 加密（密钥文件 `remote/.localkey`，权限 600）→ 写入 H2
    - 旧 key 标记 `ROTATED`，保留一个宽限期
    - **保留**已有的 `instance_id` / `display_name` 列（key 轮换不能改身份）
@@ -380,6 +381,7 @@ SSE 常驻不增加可观带宽（只多低频 ping 注释）；省下的 5s sta
 | 命令方法不在白名单 | 返回 `403` + 记录告警，不执行 |
 | 命令执行超时 10s | 回 `TIMEOUT`，N 侧展示明确状态 |
 | api-key 吊销 | 下次请求 `401` → V 停止重连并日志告警；`vcx remote status` 显示 `REVOKED` |
+| NW 关闭集成 | 任意请求收到 `503 instance_integration_disabled` → V 立即 halt（心跳/状态/SSE/结果全部停），只提示一次"NitroWater 已关闭远程监控功能，请联系插件作者获取支持" |
 | 上报频率超限 | N 响应 `429` + 新的 `reportIntervalMs`，V 自动降频 |
 | H2 写入 UUID 失败 | 沿用旧 UUID 退避重试，不改变内存身份 |
 

@@ -12,6 +12,9 @@ import org.nitrowater.waterapi.domain.shared.common.MessageTemplate;
  * @author Danburen
  */
 public enum VeloChatXSystemMessage implements MessageTemplate {
+    // First launch
+    FIRST_LAUNCH_TITLE("first-launch-title"),
+    FIRST_LAUNCH_DOCS("first-launch-docs"),
     // Channel info
     SHOW_CHANNEL_INFO_COMMAND_TITLE("show-channel-info-command-title"),
     SHOW_CHANNEL_INFO_COMMAND_ENTRY("show-channel-info-command-entry"),
@@ -61,7 +64,10 @@ public enum VeloChatXSystemMessage implements MessageTemplate {
     REMOTE_SET_FAILURE("remote-set-failure"),
     REMOTE_CONNECTED("remote-connected"),
     REMOTE_DISCONNECTED("remote-disconnected"),
-    REMOTE_DISABLED("remote-disabled");
+    REMOTE_DISABLED("remote-disabled"),
+    REMOTE_DISABLED_INFO("remote-disabled-info"),
+    REMOTE_KEY_HINT("remote-key-hint"),
+    REMOTE_SITE_DISABLED("remote-site-disabled");
 
     private final String key;
 

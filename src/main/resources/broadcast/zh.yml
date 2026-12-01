@@ -51,7 +51,7 @@ locale:
         - "欢迎加入服务器大家庭"
         - "§d服务器§r内有丰富的§a游戏模式§r，快来体验吧！"
       channel-list:
-        - login
+        - lobby
       server-list:
         -
     example2:
@@ -64,8 +64,8 @@ locale:
         - "§b新手村§r已开启，来吧！新玩家，开始您的冒险吧！"
       channel-list:
         - lobby
-        - games
-        - survive
+        - factions
+        - minigames
       server-list:
         -
 

@@ -38,7 +38,7 @@ public class ControlCommandHandler implements CommandHandler {
     private final CommandHelper helper;
 
     private static final List<String> BLOCK_ACTIONS = List.of("block", "unblock");
-    private static final List<String> CONFIG_FILES = List.of("config", "message", "broadcast");
+    private static final List<String> CONFIG_FILES = List.of("config", "message", "broadcast", "remote");
     private static final List<String> CONFIG_ACTIONS = List.of("reload", "update", "diff", "migrate");
     private static final List<String> REMOTE_ACTIONS = List.of("set", "status", "connect", "disconnect");
     /** Valid config targets for the third token: a managed file name or {@code all}. */
@@ -197,7 +197,7 @@ public class ControlCommandHandler implements CommandHandler {
 
     /**
      * {@code /velochatx remote <set|status|connect|disconnect>}. The api key is accepted as an
-     * argument but never echoed: status and logs only show {@code nw_live_****<last4>}.
+     * argument but never echoed: status and logs only show {@code nw_****<last4>}.
      */
     private boolean handleRemote(CommandSource source, String[] args) {
         RemoteClient client = serviceFactory.getRemoteClient();
