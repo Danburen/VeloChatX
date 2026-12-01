@@ -7,7 +7,7 @@
 ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/danburen/VeloChatX/total)
 ![bStats Servers](https://img.shields.io/bstats/servers/23273)
 
-## [zh](https://github.com/Danburen/VeloChatX/tree/main/docs/zh)
+## [zh](https://github.com/Danburen/VeloChatX/tree/main/docs/common/zh)
 
 ### 📖 Document
 
