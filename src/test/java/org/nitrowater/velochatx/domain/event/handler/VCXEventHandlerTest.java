@@ -33,6 +33,7 @@ import org.nitrowater.waterapi.domain.spi.PlayerActionService;
 import org.nitrowater.waterapi.utils.MessageParser;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -54,6 +55,7 @@ class VCXEventHandlerTest {
     private FakePluginMessageService pluginMessages;
     private FakePlayerService playerService;
     private RecordingTabListService tabList;
+    private FakeSchedulerService scheduler;
     private ServerServiceImpl serverService;
     private ChannelServiceImpl channelService;
     private ChatServiceImpl chatService;
@@ -83,6 +85,7 @@ class VCXEventHandlerTest {
 
         playerService = new FakePlayerService();
         tabList = new RecordingTabListService();
+        scheduler = new FakeSchedulerService();
     }
 
     private Config mainConfig(Object... overrides) {
@@ -125,7 +128,7 @@ class VCXEventHandlerTest {
     private VCXEventHandler handler() {
         return new VCXEventHandler(chatService, new PlayerActionService(sender, placeholders),
                 messageService, channelService, playerService, messageLogger, proxy,
-                serverService, broadcastService, tabList);
+                serverService, broadcastService, tabList, scheduler);
     }
 
     private static Config baseBroadcast() {
@@ -286,6 +289,48 @@ class VCXEventHandlerTest {
         assertTrue(tabList.queued.stream().anyMatch(task ->
                 task.getPlayerUuid().equals(alice.getUuid())
                         && task.getType() == TabListUpdateTask.UpdateType.HEADER_FOOTER));
+        // Delayed resync covers the backend's late PlayerInfoUpdate.
+        assertEquals(1, scheduler.tasks.size());
+        FakeSchedulerService.Task retry = scheduler.lastTask();
+        assertEquals(1, retry.delay());
+        assertEquals(TimeUnit.SECONDS, retry.timeUnit());
+    }
+
+    @Test
+    void postConnectDelayedResyncReappliesTabListUpdates() {
+        build(mainConfig(), baseBroadcast());
+        UPlayer alice = TestPlayers.online(proxy, "Alice", "server2");
+        UPlayer bob = TestPlayers.online(proxy, "Bob", "server1");
+
+        handler().onPostConnect(new PlayerPostConnectEvent(alice));
+        int addsBefore = tabList.queuedOfType(TabListUpdateTask.UpdateType.ADD).size();
+        int entriesBefore = tabList.queuedOfType(TabListUpdateTask.UpdateType.ENTRY).size();
+        int headersBefore = tabList.queuedOfType(TabListUpdateTask.UpdateType.HEADER_FOOTER).size();
+
+        scheduler.lastTask().run();
+
+        // Delayed repair only re-adds affected entries: 2 ADD per online player.
+        assertEquals(addsBefore + 4,
+                tabList.queuedOfType(TabListUpdateTask.UpdateType.ADD).size());
+        assertEquals(entriesBefore,
+                tabList.queuedOfType(TabListUpdateTask.UpdateType.ENTRY).size());
+        assertEquals(headersBefore,
+                tabList.queuedOfType(TabListUpdateTask.UpdateType.HEADER_FOOTER).size());
+    }
+
+    @Test
+    void postConnectDelayedResyncSkipsPlayersWhoAlreadyDisconnected() {
+        build(mainConfig(), baseBroadcast());
+        UPlayer alice = TestPlayers.online(proxy, "Alice", "server2");
+        TestPlayers.online(proxy, "Bob", "server1");
+
+        handler().onPostConnect(new PlayerPostConnectEvent(alice));
+        int queuedBefore = tabList.queued.size();
+        proxy.removePlayer(alice);
+
+        scheduler.lastTask().run();
+
+        assertEquals(queuedBefore, tabList.queued.size());
     }
 
     @Test
@@ -299,12 +344,13 @@ class VCXEventHandlerTest {
                 "tab-list.header", "H {server}",
                 "tab-list.footer", "F {player}");
         RecordingTabListProvider provider = new RecordingTabListProvider();
+        FakeSchedulerService passiveScheduler = new FakeSchedulerService();
         TabListServiceImpl passiveTabList = new TabListServiceImpl(
-                tabConfig, proxy, placeholders, provider, new FakeSchedulerService(), logger);
+                tabConfig, proxy, placeholders, provider, passiveScheduler, logger);
         VCXEventHandler handler = new VCXEventHandler(
                 chatService, new PlayerActionService(sender, placeholders), messageService,
                 channelService, playerService, messageLogger, proxy, serverService,
-                broadcastService, passiveTabList);
+                broadcastService, passiveTabList, passiveScheduler);
         UPlayer alice = TestPlayers.online(proxy, "Alice", "server2");
         UPlayer bob = TestPlayers.online(proxy, "Bob", "server1");
 
@@ -334,6 +380,20 @@ class VCXEventHandlerTest {
         assertTrue(provider.headerFooters.stream().anyMatch(update ->
                 update.player().getUuid().equals(alice.getUuid())
                         && MessageParser.parse("H server2").equals(update.header())));
+
+        // Simulate the backend's late PlayerInfoUpdate wiping the client-side display name.
+        provider.addedEntries.clear();
+        assertEquals(1, passiveScheduler.tasks.size());
+        passiveScheduler.lastTask().run();
+        assertTrue(provider.addedEntries.stream().anyMatch(entry ->
+                entry.source().getUuid().equals(alice.getUuid())
+                        && entry.target().getUuid().equals(alice.getUuid())));
+        assertTrue(provider.addedEntries.stream().anyMatch(entry ->
+                entry.source().getUuid().equals(bob.getUuid())
+                        && entry.target().getUuid().equals(alice.getUuid())));
+        assertTrue(provider.addedEntries.stream().anyMatch(entry ->
+                entry.source().getUuid().equals(alice.getUuid())
+                        && entry.target().getUuid().equals(bob.getUuid())));
     }
 
     @Test
