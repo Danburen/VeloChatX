@@ -42,6 +42,39 @@ test {
     useJUnitPlatform()
 }
 
+processResources {
+    filesMatching('plugin.yml') {
+        expand(version: project.version)
+    }
+}
+
+def versionSource = file('src/main/java/org/nitrowater/velochatx/VeloChatX.java')
+tasks.register('validatePluginVersion') {
+    group = 'verification'
+    description = 'Verifies that the @Plugin version matches the Gradle project version.'
+    def expectedVersion = version.toString()
+    inputs.property('expectedVersion', expectedVersion)
+    inputs.file(versionSource)
+    doLast {
+        def source = versionSource.getText('UTF-8')
+        def annotation = source =~ /@Plugin\s*\(([\s\S]*?)\)\s*public\s+class/
+        if (!annotation.find()) {
+            throw new GradleException('Could not find @Plugin annotation in VeloChatX.java')
+        }
+        def versionMatcher = annotation.group(1) =~ /version\s*=\s*"([^"]+)"/
+        if (!versionMatcher.find()) {
+            throw new GradleException('Could not find @Plugin(version = "...") in VeloChatX.java')
+        }
+        if (versionMatcher.group(1) != expectedVersion) {
+            throw new GradleException("@Plugin version '${versionMatcher.group(1)}' does not match Gradle project version '${expectedVersion}'")
+        }
+    }
+}
+
+tasks.named('compileJava') {
+    dependsOn tasks.named('validatePluginVersion')
+}
+
 shadowJar {
     archiveClassifier.set('')
     mergeServiceFiles()
