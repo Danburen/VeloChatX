@@ -1,0 +1,45 @@
+plugins {
+    id 'java'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+group = 'org.nitrowater'
+version = '2.2-SNAPSHOT'
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'papermc'
+        url = 'https://repo.papermc.io/repository/maven-public/'
+    }
+    maven {
+        url 'https://jitpack.io'
+    }
+    maven {
+        name = "papermc-repo"
+        url = "https://repo.papermc.io/repository/maven-public/"
+    }
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.9.1')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    compileOnly 'com.google.code.gson:gson:2.10.1'
+    compileOnly 'net.luckperms:api:5.4'
+    compileOnly 'org.projectlombok:lombok:1.18.48'
+    annotationProcessor 'org.projectlombok:lombok:1.18.48'
+    compileOnly 'org.yaml:snakeyaml:2.0'
+    implementation 'com.h2database:h2:2.5.252'
+    compileOnly 'com.velocitypowered:velocity-api:4.3.2-SNAPSHOT'
+    compileOnly "io.papermc.paper:paper-api:26.3.build.263-stable"
+}
+
+test {
+    useJUnitPlatform()
+}

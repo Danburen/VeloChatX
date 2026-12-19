@@ -1,0 +1,6 @@
+# demo shipped config used by ConfigFileUpdaterTest
+config-version: 2.0.3
+tab-list:
+  enable: true
+  refresh-ratio: 0.5   # ratio
+  interval: 1000
