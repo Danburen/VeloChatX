@@ -26,6 +26,7 @@ import org.nitrowater.waterapi.domain.model.WProxyServer;
 import org.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
 import org.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
 import org.nitrowater.waterapi.domain.shared.common.WColor;
+import org.nitrowater.waterapi.domain.shared.service.SchedulerService;
 import org.nitrowater.waterapi.domain.spi.PlayerActionService;
 import org.nitrowater.waterapi.utils.MessageConverter;
 
@@ -33,6 +34,7 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Chat event handler implementation.
@@ -50,8 +52,9 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
     private final ServerService serverService;
     private final BroadcastService broadcastService;
     private final TabListService tabListService;
+    private final SchedulerService scheduler;
 
-    public VCXEventHandler(ChatService chatService, PlayerActionService playerActionService, MessageService messageService, ChannelService channelService, PlayerService playerService, MessageLoggerService messageLoggerService, WProxyServer wProxyServer, ServerService serverService, BroadcastService broadcastService, TabListService tabListService) {
+    public VCXEventHandler(ChatService chatService, PlayerActionService playerActionService, MessageService messageService, ChannelService channelService, PlayerService playerService, MessageLoggerService messageLoggerService, WProxyServer wProxyServer, ServerService serverService, BroadcastService broadcastService, TabListService tabListService, SchedulerService scheduler) {
         this.chatService = chatService;
         this.playerActionService = playerActionService;
         this.messageService = messageService;
@@ -62,6 +65,7 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
         this.serverService = serverService;
         this.broadcastService = broadcastService;
         this.tabListService = tabListService;
+        this.scheduler = scheduler;
     }
 
     @Override
@@ -101,14 +105,13 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
                     // produced PLUGIN_MESSAGE_MISSING<ban-words-log-message ...>.
                     messageLoggerService.auto(
                             messageService.getSystemMessage(VeloChatXSystemMessage.BAN_WORDS_LOG.getKey()),
-                            ctx);
+                            ctx
+                    );
                 }
                 return;
             }
         }
         if(chatService.getBooleanConfig(ChatConfigKey.LOG_CHAT_ENABLED)) {
-            // Single color gate: ChatServiceImpl pushes log-text.convert into the logger
-            // (setMessageColorParseMode), which renders the line in one place - no pre-conversion here.
             messageLoggerService.getLoggerService().info(finalMessage);
         }
         if(chatService.getBooleanConfig(ChatConfigKey.CROSSING_CHAT_ENABLED)) {
@@ -185,21 +188,42 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
                     );
             playerActionService.sendMessage(player, welcomeMessage);
         });
-        // Update tab-list: deferred to post-connect. Velocity clears the switching player's
-        // tab list after ServerConnectedEvent returns and only sets the new current server
-        // afterwards, so doing it here in event-driven mode would both format the switching
-        // player with an empty {server} and have every entry wiped right after.
     }
 
     @Override
     public void onPostConnect(PlayerPostConnectEvent event) {
         UPlayer player = event.getPlayer();
-        // Update tab-list: a backend switch makes the client and the other players drop
-        // entries (each side removes the player info of the server it left), so both
-        // directions are re-added: every proxy player in the joiner's list, and the joiner
-        // in every other proxy player's list. Entries must only disappear on proxy leave.
-        long now = System.currentTimeMillis();
         UUID joinerUuid = player.getUuid();
+        queueTabListSync(joinerUuid);
+        // Re-apply after the backend's initial PlayerInfoUpdate may reset display names.
+        scheduler.schedule(() -> {
+            if (wProxyServer.getPlayer(joinerUuid).isPresent()) {
+                repairTabListAfterBackendUpdate(joinerUuid);
+            }
+        }, 1, TimeUnit.SECONDS);
+    }
+
+    private void repairTabListAfterBackendUpdate(UUID joinerUuid) {
+        long now = System.currentTimeMillis();
+        wProxyServer.getAllOnlinePlayers().forEach(viewer -> {
+            UUID viewerUuid = viewer.getUuid();
+            tabListService.queueUpdate(new TabListUpdateTask(
+                    viewerUuid,
+                    joinerUuid,
+                    TabListUpdateTask.UpdateType.ADD,
+                    now
+            ));
+            tabListService.queueUpdate(new TabListUpdateTask(
+                    joinerUuid,
+                    viewerUuid,
+                    TabListUpdateTask.UpdateType.ADD,
+                    now
+            ));
+        });
+    }
+
+    private void queueTabListSync(UUID joinerUuid) {
+        long now = System.currentTimeMillis();
         wProxyServer.getAllOnlinePlayers().forEach(viewer -> {
             UUID viewerUuid = viewer.getUuid();
             // Ensure the joining player's tab list owns an entry for this proxy player.
@@ -262,10 +286,6 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
         playerService.updateLeaveTime(player.getUuid(), System.currentTimeMillis());
         UUID uuid = player.getUuid();
         long now = System.currentTimeMillis();
-        // The leaving player is already gone from the proxy: remove by UUID (the entry must
-        // disappear even though no UPlayer handle can be resolved any more) and refresh the
-        // online counts for everyone, so {total_online} does not wait for the 5-minute
-        // fallback refresh.
         wProxyServer.getAllOnlinePlayers().forEach(onlinePlayer -> {
             tabListService.queueUpdate(new TabListUpdateTask(
                     uuid,
