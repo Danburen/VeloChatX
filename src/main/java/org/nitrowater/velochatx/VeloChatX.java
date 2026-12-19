@@ -46,7 +46,7 @@ import java.util.List;
         id = "velochatx",
         name = "VeloChatX",
         authors = "Danburen",
-        version = "2.1.0")
+        version = "2.1.1")
 public class VeloChatX extends WaterPlugin {
 
     private final Metrics.Factory metricsFactory;
@@ -126,7 +126,8 @@ public class VeloChatX extends WaterPlugin {
                 wProxyServer,
                 serviceFactory.getServerService(),
                 serviceFactory.getBroadcastService(),
-                serviceFactory.getTabListService()
+                serviceFactory.getTabListService(),
+                serviceFactory.getScheduler()
         );
 
         PlayerEventManager playerEventManager = new PlayerEventManager(
