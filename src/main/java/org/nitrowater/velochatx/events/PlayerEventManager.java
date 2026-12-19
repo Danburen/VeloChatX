@@ -5,8 +5,10 @@ import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.LoginEvent;
 import com.velocitypowered.api.event.player.PlayerChatEvent;
 import com.velocitypowered.api.event.player.ServerConnectedEvent;
+import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import org.nitrowater.velochatx.domain.event.handler.VCXEventHandler;
 import org.nitrowater.velochatx.domain.event.player.PlayerJoinServerEvent;
+import org.nitrowater.velochatx.domain.event.player.PlayerPostConnectEvent;
 import org.nitrowater.waterapi.domain.event.player.PlayerLoginEvent;
 import org.nitrowater.waterapi.domain.model.UPlayer;
 import org.nitrowater.waterapi.domain.model.UPlayerRegistry;
@@ -46,6 +48,17 @@ public class PlayerEventManager {
                 ).orElse(null)
         );
         vcxEventHandler.onJoinServer(event);
+    }
+
+    /**
+     * Tab-list updates run only after Velocity finishes the backend switch
+     * ({@code Player#getCurrentServer()} is set and the switching player's proxy tab list was
+     * cleared), unlike {@link ServerConnectedEvent} which fires before that.
+     */
+    @Subscribe(priority = 1)
+    public void onServerPostConnect(ServerPostConnectEvent evt) {
+        UPlayer player = playerCachePool.getOrCreate(evt.getPlayer());
+        vcxEventHandler.onPostConnect(new PlayerPostConnectEvent(player));
     }
     @Subscribe(priority = 3)
     public void onProxyConnect(LoginEvent evt){

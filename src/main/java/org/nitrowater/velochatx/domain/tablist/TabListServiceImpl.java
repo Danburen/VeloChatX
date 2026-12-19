@@ -159,10 +159,16 @@ public class TabListServiceImpl implements TabListService {
         // A scheduled task that throws is cancelled permanently: one broken entry must not
         // kill the 5-minute full refresh.
         try {
-            wProxyServer.getAllOnlinePlayers().forEach(player -> {
-                updateHeaderAndFooter(player);
-                updateTabListEntry(player);
-            });
+            // Re-add every ordered pair first so entries dropped by a server switch or by
+            // Velocity's tab-list clear are restored, then refresh names and header/footer.
+            List<UPlayer> onlinePlayers = wProxyServer.getAllOnlinePlayers();
+            for (UPlayer viewer : onlinePlayers) {
+                for (UPlayer source : onlinePlayers) {
+                    addPlayerToTabList(source, viewer);
+                }
+                updateHeaderAndFooter(viewer);
+                updateTabListEntry(viewer);
+            }
         } catch (RuntimeException e) {
             loggerService.warning("Tab list full refresh failed, skipped this round: " + e);
         }

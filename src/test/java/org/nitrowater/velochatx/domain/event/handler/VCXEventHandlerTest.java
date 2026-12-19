@@ -6,7 +6,9 @@ import org.nitrowater.velochatx.domain.broadcast.BroadcastServiceImpl;
 import org.nitrowater.velochatx.domain.channel.ChannelServiceImpl;
 import org.nitrowater.velochatx.domain.chat.ChatServiceImpl;
 import org.nitrowater.velochatx.domain.event.player.PlayerJoinServerEvent;
+import org.nitrowater.velochatx.domain.event.player.PlayerPostConnectEvent;
 import org.nitrowater.velochatx.domain.server.ServerServiceImpl;
+import org.nitrowater.velochatx.domain.tablist.TabListServiceImpl;
 import org.nitrowater.velochatx.domain.tablist.TabListUpdateTask;
 import org.nitrowater.velochatx.testsupport.FakeColoredMessageSender;
 import org.nitrowater.velochatx.testsupport.FakeLoggerService;
@@ -16,6 +18,7 @@ import org.nitrowater.velochatx.testsupport.FakePlayerService;
 import org.nitrowater.velochatx.testsupport.FakePluginMessageService;
 import org.nitrowater.velochatx.testsupport.FakeSchedulerService;
 import org.nitrowater.velochatx.testsupport.FakeWProxyServer;
+import org.nitrowater.velochatx.testsupport.RecordingTabListProvider;
 import org.nitrowater.velochatx.testsupport.RecordingTabListService;
 import org.nitrowater.velochatx.testsupport.TestConfigs;
 import org.nitrowater.velochatx.testsupport.TestPlayers;
@@ -27,6 +30,7 @@ import org.nitrowater.waterapi.domain.placeholder.PlaceholderServiceImpl;
 import org.nitrowater.waterapi.domain.shared.common.WColor;
 import org.nitrowater.waterapi.domain.shared.config.Config;
 import org.nitrowater.waterapi.domain.spi.PlayerActionService;
+import org.nitrowater.waterapi.utils.MessageParser;
 
 import java.util.List;
 
@@ -242,7 +246,7 @@ class VCXEventHandlerTest {
     // ======================== Backend join ========================
 
     @Test
-    void joinServerLoadsLocaleBroadcastsWelcomeAndQueuesTabUpdates() {
+    void joinServerLoadsLocaleBroadcastsWelcomeAndLeavesTabListToPostConnect() {
         build(mainConfig(), baseBroadcast());
         UPlayer alice = TestPlayers.online(proxy, "Alice", "lobby");
         UPlayer bob = TestPlayers.online(proxy, "Bob", "server1");
@@ -253,12 +257,24 @@ class VCXEventHandlerTest {
         assertEquals(List.of("BL server1"), sender.serverBroadcastTexts("server1"));
         assertEquals(List.of("BJ lobby"), sender.serverBroadcastTexts("lobby"));
         assertEquals(List.of("W Alice @ lobby"), sender.playerMessageTexts(alice));
+        // ServerConnectedEvent fires before Velocity sets the new current server and before
+        // the switching player's tab list is cleared; tab-list updates must wait for post-connect.
+        assertTrue(tabList.queued.isEmpty());
+    }
+
+    @Test
+    void postConnectQueuesTabListUpdatesForJoinerAndEveryViewer() {
+        build(mainConfig(), baseBroadcast());
+        UPlayer alice = TestPlayers.online(proxy, "Alice", "server2");
+        UPlayer bob = TestPlayers.online(proxy, "Bob", "server1");
+
+        handler().onPostConnect(new PlayerPostConnectEvent(alice));
 
         assertEquals(2, tabList.queuedOfType(TabListUpdateTask.UpdateType.ENTRY).size());
         assertEquals(2, tabList.queuedOfType(TabListUpdateTask.UpdateType.HEADER_FOOTER).size());
         // Entries are re-added in BOTH directions: every proxy player in the joining player's
         // tab list, and the joining player in every other player's tab list (a backend switch
-        // removes the player-info packet on both sides).
+        // clears the switching player's tab list after ServerConnectedEvent).
         List<TabListUpdateTask> adds = tabList.queuedOfType(TabListUpdateTask.UpdateType.ADD);
         assertEquals(4, adds.size());
         assertTrue(adds.stream().anyMatch(task ->
@@ -268,8 +284,56 @@ class VCXEventHandlerTest {
                 task.getPlayerUuid().equals(alice.getUuid())
                         && task.getTargetPlayerUuid().equals(bob.getUuid())));
         assertTrue(tabList.queued.stream().anyMatch(task ->
-                task.getPlayerUuid().equals(bob.getUuid())
+                task.getPlayerUuid().equals(alice.getUuid())
                         && task.getType() == TabListUpdateTask.UpdateType.HEADER_FOOTER));
+    }
+
+    @Test
+    void postConnectInPassiveModeFormatsTheSwitchingPlayerWithTheNewServer() {
+        build(mainConfig(), baseBroadcast());
+        Config tabConfig = TestConfigs.config(
+                "tab-list.enable", true,
+                "tab-list.interval", 0L,
+                "tab-list.refresh-ratio", 0.0,
+                "tab-list.format", "[{server}] {player}",
+                "tab-list.header", "H {server}",
+                "tab-list.footer", "F {player}");
+        RecordingTabListProvider provider = new RecordingTabListProvider();
+        TabListServiceImpl passiveTabList = new TabListServiceImpl(
+                tabConfig, proxy, placeholders, provider, new FakeSchedulerService(), logger);
+        VCXEventHandler handler = new VCXEventHandler(
+                chatService, new PlayerActionService(sender, placeholders), messageService,
+                channelService, playerService, messageLogger, proxy, serverService,
+                broadcastService, passiveTabList);
+        UPlayer alice = TestPlayers.online(proxy, "Alice", "server2");
+        UPlayer bob = TestPlayers.online(proxy, "Bob", "server1");
+
+        // ServerConnectedEvent must not touch the tab list at all.
+        handler.onJoinServer(new PlayerJoinServerEvent(alice, "server2", "server1"));
+        assertTrue(provider.addedEntries.isEmpty());
+        assertTrue(provider.displayNameUpdates.isEmpty());
+        assertTrue(provider.headerFooters.isEmpty());
+
+        // Post-connect applies all entry/display-name/header updates immediately in passive mode.
+        handler.onPostConnect(new PlayerPostConnectEvent(alice));
+
+        // Bob's entry is re-added to Alice's cleared tab list, and Alice's to Bob's list.
+        assertTrue(provider.addedEntries.stream().anyMatch(entry ->
+                entry.source().getUuid().equals(bob.getUuid())
+                        && entry.target().getUuid().equals(alice.getUuid())));
+        assertTrue(provider.addedEntries.stream().anyMatch(entry ->
+                entry.source().getUuid().equals(alice.getUuid())
+                        && entry.target().getUuid().equals(bob.getUuid())));
+        // The switching player's display name uses the new server, not an empty {server}.
+        assertTrue(provider.displayNameUpdates.stream().anyMatch(update ->
+                update.player().getUuid().equals(alice.getUuid())
+                        && MessageParser.parse("[server2] Alice").equals(update.header())));
+        assertTrue(provider.displayNameUpdates.stream().anyMatch(update ->
+                update.player().getUuid().equals(bob.getUuid())
+                        && MessageParser.parse("[server1] Bob").equals(update.header())));
+        assertTrue(provider.headerFooters.stream().anyMatch(update ->
+                update.player().getUuid().equals(alice.getUuid())
+                        && MessageParser.parse("H server2").equals(update.header())));
     }
 
     @Test

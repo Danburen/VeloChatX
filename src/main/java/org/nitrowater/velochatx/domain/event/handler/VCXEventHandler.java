@@ -7,6 +7,7 @@ import org.nitrowater.velochatx.domain.chat.ChatConfigKey;
 import org.nitrowater.velochatx.domain.chat.ChatService;
 import org.nitrowater.velochatx.domain.event.VeloChatXGameEventHandler;
 import org.nitrowater.velochatx.domain.event.player.PlayerJoinServerEvent;
+import org.nitrowater.velochatx.domain.event.player.PlayerPostConnectEvent;
 import org.nitrowater.velochatx.domain.player.PlayerAttribution;
 import org.nitrowater.velochatx.domain.player.PlayerService;
 import org.nitrowater.velochatx.domain.server.ServerService;
@@ -184,6 +185,15 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
                     );
             playerActionService.sendMessage(player, welcomeMessage);
         });
+        // Update tab-list: deferred to post-connect. Velocity clears the switching player's
+        // tab list after ServerConnectedEvent returns and only sets the new current server
+        // afterwards, so doing it here in event-driven mode would both format the switching
+        // player with an empty {server} and have every entry wiped right after.
+    }
+
+    @Override
+    public void onPostConnect(PlayerPostConnectEvent event) {
+        UPlayer player = event.getPlayer();
         // Update tab-list: a backend switch makes the client and the other players drop
         // entries (each side removes the player info of the server it left), so both
         // directions are re-added: every proxy player in the joiner's list, and the joiner

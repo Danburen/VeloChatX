@@ -1,6 +1,7 @@
 package org.nitrowater.velochatx.domain.event;
 
 import org.nitrowater.velochatx.domain.event.player.PlayerJoinServerEvent;
+import org.nitrowater.velochatx.domain.event.player.PlayerPostConnectEvent;
 import org.nitrowater.waterapi.domain.event.GameEventHandler;
 
 /**
@@ -16,6 +17,15 @@ public interface VeloChatXGameEventHandler extends GameEventHandler {
      * @param event the join server event
      */
     default void onJoinServer(PlayerJoinServerEvent event) {
+        // do nothing by default
+    }
+
+    /**
+     * Handle player post-connect event, fired once the backend switch is complete.
+     *
+     * @param event the post-connect event
+     */
+    default void onPostConnect(PlayerPostConnectEvent event) {
         // do nothing by default
     }
 }
