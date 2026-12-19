@@ -60,3 +60,8 @@ VeloChatX 2.1.0 更新日志
 【已知问题】
 - chat-format-model: none 对部分 Fabric 客户端可能显示异常，建议使用 legacy
 - MiniMessage 模式依赖标签支持，过旧的客户端可能无法完整渲染
+
+## [2.1.1] - [2026.12.19]
+### 修复
+- 修复被动模式（`tab-list.interval: 0`）下通过 `/server` 切换子服后，玩家 Tab 列表服务器前缀消失、其他服务器玩家条目丢失的问题（[#8](https://github.com/Danburen/VeloChatX/issues/8)）
+- 修复玩家首次加入时，Tab 列表显示名偶发被后端初始 `PlayerInfoUpdate` 覆盖而不显示服务器前缀的问题

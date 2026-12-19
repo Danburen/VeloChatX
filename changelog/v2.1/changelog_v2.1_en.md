@@ -60,3 +60,8 @@ The config schema is now config-version: 2.1.0 - please read the Upgrade Notes a
 [Known Issues]
 - chat-format-model: none can render oddly on some Fabric clients; prefer legacy
 - MiniMessage mode depends on tag support and may not render fully on very old clients
+
+## [2.1.1] - [2026.12.19]
+### Fixed
+- Fixed server prefixes disappearing from the tab list and other servers' players missing after switching servers with `/server` in passive mode (`tab-list.interval: 0`) ([#8](https://github.com/Danburen/VeloChatX/issues/8))
+- Fixed the server prefix occasionally not showing on first join when the backend's initial `PlayerInfoUpdate` overwrote the tab list display name
