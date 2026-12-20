@@ -70,5 +70,8 @@ The plugin jar will be in `build/libs/`.
 ### 📊 Stats
 ![Bstats](https://bstats.org/signatures/velocity/VeloChatX.svg)
 
+### 🤝 Contributing
+Contributions are welcome! Before opening an issue or pull request, please read [CONTRIBUTING.md](CONTRIBUTING.md) for issue templates, branch naming, and commit conventions. 中文指南见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md).
+
 ### ❤️ Support Us
 [![](https://pic1.afdiancdn.com/static/img/welcome/button-sponsorme.png)](https://afdian.com/a/WaterWood/plan)

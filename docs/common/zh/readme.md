@@ -63,5 +63,8 @@ Windows:
 ### 📊 统计数据
 ![Bstats](https://bstats.org/signatures/velocity/VeloChatX.svg)
 
+### 🤝 参与贡献
+欢迎参与 VeloChatX 的改进！在提交 Issue 或 Pull Request 之前，请阅读 [贡献指南](https://github.com/Danburen/VeloChatX/blob/main/CONTRIBUTING.zh-CN.md)，了解 Issue 模板、分支命名和提交信息规范。
+
 ### ❤️ 支持我们
 [![](https://pic1.afdiancdn.com/static/img/welcome/button-sponsorme.png)](https://afdian.com/a/WaterWood/plan)
