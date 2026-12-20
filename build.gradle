@@ -48,7 +48,7 @@ processResources {
     }
 }
 
-def versionSource = file('src/main/java/org/nitrowater/velochatx/VeloChatX.java')
+def versionSource = file('src/main/java/cn/nitrowater/velochatx/VeloChatX.java')
 tasks.register('validatePluginVersion') {
     group = 'verification'
     description = 'Verifies that the @Plugin version matches the Gradle project version.'

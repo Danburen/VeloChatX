@@ -1,5 +1,5 @@
 name: VeloChatX
 author: danburen
 version: '${version}'
-main: org.nitrowater.velochatx.VeloChatX
+main: cn.nitrowater.velochatx.VeloChatX
 description: A plugin for velocity that all backend servers cross server chat
