@@ -8,13 +8,14 @@ import cn.nitrowater.waterapi.domain.spi.CommandNode;
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
 import cn.nitrowater.waterapi.plugin.PluginContext;
 import cn.nitrowater.velochatx.domain.player.PlayerService;
+import cn.nitrowater.velochatx.domain.remote.RemoteCapability;
 import cn.nitrowater.velochatx.domain.remote.RemoteClient;
 import cn.nitrowater.velochatx.domain.remote.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.shared.BindingDiagnostics;
 import cn.nitrowater.velochatx.domain.shared.CommandHelper;
-import cn.nitrowater.velochatx.domain.shared.DiagnosticsService;
 import cn.nitrowater.velochatx.domain.shared.ServiceFactory;
 import cn.nitrowater.velochatx.domain.shared.StatusSnapshot;
+import cn.nitrowater.velochatx.domain.shared.VeloChatXOperations;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXCustomMessage;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXPermissions;
@@ -152,8 +153,8 @@ public class ControlCommandHandler implements CommandHandler {
      * self-check uses.
      */
     private boolean handleStatus(CommandSource source) {
-        DiagnosticsService diagnostics = serviceFactory.getDiagnosticsService();
-        StatusSnapshot snapshot = diagnostics.snapshot();
+        VeloChatXOperations operations = serviceFactory.getOperations();
+        StatusSnapshot snapshot = operations.statusSnapshot();
 
         helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.STATUS_COMMAND_TITLE, source));
         // "Online/offline" here = declared ∩ Velocity-registered, NOT process liveness.
@@ -179,7 +180,7 @@ public class ControlCommandHandler implements CommandHandler {
                     case "PHANTOM" -> "§c" + state;
                     default -> state;
                 })));
-        List<BindingDiagnostics.Issue> issues = diagnostics.analyzeBindings();
+        List<BindingDiagnostics.Issue> issues = operations.bindingIssues();
         long warnings = issues.stream()
                 .filter(issue -> issue.severity() == BindingDiagnostics.Severity.WARNING)
                 .count();
@@ -237,6 +238,12 @@ public class ControlCommandHandler implements CommandHandler {
                         source, info.viewers(), info.reportIntervalMs(), info.queuedResults(),
                         info.lastEventId().isEmpty() ? "-" : info.lastEventId(),
                         info.haltReason().isEmpty() ? "-" : info.haltReason()));
+                String rpcCapabilities = Arrays.stream(RemoteCapability.values())
+                        .map(capability -> capability.method()
+                                + (capability.requiresConfirmation() ? "(confirm)" : ""))
+                        .collect(Collectors.joining(", "));
+                helper.sendInfo(source, helper.getMessage(
+                        VeloChatXSystemMessage.REMOTE_STATUS_CAPABILITIES_LINE, source, rpcCapabilities));
                 return true;
             }
             case "connect" -> {
@@ -409,7 +416,7 @@ public class ControlCommandHandler implements CommandHandler {
             case "show-channel-info" -> {
                 helper.sendInfo(source, helper.getMessage(
                         VeloChatXSystemMessage.SHOW_CHANNEL_INFO_COMMAND_TITLE, source));
-                serviceFactory.getChannelService().getAllChannels().forEach(channel ->
+                serviceFactory.getOperations().allChannels().forEach(channel ->
                         helper.sendInfo(source, helper.getMessage(
                                 VeloChatXSystemMessage.SHOW_CHANNEL_INFO_COMMAND_ENTRY, source,
                                 channel.getName(), channel.getDisplayName(),

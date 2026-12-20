@@ -47,6 +47,7 @@ public final class RemoteClient {
     private final String pluginVersion;
     private final String proxyVersion;
     private final Function<VeloChatXSystemMessage, String> messageRenderer;
+    private final RemoteAuditLog auditLog;
     /** Test-only payload cap override; <= 0 uses the protocol default. */
     private final int payloadLimitOverride;
     private final ExecutorService worker;
@@ -66,17 +67,31 @@ public final class RemoteClient {
                         Supplier<JsonObject> statusSupplier, String pluginVersion, String proxyVersion,
                         Function<VeloChatXSystemMessage, String> messageRenderer) {
         this(credentials, transport, outbox, rpc, logger, statusSupplier, pluginVersion, proxyVersion,
-                messageRenderer, -1,
-                Executors.newSingleThreadExecutor(runnable -> {
-                    Thread thread = new Thread(runnable, "velochatx-remote-worker");
-                    thread.setDaemon(true);
-                    return thread;
-                }),
-                Executors.newCachedThreadPool(runnable -> {
-                    Thread thread = new Thread(runnable, "velochatx-remote-rpc");
-                    thread.setDaemon(true);
-                    return thread;
-                }));
+                messageRenderer, null);
+    }
+
+    public RemoteClient(RemoteCredentialService credentials, RemoteTransport transport,
+                        RemoteResultOutbox outbox, RpcRegistry rpc, LoggerService logger,
+                        Supplier<JsonObject> statusSupplier, String pluginVersion, String proxyVersion,
+                        Function<VeloChatXSystemMessage, String> messageRenderer, RemoteAuditLog auditLog) {
+        this(credentials, transport, outbox, rpc, logger, statusSupplier, pluginVersion, proxyVersion,
+                messageRenderer, -1, workerExecutor(), rpcExecutor(), auditLog);
+    }
+
+    private static ExecutorService workerExecutor() {
+        return Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "velochatx-remote-worker");
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    private static ExecutorService rpcExecutor() {
+        return Executors.newCachedThreadPool(runnable -> {
+            Thread thread = new Thread(runnable, "velochatx-remote-rpc");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     /** Constructor for tests: inject executors and drive the lifecycle methods directly. */
@@ -85,6 +100,15 @@ public final class RemoteClient {
                  Supplier<JsonObject> statusSupplier, String pluginVersion, String proxyVersion,
                  Function<VeloChatXSystemMessage, String> messageRenderer, int payloadLimitOverride,
                  ExecutorService worker, ExecutorService rpcPool) {
+        this(credentials, transport, outbox, rpc, logger, statusSupplier, pluginVersion, proxyVersion,
+                messageRenderer, payloadLimitOverride, worker, rpcPool, null);
+    }
+
+    RemoteClient(RemoteCredentialService credentials, RemoteTransport transport,
+                 RemoteResultOutbox outbox, RpcRegistry rpc, LoggerService logger,
+                 Supplier<JsonObject> statusSupplier, String pluginVersion, String proxyVersion,
+                 Function<VeloChatXSystemMessage, String> messageRenderer, int payloadLimitOverride,
+                 ExecutorService worker, ExecutorService rpcPool, RemoteAuditLog auditLog) {
         this.credentials = credentials;
         this.transport = transport;
         this.outbox = outbox;
@@ -96,6 +120,7 @@ public final class RemoteClient {
         this.pluginVersion = clampVersion(pluginVersion);
         this.proxyVersion = clampVersion(proxyVersion);
         this.messageRenderer = messageRenderer == null ? template -> template.getKey() : messageRenderer;
+        this.auditLog = auditLog;
         this.payloadLimitOverride = payloadLimitOverride;
         this.worker = worker;
         this.rpcPool = rpcPool;
@@ -314,7 +339,18 @@ public final class RemoteClient {
         }
     }
 
-    /** Shrink a status payload to N's UTF-8 limit, keeping the highest-value scalar fields. */
+    /** Highest-value scalar fields, kept in order when a status payload must be shrunk. */
+    private static final List<String> STATUS_PRIORITY_SCALARS = List.of(
+            "onlinePlayers", "online", "servers", "serverOnline", "offlineServers",
+            "declaredServers", "registeredServers", "unboundServers",
+            "channels", "broadcasts", "bindingIssues", "bindingWarnings",
+            "protocolVersion", "pluginVersion");
+
+    /** Composite/enriched status fields appended only while the UTF-8 budget still allows. */
+    private static final List<String> STATUS_OPTIONAL_FIELDS = List.of(
+            "capabilities", "lastCommandResult", "recentCommandResults");
+
+    /** Shrink a status payload to N's UTF-8 limit, keeping high-value scalars before metadata. */
     static JsonObject fit(JsonObject source, int limit) {
         if (source == null) {
             return RemoteJson.object();
@@ -323,21 +359,32 @@ public final class RemoteClient {
             return source;
         }
         JsonObject compact = RemoteJson.object();
-        for (String key : List.of("onlinePlayers", "online", "servers", "serverOnline", "channels", "broadcasts")) {
+        for (String key : STATUS_PRIORITY_SCALARS) {
             var value = source.get(key);
             if (value != null && value.isJsonPrimitive()) {
                 compact.add(key, value);
             }
         }
-        if (size(compact) <= limit) {
-            return compact;
+        if (size(compact) > limit) {
+            JsonObject minimal = RemoteJson.object();
+            var players = source.get("onlinePlayers");
+            if (players != null && players.isJsonPrimitive()) {
+                minimal.add("onlinePlayers", players);
+            }
+            return minimal;
         }
-        JsonObject minimal = RemoteJson.object();
-        var players = source.get("onlinePlayers");
-        if (players != null && players.isJsonPrimitive()) {
-            minimal.add("onlinePlayers", players);
+        for (String key : STATUS_OPTIONAL_FIELDS) {
+            var value = source.get(key);
+            if (value == null) {
+                continue;
+            }
+            JsonObject candidate = compact.deepCopy();
+            candidate.add(key, value);
+            if (size(candidate) <= limit) {
+                compact = candidate;
+            }
         }
-        return minimal;
+        return compact;
     }
 
     private static int size(JsonObject data) {
@@ -426,7 +473,7 @@ public final class RemoteClient {
 
     // ---------- commands / results ----------
 
-    /** Execute a whitelisted command idempotently, persist the result, then upload it. */
+    /** Execute an explicit RPC command idempotently, audit it, persist the result, then upload it. */
     public void handleCommand(RemoteDto.CommandFrame frame) {
         if (frame == null || frame.commandId().isEmpty()) {
             return;
@@ -456,6 +503,14 @@ public final class RemoteClient {
                 frame.commandId(), frame.method(), outcome.result(),
                 RemoteJson.write(outcome.data() == null ? RemoteJson.object() : outcome.data()),
                 outcome.error());
+        if (auditLog != null) {
+            try {
+                auditLog.record(new RemoteAuditLog.Entry(frame.commandId(), frame.method(),
+                        outcome.result(), outcome.error(), System.currentTimeMillis()));
+            } catch (RuntimeException e) {
+                logger.warning("Failed to persist remote audit entry: " + e.getMessage());
+            }
+        }
         RemoteDto.CommandResultReq result = new RemoteDto.CommandResultReq(
                 frame.commandId(), outcome.result(), outcome.data(), outcome.error());
         try {

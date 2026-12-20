@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 
 /**
  * Abstract base mapper providing template methods for database operations.
@@ -40,6 +41,44 @@ public abstract class BaseMapper<T, ID> implements Mapper<T, ID> {
         } catch (SQLException e) {
             throw new DatabaseException("Query failed: " + sql, e);
         }
+    }
+
+    /**
+     * Execute a count query and a bounded page query.
+     * <p>
+     * {@code pageSql} must not contain its own {@code LIMIT}/{@code OFFSET} and should define a
+     * stable {@code ORDER BY}; {@code LIMIT ? OFFSET ?} is appended and bound after
+     * {@code pageParams}. A page beyond the last row returns an empty item list without running
+     * the list query.
+     * </p>
+     *
+     * @param countSql    count query returning a single numeric column
+     * @param countParams count query parameters (can be null)
+     * @param pageSql     list query without LIMIT/OFFSET
+     * @param pageParams  list query parameters (can be null)
+     * @param page        requested page (null means {@link PageRequest#firstPage()})
+     * @param handler     row mapper for the page query
+     * @param <T>         item type
+     * @return page metadata and mapped items
+     */
+    protected <T> PageResult<T> executePage(String countSql, Object[] countParams,
+                                             String pageSql, Object[] pageParams,
+                                             PageRequest page, ResultSetHandler<List<T>> handler) {
+        PageRequest request = page == null ? PageRequest.firstPage() : page;
+        long total = executeQuery(countSql, countParams,
+                rs -> rs.next() ? rs.getLong(1) : 0L);
+        if (total <= 0 || request.offset() >= total) {
+            return new PageResult<>(request.page(), request.pageSize(), Math.max(0L, total), List.of());
+        }
+        int baseLength = pageParams == null ? 0 : pageParams.length;
+        Object[] args = new Object[baseLength + 2];
+        if (baseLength > 0) {
+            System.arraycopy(pageParams, 0, args, 0, baseLength);
+        }
+        args[baseLength] = request.pageSize();
+        args[baseLength + 1] = request.offset();
+        List<T> items = executeQuery(pageSql + " LIMIT ? OFFSET ?", args, handler);
+        return new PageResult<>(request.page(), request.pageSize(), total, items);
     }
 
     /**

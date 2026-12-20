@@ -2,15 +2,12 @@ package cn.nitrowater.velochatx.domain.remote;
 
 import com.google.gson.JsonObject;
 
-import java.util.Set;
-
 /**
- * Explicit RPC whitelist. There is deliberately no reflection-based method resolution: an
+ * Explicit RPC dispatcher. Supported methods come from {@link RemoteCapability}; there is
+ * deliberately no generic command endpoint and no reflection-based method resolution, so an
  * unknown {@code method} is answered with {@code ERROR} and never executed.
  */
 public final class RpcRegistry {
-
-    public static final Set<String> ALLOWED = Set.of("status", "onlinePlayers", "broadcast", "reload");
 
     @FunctionalInterface
     public interface Handler {
@@ -24,7 +21,7 @@ public final class RpcRegistry {
     }
 
     public RpcOutcome dispatch(String method, JsonObject params) {
-        if (method == null || !ALLOWED.contains(method)) {
+        if (RemoteCapability.fromMethod(method).isEmpty()) {
             return RpcOutcome.error("unknown method: " + (method == null ? "<null>" : method));
         }
         try {

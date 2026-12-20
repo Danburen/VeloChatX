@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 
 import java.nio.charset.StandardCharsets;
 
-/** Result of one whitelisted RPC call. Fields mirror N's {@code InstanceCommandResultReq}. */
+/** Result of one explicit RPC call. Fields mirror N's {@code InstanceCommandResultReq}. */
 public record RpcOutcome(String result, JsonObject data, String error) {
 
     private static final int MAX_ERROR_BYTES = 512;

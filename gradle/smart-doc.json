@@ -1,0 +1,6 @@
+{
+  "outPath": "./build/docs/remote-rpc",
+  "allInOne": true,
+  "allInOneDocFileName": "remote-rpc-api.md",
+  "projectName": "VeloChatX Remote RPC"
+}

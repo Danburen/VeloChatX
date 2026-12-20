@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import cn.nitrowater.velochatx.domain.broadcast.BroadcastConfigKey;
 import cn.nitrowater.velochatx.domain.channel.ChannelConfigKey;
 import cn.nitrowater.velochatx.domain.chat.ChatConfigKey;
+import cn.nitrowater.velochatx.domain.remote.RemoteConfigKey;
 import cn.nitrowater.velochatx.domain.server.ServerConfigKey;
 import cn.nitrowater.velochatx.domain.tablist.TabListConfigKey;
 import cn.nitrowater.waterapi.domain.shared.config.ConfigKey;
@@ -35,6 +36,7 @@ class ConfigKeysTest {
         for (String lang : List.of("en", "zh")) {
             Map<String, Object> config = loadYaml("config/" + lang + ".yml");
             Map<String, Object> broadcast = loadYaml("broadcast/" + lang + ".yml");
+            Map<String, Object> remote = loadYaml("remote/" + lang + ".yml");
 
             for (ConfigKey key : ChatConfigKey.values()) {
                 assertKey(config, key, "config/" + lang + ".yml");
@@ -53,6 +55,9 @@ class ConfigKeysTest {
             }
             for (ConfigKey key : BroadcastConfigKey.values()) {
                 assertKey(broadcast, key, "broadcast/" + lang + ".yml");
+            }
+            for (ConfigKey key : RemoteConfigKey.values()) {
+                assertKey(remote, key, "remote/" + lang + ".yml");
             }
         }
     }

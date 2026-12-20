@@ -60,6 +60,7 @@ public enum VeloChatXSystemMessage implements MessageTemplate {
     REMOTE_STATUS_TITLE("remote-status-title"),
     REMOTE_STATUS_LINE("remote-status-line"),
     REMOTE_STATUS_DETAIL_LINE("remote-status-detail-line"),
+    REMOTE_STATUS_CAPABILITIES_LINE("remote-status-capabilities-line"),
     REMOTE_SET_SUCCESS("remote-set-success"),
     REMOTE_SET_FAILURE("remote-set-failure"),
     REMOTE_CONNECTED("remote-connected"),

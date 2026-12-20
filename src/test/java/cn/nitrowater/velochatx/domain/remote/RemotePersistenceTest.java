@@ -11,7 +11,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** H2 round-trip for V003: credential row, UUID persistence and the result outbox. */
+/** H2 round-trip for V003: credential row, UUID persistence, outbox and audit log. */
 class RemotePersistenceTest {
 
     @Test
@@ -78,12 +78,32 @@ class RemotePersistenceTest {
     }
 
     @Test
+    void auditLogPersistsAndReloadsRecentEntries() throws Exception {
+        H2DataBase db = freshDatabase();
+        try {
+            RemoteAuditLog log = new RemoteAuditLog(db);
+            log.record(new RemoteAuditLog.Entry("cmd-1", "reload", "OK", "", 1_000L));
+            log.record(new RemoteAuditLog.Entry("cmd-2", "status", "ERROR", "boom", 2_000L));
+
+            RemoteAuditLog reloaded = new RemoteAuditLog(db);
+            assertEquals(2, reloaded.recent().size());
+            assertEquals("cmd-1", reloaded.recent().get(0).commandId());
+            assertEquals("cmd-2", reloaded.last().orElseThrow().commandId());
+            assertEquals("boom", reloaded.last().orElseThrow().error());
+        } finally {
+            db.close();
+        }
+    }
+
+    @Test
     void migrationIsIdempotent() throws Exception {
         H2DataBase db = freshDatabase();
         try {
-            MigrationManager manager = new MigrationManager(db, List.of(new V003__CreateRemoteTables()));
+            MigrationManager manager = new MigrationManager(db,
+                    List.of(new V003__CreateRemoteTables()));
             assertDoesNotThrow(manager::migrate);
             assertTrue(new RemoteCredentialRepository(db).find().isEmpty());
+            assertTrue(new RemoteAuditLog(db).recent().isEmpty());
         } finally {
             db.close();
         }
@@ -97,7 +117,8 @@ class RemotePersistenceTest {
         File dbFile = File.createTempFile("velochatx-remote-test", ".db");
         assertTrue(dbFile.delete());
         H2DataBase db = new H2DataBase(dbFile);
-        new MigrationManager(db, List.of(new V003__CreateRemoteTables())).migrate();
+        new MigrationManager(db,
+                List.of(new V003__CreateRemoteTables())).migrate();
         return db;
     }
 }

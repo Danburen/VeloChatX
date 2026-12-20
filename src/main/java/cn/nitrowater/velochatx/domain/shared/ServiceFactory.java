@@ -73,6 +73,7 @@ public class ServiceFactory {
     private final CommandRegistrar commandRegistrar;
     private final CommandHelper commandHelper;
     private final DiagnosticsService diagnosticsService;
+    private final VeloChatXOperations operations;
     private final RemoteCredentialService remoteCredentialService;
     private final RemoteClient remoteClient;
 
@@ -157,7 +158,7 @@ public class ServiceFactory {
         );
 
         // Remote monitoring: credential + instance UUID in H2, AES-GCM keystore in the data
-        // folder, durable result outbox, and an explicitly whitelisted RPC surface.
+        // folder, durable result outbox, and an explicit capability-based RPC surface.
         RemoteSecretCodec secretCodec;
         try {
             secretCodec = new RemoteSecretCodec(dataFolder);
@@ -175,16 +176,19 @@ public class ServiceFactory {
         this.remoteCredentialService = new RemoteCredentialService(
                 mainConfig, remoteConfigService, new RemoteCredentialRepository(database), secretCodec);
         RemoteEventQueue remoteOutbox = new RemoteEventQueue(database);
-        RemoteRpcActions remoteActions = new RemoteRpcActions(
-                diagnosticsService, wProxyServer, actionService, scheduler, () -> {
+        this.operations = new VeloChatXOperations(
+                diagnosticsService, channelService, wProxyServer, actionService, () -> {
                     try {
                         reloadAll();
                     } catch (java.io.IOException e) {
                         loggerService.warning("Remote reload failed: " + e.getMessage());
                     }
                 });
-        RpcRegistry remoteRpc = new RpcRegistry(remoteActions);
         String pluginVersion = kernel.getPluginContext().getMeta().getVersion();
+        RemoteAuditLog remoteAuditLog = new RemoteAuditLog(database);
+        RemoteRpcActions remoteActions = new RemoteRpcActions(
+                operations, scheduler, pluginVersion, remoteAuditLog);
+        RpcRegistry remoteRpc = new RpcRegistry(remoteActions);
         com.velocitypowered.api.proxy.ProxyServer nativeProxy = wProxyServer.toNative();
         String proxyVersion = String.valueOf(nativeProxy.getVersion());
         this.remoteClient = new RemoteClient(
@@ -192,7 +196,8 @@ public class ServiceFactory {
                 new JdkRemoteTransport(remoteCredentialService.endpoint(),
                         remoteCredentialService::apiKey, remoteCredentialService.tlsVerify()),
                 remoteOutbox, remoteRpc, loggerService, remoteActions.statusSupplier(), pluginVersion, proxyVersion,
-                template -> kernel.getMessageService().getMessage(template, kernel.getLocale().getLanguage()));
+                template -> kernel.getMessageService().getMessage(template, kernel.getLocale().getLanguage()),
+                remoteAuditLog);
 
         placeholderService.registerContributors(
                 serverService,

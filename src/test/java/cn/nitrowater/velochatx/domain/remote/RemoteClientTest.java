@@ -157,6 +157,62 @@ class RemoteClientTest {
     }
 
     @Test
+    void fitPreservesMetadataAndAuditWhenTheyFitAndDropsThemWhenTight() {
+        JsonObject source = RemoteJson.object();
+        source.addProperty("onlinePlayers", 12);
+        source.addProperty("servers", 3);
+        source.addProperty("declaredServers", 4);
+        source.addProperty("protocolVersion", 1);
+        source.addProperty("pluginVersion", "2.1.1");
+        source.add("capabilities", new com.google.gson.JsonArray());
+        JsonObject last = RemoteJson.object();
+        last.addProperty("id", "cmd-1");
+        last.addProperty("method", "status");
+        last.addProperty("result", "OK");
+        source.add("lastCommandResult", last);
+        source.addProperty("huge", "x".repeat(2_000));
+
+        JsonObject roomy = RemoteClient.fit(source, 500);
+        assertEquals(4, roomy.get("declaredServers").getAsInt());
+        assertEquals(1, roomy.get("protocolVersion").getAsInt());
+        assertTrue(roomy.has("capabilities"));
+        assertEquals("cmd-1", roomy.getAsJsonObject("lastCommandResult").get("id").getAsString());
+        assertFalse(roomy.has("huge"));
+        assertTrue(RemoteJson.write(roomy).getBytes(StandardCharsets.UTF_8).length <= 500);
+
+        JsonObject tight = RemoteClient.fit(source, 60);
+        assertEquals(12, RemoteJson.number(tight, "onlinePlayers", -1));
+        assertFalse(tight.has("capabilities"));
+        assertTrue(RemoteJson.write(tight).getBytes(StandardCharsets.UTF_8).length <= 60);
+    }
+
+    @Test
+    void completedCommandIsRecordedInTheStatusAuditLog() throws Exception {
+        RemoteTestSupport.FakeStore store = new RemoteTestSupport.FakeStore();
+        RemoteCredentialService credentials = RemoteTestSupport.credentials(store);
+        credentials.setKey(RemoteTestSupport.KEY_ONE);
+        cn.nitrowater.waterapi.domain.infra.io.database.H2DataBase auditDb =
+                RemoteTestSupport.auditDatabase();
+        try {
+            RemoteAuditLog audit = new RemoteAuditLog(auditDb);
+            RemoteClient client = RemoteTestSupport.client(credentials,
+                    new RemoteTestSupport.FakeTransport(), new RemoteTestSupport.FakeOutbox(),
+                    new RpcRegistry((method, params) -> RemoteJson.object()),
+                    new RemoteTestSupport.FakeLogger(), RemoteJson::object, -1, audit);
+            client.forceRunning(true);
+
+            client.handleCommand(new RemoteDto.CommandFrame(1L, "cmd-9", "status", RemoteJson.object(), 1L));
+
+            RemoteAuditLog.Entry entry = audit.last().orElseThrow();
+            assertEquals("cmd-9", entry.commandId());
+            assertEquals("status", entry.method());
+            assertEquals("OK", entry.result());
+        } finally {
+            auditDb.close();
+        }
+    }
+
+    @Test
     void commandResultIsPersistedBeforeUploadAndReplayIsIgnored() throws Exception {
         Harness h = harness(Map.of(), path -> RemoteJson.object(), RemoteJson::object);
         h.transport.responder = path -> {

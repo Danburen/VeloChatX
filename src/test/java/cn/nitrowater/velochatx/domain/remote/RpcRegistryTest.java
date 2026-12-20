@@ -12,8 +12,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class RpcRegistryTest {
 
     @Test
-    void whitelistCoversExactlyTheFourDocumentedMethods() {
-        assertEquals(Set.of("status", "onlinePlayers", "broadcast", "reload"), RpcRegistry.ALLOWED);
+    void supportsExactlyTheFiveExplicitMethods() {
+        assertEquals(Set.of("status", "onlinePlayers", "queryAuditLog", "broadcast", "reload"),
+                RemoteCapability.methods());
+        for (String method : RemoteCapability.methods()) {
+            assertTrue(RemoteCapability.fromMethod(method).isPresent());
+        }
+        assertTrue(RemoteCapability.fromMethod("execute").isEmpty());
     }
 
     @Test
