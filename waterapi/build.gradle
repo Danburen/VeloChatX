@@ -1,0 +1,95 @@
+plugins {
+    id 'java'
+    id 'com.vanniktech.maven.publish' version '0.37.0'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+group = 'cn.nitrowater'
+version = '2.2.0'
+
+base {
+    archivesName = 'waterapi'
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'papermc'
+        url = 'https://repo.papermc.io/repository/maven-public/'
+    }
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.9.1')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+    testImplementation 'net.luckperms:api:5.4'
+    testImplementation 'org.yaml:snakeyaml:2.0'
+    compileOnly 'com.google.code.gson:gson:2.10.1'
+    compileOnly 'net.luckperms:api:5.4'
+    compileOnly 'org.projectlombok:lombok:1.18.48'
+    annotationProcessor 'org.projectlombok:lombok:1.18.48'
+    compileOnly 'org.yaml:snakeyaml:2.0'
+    implementation 'com.h2database:h2:2.5.252'
+    compileOnly 'com.velocitypowered:velocity-api:4.3.2-SNAPSHOT'
+    compileOnly "io.papermc.paper:paper-api:26.3.build.263-stable"
+}
+
+test {
+    useJUnitPlatform()
+}
+
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
+    options.addStringOption('Xdoclint:none', '-quiet')
+}
+
+mavenPublishing {
+    coordinates("cn.nitrowater", "waterapi", project.version.toString())
+    publishToMavenCentral()
+    signAllPublications()
+    pom {
+        name = "waterapi"
+        description = "useful shared library for minecraft plugins"
+        url = "https://github.com/Danburen/VeloChatX/tree/main/waterapi"
+        licenses {
+            license {
+                name = 'The Apache License, Version 2.0'
+                url = 'http://www.apache.org/licenses/LICENSE-2.0.txt'
+            }
+        }
+        developers {
+            developer {
+                id = 'Danburen'
+                name = 'Cong Huang'
+                email = '2964361672@qq.com'
+            }
+        }
+        scm {
+            connection = 'scm:git:https://github.com/Danburen/VeloChatX.git'
+            developerConnection = 'scm:git:git@github.com:Danburen/VeloChatX.git'
+            url = 'https://github.com/Danburen/VeloChatX/tree/main/waterapi'
+        }
+    }
+}
+
+signing {
+    def keyFile = findProperty('signing.keyFile')
+    def keyId = findProperty('signing.keyId')
+    def keyPass = findProperty('signing.password')
+    if (keyFile && keyId && keyPass) {
+        def f = file(keyFile)
+        if (f.exists()) {
+            useInMemoryPgpKeys(keyId, f.text, keyPass)
+            logger.info("Signing enabled for ${project.name} with keyId ${keyId}")
+        } else {
+            logger.warn("Missing key file: ${f.absolutePath}")
+        }
+    }
+}

@@ -1,2 +1,2 @@
 rootProject.name = 'VeloChatX'
-include ':WaterAPI'
+include ':waterapi'

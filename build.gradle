@@ -10,7 +10,7 @@ java {
 }
 
 group = 'org.nitrowater'
-version = '2.1.0'
+version = '2.1.1'
 
 repositories {
     mavenCentral()
@@ -22,7 +22,7 @@ repositories {
 }
 
 dependencies {
-    implementation project(':WaterAPI')
+    implementation project(':waterapi')
     compileOnly 'net.luckperms:api:5.4'
     compileOnly 'com.velocitypowered:velocity-api:4.3.2-SNAPSHOT'
     compileOnly 'org.projectlombok:lombok:1.18.48'
@@ -34,6 +34,8 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation 'org.yaml:snakeyaml:2.0'
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+    testImplementation 'com.velocitypowered:velocity-api:4.3.2-SNAPSHOT'
 }
 
 test {

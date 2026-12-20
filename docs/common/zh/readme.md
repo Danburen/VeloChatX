@@ -45,23 +45,21 @@ VeloChatX是一款专为Minecraft Velocity服务器设计的现代聊天解决�
 * **重启** 重启服务器.
 
 ### 🧱 如何构建
-* Java 17 or newer.
-* [JitPack](https://www.jitpack.io/#Danburen/WaterAPI)
-```Gradle:
-dependencyResolutionManagement {
-	repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-	repositories {
-		mavenCentral()
-		maven { url 'https://www.jitpack.io' }
-	}
-}
+
+需要 Java 25。
+
+```bash
+git clone https://github.com/Danburen/VeloChatX.git
+cd VeloChatX
+./gradlew build
 ```
-dependency:
-```Gradle:
-dependencies {
-	implementation 'com.github.Danburen:WaterAPI:-SHAPSHOT'
-}
+
+Windows:
+```powershell
+.\gradlew.bat build
 ```
+
+构建完成后，插件 jar 位于 `build/libs/`。
 ### 📊 统计数据
 ![Bstats](https://bstats.org/signatures/velocity/VeloChatX.svg)
 

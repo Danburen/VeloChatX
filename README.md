@@ -52,26 +52,21 @@ Whether you want a solid out-of-the-box chat experience or a flexible foundation
 * **Restart** the server and enjoy.
 
 ### 🧱 How to Build
-1. clone the repository from remote
-```bash:
-git clone https://github.com/Danburen/VeloChatX
-```
-2. add dependency of WaterAPI with jitpack
-```Gradle:
-dependencyResolutionManagement {
-	repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-	repositories {
-		mavenCentral()
-		maven { url 'https://www.jitpack.io' }
-	}
-}
+
+Requires Java 25.
+
+```bash
+git clone https://github.com/Danburen/VeloChatX.git
+cd VeloChatX
+./gradlew build
 ```
 
-```Gradle:
-dependencies {
-	implementation 'com.github.Danburen:WaterAPI:-SHAPSHOT'
-}
+On Windows:
+```powershell
+.\gradlew.bat build
 ```
+
+The plugin jar will be in `build/libs/`.
 ### 📊 Stats
 ![Bstats](https://bstats.org/signatures/velocity/VeloChatX.svg)
 
