@@ -12,12 +12,6 @@ public class RemoteApiException extends Exception {
         this.code = code;
     }
 
-    public RemoteApiException(int status, String code, String message, Throwable cause) {
-        super(message, cause);
-        this.status = status;
-        this.code = code;
-    }
-
     public int status() {
         return status;
     }

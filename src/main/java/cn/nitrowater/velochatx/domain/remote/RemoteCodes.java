@@ -12,7 +12,6 @@ public final class RemoteCodes {
     /** NitroWater switched the whole instance integration off (503). */
     public static final String DISABLED = "instance_integration_disabled";
     public static final String NOT_FOUND = "not_found";
-    public static final String SUCCESS = "success";
 
     private RemoteCodes() {
     }

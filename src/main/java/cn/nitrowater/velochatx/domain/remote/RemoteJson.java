@@ -29,7 +29,7 @@ public final class RemoteJson {
         return parsed.getAsJsonObject();
     }
 
-    public static JsonElement property(JsonObject object, String name) {
+    private static JsonElement property(JsonObject object, String name) {
         return object == null ? null : object.get(name);
     }
 

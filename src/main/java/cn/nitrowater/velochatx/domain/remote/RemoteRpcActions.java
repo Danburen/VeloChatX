@@ -17,8 +17,6 @@ import java.util.function.Supplier;
  */
 public final class RemoteRpcActions implements RpcRegistry.Handler {
 
-    private static final long TIMEOUT_SECONDS = 10L;
-
     private final DiagnosticsService diagnostics;
     private final WProxyServer proxy;
     private final PlayerActionService actions;
@@ -35,17 +33,27 @@ public final class RemoteRpcActions implements RpcRegistry.Handler {
         this.reloadAction = reloadAction;
     }
 
+    /** Shared by the periodic status report and the {@code status} RPC. */
+    public Supplier<JsonObject> statusSupplier() {
+        return this::statusSummary;
+    }
+
+    private JsonObject statusSummary() {
+        StatusSnapshot snapshot = diagnostics.snapshot();
+        JsonObject data = RemoteJson.object();
+        data.addProperty("onlinePlayers", proxy.getAllOnlinePlayers().size());
+        data.addProperty("servers", snapshot.getServerOnline());
+        data.addProperty("declaredServers", snapshot.getServerBound());
+        data.addProperty("channels", snapshot.getChannelCount());
+        data.addProperty("broadcasts", snapshot.getBroadcastMessageTotal());
+        return data;
+    }
+
     @Override
     public JsonObject execute(String method, JsonObject params) throws Exception {
         return switch (method) {
             case "status" -> onMain(() -> {
-                StatusSnapshot snapshot = diagnostics.snapshot();
-                JsonObject data = RemoteJson.object();
-                data.addProperty("onlinePlayers", proxy.getAllOnlinePlayers().size());
-                data.addProperty("servers", snapshot.getServerOnline());
-                data.addProperty("declaredServers", snapshot.getServerBound());
-                data.addProperty("channels", snapshot.getChannelCount());
-                data.addProperty("broadcasts", snapshot.getBroadcastMessageTotal());
+                JsonObject data = statusSummary();
                 data.addProperty("state", "RUNNING");
                 return data;
             });
@@ -87,6 +95,6 @@ public final class RemoteRpcActions implements RpcRegistry.Handler {
                 future.completeExceptionally(e);
             }
         }, 0L, TimeUnit.MILLISECONDS);
-        return future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        return future.get(RemoteDefaults.RPC_TIMEOUT_SECONDS, TimeUnit.SECONDS);
     }
 }

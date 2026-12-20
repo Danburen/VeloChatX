@@ -13,4 +13,19 @@ public record RemoteCredential(int id, String keyId, String keyLast4, String key
         scopes = scopes == null ? "" : scopes;
         status = status == null ? "IDLE" : status;
     }
+
+    public RemoteCredential withStatus(String newStatus) {
+        return new RemoteCredential(id, keyId, keyLast4, keyHash, secretEnc, instanceId, displayName,
+                scopes, newStatus, createdAt, rotatedAt);
+    }
+
+    public RemoteCredential withDisplayName(String newDisplayName) {
+        return new RemoteCredential(id, keyId, keyLast4, keyHash, secretEnc, instanceId, newDisplayName,
+                scopes, status, createdAt, rotatedAt);
+    }
+
+    public RemoteCredential withInstanceId(String newInstanceId, Long newRotatedAt) {
+        return new RemoteCredential(id, keyId, keyLast4, keyHash, secretEnc, newInstanceId, displayName,
+                scopes, status, createdAt, newRotatedAt);
+    }
 }

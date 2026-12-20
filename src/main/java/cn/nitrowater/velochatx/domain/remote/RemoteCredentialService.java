@@ -79,22 +79,6 @@ public final class RemoteCredentialService {
         return value == null ? "" : value.trim();
     }
 
-    public long heartbeatInterval() {
-        return RemoteDefaults.HEARTBEAT_INTERVAL_MS;
-    }
-
-    public long reportInterval() {
-        return RemoteDefaults.REPORT_INTERVAL_MS;
-    }
-
-    public long ssePing() {
-        return RemoteDefaults.SSE_PING_MS;
-    }
-
-    public int payloadLimit() {
-        return RemoteDefaults.PAYLOAD_LIMIT_BYTES;
-    }
-
     /** Always on, except for a debug-only system property / environment override. */
     public boolean tlsVerify() {
         if (mainConfig == null || !Boolean.TRUE.equals(mainConfig.get("debug", false))) {
@@ -105,10 +89,6 @@ public final class RemoteCredentialService {
             override = System.getenv(RemoteDefaults.TLS_VERIFY_ENV);
         }
         return !"false".equalsIgnoreCase(override == null ? "" : override.trim());
-    }
-
-    public int queueLimit() {
-        return RemoteDefaults.QUEUE_LIMIT;
     }
 
     /** @return the active key (environment first), or {@code null} when none is configured */
@@ -158,9 +138,7 @@ public final class RemoteCredentialService {
         if (current == null || status == null || status.equals(current.status())) {
             return;
         }
-        RemoteCredential updated = new RemoteCredential(current.id(), current.keyId(), current.keyLast4(),
-                current.keyHash(), current.secretEnc(), current.instanceId(), current.displayName(),
-                current.scopes(), status, current.createdAt(), current.rotatedAt());
+        RemoteCredential updated = current.withStatus(status);
         credential = updated;
         try {
             repository.updateStatus(updated.id(), status);
@@ -175,9 +153,7 @@ public final class RemoteCredentialService {
         if (current == null || name == null || name.isEmpty() || name.equals(current.displayName())) {
             return;
         }
-        RemoteCredential updated = new RemoteCredential(current.id(), current.keyId(), current.keyLast4(),
-                current.keyHash(), current.secretEnc(), current.instanceId(), name,
-                current.scopes(), current.status(), current.createdAt(), current.rotatedAt());
+        RemoteCredential updated = current.withDisplayName(name);
         credential = updated;
         try {
             repository.updateDisplayName(updated.id(), name);
@@ -236,9 +212,7 @@ public final class RemoteCredentialService {
         } catch (RuntimeException e) {
             return false;
         }
-        credential = new RemoteCredential(current.id(), current.keyId(), current.keyLast4(),
-                current.keyHash(), current.secretEnc(), fresh, current.displayName(),
-                current.scopes(), current.status(), current.createdAt(), now);
+        credential = current.withInstanceId(fresh, now);
         return true;
     }
 

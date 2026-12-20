@@ -7,6 +7,7 @@ import cn.nitrowater.waterapi.domain.logger.LoggerService;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -32,7 +33,6 @@ public final class RemoteClient {
 
     private static final long LOOP_TICK_MS = 1_000L;
     private static final long MAX_SSE_BACKOFF_MS = 30_000L;
-    private static final long RPC_TIMEOUT_SECONDS = 10L;
 
     private final RemoteCredentialService credentials;
     private final RemoteTransport transport;
@@ -56,7 +56,6 @@ public final class RemoteClient {
     private volatile SseConnection activeSse;
     private volatile boolean reconnectRequested;
     private volatile boolean running;
-    private volatile IOException lastNetworkError;
     /** A site-wide shutdown is reported once per connection attempt, not once per request path. */
     private volatile boolean siteDisabledNotified;
     /** A transport outage warns once when it starts instead of on every retry tick. */
@@ -164,8 +163,8 @@ public final class RemoteClient {
         logger.debug("Remote client started: endpoint={0}, key={1}, instance={2}, "
                         + "heartbeatInterval={3}ms, reportInterval={4}ms, payloadLimit={5}",
                 credentials.endpoint(), credentials.maskedKey(), credentials.instanceId().orElse("<none>"),
-                credentials.heartbeatInterval(), credentials.reportInterval(),
-                payloadLimitOverride > 0 ? payloadLimitOverride : credentials.payloadLimit());
+                RemoteDefaults.HEARTBEAT_INTERVAL_MS, RemoteDefaults.REPORT_INTERVAL_MS,
+                payloadLimitOverride > 0 ? payloadLimitOverride : RemoteDefaults.PAYLOAD_LIMIT_BYTES);
     }
 
     /**
@@ -173,24 +172,17 @@ public final class RemoteClient {
      * short reason code makes the otherwise generic "off" log self-explanatory.
      */
     private String disabledReasons(boolean disabled, boolean missingKey, boolean missingEndpoint) {
-        StringBuilder reasons = new StringBuilder();
+        List<String> reasons = new ArrayList<>();
         if (disabled) {
-            reasons.append("DISABLE");
+            reasons.add("DISABLE");
         }
         if (missingKey) {
-            appendReason(reasons, "KEY_EMPTY");
+            reasons.add("KEY_EMPTY");
         }
         if (missingEndpoint) {
-            appendReason(reasons, "NO_ENDPOINT");
+            reasons.add("NO_ENDPOINT");
         }
-        return reasons.toString();
-    }
-
-    private static void appendReason(StringBuilder reasons, String reason) {
-        if (reasons.length() > 0) {
-            reasons.append('/');
-        }
-        reasons.append(reason);
+        return String.join("/", reasons);
     }
 
     private String renderDisabledMessage(String reasons) {
@@ -246,7 +238,7 @@ public final class RemoteClient {
         }
     }
 
-    /** One bounded heartbeat. Public for tests and for the CLI's explicit reconnect. */
+    /** One bounded heartbeat. The worker loop calls it on each tick; tests call it directly. */
     public void heartbeatOnce() {
         long now = System.currentTimeMillis();
         if (!running || !credentials.hasKey() || !state.heartbeatDue(now)) {
@@ -259,19 +251,18 @@ public final class RemoteClient {
         }
         long seq = state.nextHeartbeatSeq();
         RemoteDto.HeartbeatReq request = new RemoteDto.HeartbeatReq(
-                1, instanceId, bootId, seq, startTime, pluginVersion, proxyVersion);
+                RemoteDefaults.PROTOCOL_VERSION, instanceId, bootId, seq, startTime, pluginVersion, proxyVersion);
         logger.debug("Remote heartbeat #{0} sending: instance={1}, plugin={2}, proxy={3}",
                 seq, instanceId, pluginVersion, proxyVersion);
         try {
             JsonObject data = transport.post("/heartbeat", request);
-            state.acceptHeartbeat(data, credentials.reportInterval());
+            state.acceptHeartbeat(data, RemoteDefaults.REPORT_INTERVAL_MS);
             credentials.updateDisplayName(RemoteJson.string(data, "displayName", ""));
             credentials.markStatus("CONNECTED");
-            lastNetworkError = null;
             transportDegraded = false;
             state.clearConflict();
             state.clearNotFound();
-            state.heartbeatSent(System.currentTimeMillis(), credentials.heartbeatInterval());
+            state.heartbeatSent(System.currentTimeMillis(), RemoteDefaults.HEARTBEAT_INTERVAL_MS);
             logger.debug("Remote heartbeat #{0} ok: viewers={1}, interval={2}ms, state={3}, displayName={4}",
                     seq, RemoteJson.number(data, "viewers", 0),
                     RemoteJson.number(data, "reportIntervalMs", 0),
@@ -284,13 +275,12 @@ public final class RemoteClient {
             // server error (e.g. 502 upstream_unavailable) stayed "due" and retried on every
             // 1s loop tick, flooding the log. Rate limiting keeps its own longer backoff.
             if (!e.is(RemoteCodes.RATE_LIMITED)) {
-                state.heartbeatSent(System.currentTimeMillis(), credentials.heartbeatInterval());
+                state.heartbeatSent(System.currentTimeMillis(), RemoteDefaults.HEARTBEAT_INTERVAL_MS);
             }
         } catch (IOException e) {
             logger.debug("Remote heartbeat #{0} network error: {1}", seq, e.toString());
-            lastNetworkError = e;
             noteTransportFailure("heartbeat: " + e.getMessage());
-            state.heartbeatSent(System.currentTimeMillis(), credentials.heartbeatInterval());
+            state.heartbeatSent(System.currentTimeMillis(), RemoteDefaults.HEARTBEAT_INTERVAL_MS);
         }
     }
 
@@ -300,11 +290,12 @@ public final class RemoteClient {
         if (!running || !credentials.hasKey() || !state.statusDue(now)) {
             return;
         }
-        int payloadLimit = payloadLimitOverride > 0 ? payloadLimitOverride : credentials.payloadLimit();
+        int payloadLimit = payloadLimitOverride > 0 ? payloadLimitOverride : RemoteDefaults.PAYLOAD_LIMIT_BYTES;
         JsonObject data = fit(statusSupplier.get(), payloadLimit);
         String instanceId = credentials.instanceId().orElse("");
         long seq = state.nextStatusSeq();
-        RemoteDto.StatusReq request = new RemoteDto.StatusReq(1, instanceId, seq, now, data);
+        RemoteDto.StatusReq request =
+                new RemoteDto.StatusReq(RemoteDefaults.PROTOCOL_VERSION, instanceId, seq, now, data);
         logger.debug("Remote status #{0} sending: instance={1}, bytes={2}, data={3}",
                 seq, instanceId, size(data), RemoteJson.write(data));
         try {
@@ -318,7 +309,6 @@ public final class RemoteClient {
                 state.statusSent(System.currentTimeMillis());
             }
         } catch (IOException e) {
-            lastNetworkError = e;
             noteTransportFailure("status: " + e.getMessage());
             state.statusSent(System.currentTimeMillis());
         }
@@ -392,7 +382,6 @@ public final class RemoteClient {
                 handleError(e, true);
                 backoff = backoff == 0 ? 1_000L : Math.min(MAX_SSE_BACKOFF_MS, backoff * 2);
             } catch (IOException e) {
-                lastNetworkError = e;
                 noteTransportFailure("command stream: " + e.getMessage());
                 backoff = backoff == 0 ? 500L : Math.min(MAX_SSE_BACKOFF_MS, backoff * 2);
             } catch (InterruptedException e) {
@@ -403,11 +392,7 @@ public final class RemoteClient {
                     if (activeSse == connection) {
                         activeSse = null;
                     }
-                    try {
-                        connection.close();
-                    } catch (IOException ignored) {
-                        // socket is already gone
-                    }
+                    closeQuietly(connection);
                 }
             }
             // A 409 rotated the UUID: reconnect immediately with the new identity instead of
@@ -425,7 +410,10 @@ public final class RemoteClient {
     }
 
     private void closeActiveSse() {
-        SseConnection connection = activeSse;
+        closeQuietly(activeSse);
+    }
+
+    private static void closeQuietly(SseConnection connection) {
         if (connection == null) {
             return;
         }
@@ -452,7 +440,7 @@ public final class RemoteClient {
         RpcOutcome outcome;
         Future<RpcOutcome> future = rpcPool.submit(() -> rpc.dispatch(frame.method(), params));
         try {
-            outcome = future.get(RPC_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            outcome = future.get(RemoteDefaults.RPC_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (TimeoutException e) {
             future.cancel(true);
             outcome = RpcOutcome.timeout();
@@ -472,7 +460,7 @@ public final class RemoteClient {
                 frame.commandId(), outcome.result(), outcome.data(), outcome.error());
         try {
             outbox.enqueue(result);
-            outbox.trim(credentials.queueLimit());
+            outbox.trim(RemoteDefaults.QUEUE_LIMIT);
         } catch (RuntimeException e) {
             logger.warning("Failed to persist remote command result: " + e.getMessage(), e);
             return;
@@ -508,7 +496,6 @@ public final class RemoteClient {
                 handleError(e, false);
                 return;
             } catch (IOException e) {
-                lastNetworkError = e;
                 noteTransportFailure("result upload: " + e.getMessage());
                 return;
             } catch (RuntimeException e) {
@@ -551,7 +538,8 @@ public final class RemoteClient {
                 }
             }
             case RemoteCodes.CONFLICT -> {
-                if (state.noteConflict() >= 3) {
+                state.noteConflict();
+                if (state.conflictLimitReached()) {
                     state.halt("repeated instance conflicts (409)");
                     logger.warning("Remote monitoring stopped after 3 clone conflicts; keeping UUID "
                             + credentials.instanceId().orElse("<none>") + " unchanged.");
@@ -570,7 +558,8 @@ public final class RemoteClient {
             case RemoteCodes.RATE_LIMITED -> state.rateLimited(!fromSse);
             case RemoteCodes.BAD_PROTOCOL -> logger.warning("Remote protocol rejected: " + error.describe());
             case RemoteCodes.NOT_FOUND -> {
-                if (state.noteNotFound() >= 3) {
+                state.noteNotFound();
+                if (state.notFoundLimitReached()) {
                     logger.warning("Instance is still unregistered after 3 heartbeats: " + error.describe());
                 }
             }
@@ -619,13 +608,12 @@ public final class RemoteClient {
                 state.reportIntervalMs(),
                 state.lastEventId(),
                 state.haltReason(),
-                outbox.count(),
-                lastNetworkError == null ? "" : lastNetworkError.getClass().getSimpleName());
+                outbox.count());
     }
 
     public record RemoteStatusInfo(boolean configured, boolean connected, String key, String instanceId,
                                    String displayName, String connectionState, int viewers,
                                    int reportIntervalMs, String lastEventId, String haltReason,
-                                   int queuedResults, String lastNetworkError) {
+                                   int queuedResults) {
     }
 }

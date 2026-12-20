@@ -49,9 +49,7 @@ final class RemoteTestSupport {
             if (failInstanceUpdate || row == null) {
                 return false;
             }
-            row = new RemoteCredential(row.id(), row.keyId(), row.keyLast4(), row.keyHash(),
-                    row.secretEnc(), instanceId, row.displayName(), row.scopes(), row.status(),
-                    row.createdAt(), rotatedAt);
+            row = row.withInstanceId(instanceId, rotatedAt);
             return true;
         }
 
@@ -60,9 +58,7 @@ final class RemoteTestSupport {
             if (row == null) {
                 return false;
             }
-            row = new RemoteCredential(row.id(), row.keyId(), row.keyLast4(), row.keyHash(),
-                    row.secretEnc(), row.instanceId(), displayName, row.scopes(), row.status(),
-                    row.createdAt(), row.rotatedAt());
+            row = row.withDisplayName(displayName);
             return true;
         }
 
@@ -71,9 +67,7 @@ final class RemoteTestSupport {
             if (row == null) {
                 return;
             }
-            row = new RemoteCredential(row.id(), row.keyId(), row.keyLast4(), row.keyHash(),
-                    row.secretEnc(), row.instanceId(), row.displayName(), row.scopes(), status,
-                    row.createdAt(), row.rotatedAt());
+            row = row.withStatus(status);
         }
     }
 
@@ -233,7 +227,7 @@ final class RemoteTestSupport {
         @Override
         public SseConnection openSse(String instanceId, String lastEventId) {
             sseOpens++;
-            return new SseConnection(new BufferedReader(new StringReader("")), lastEventId);
+            return new SseConnection(new BufferedReader(new StringReader("")));
         }
     }
 

@@ -23,8 +23,7 @@ public final class RemoteEventQueue extends BaseMapper<RemoteDto.CommandResultRe
 
     @Override
     public void enqueue(RemoteDto.CommandResultReq result) {
-        executeUpdate("INSERT INTO remote_event_queue (payload, created_at) VALUES (?, ?)",
-                new Object[]{RemoteJson.write(result), System.currentTimeMillis()});
+        insert(result);
     }
 
     @Override
@@ -66,7 +65,7 @@ public final class RemoteEventQueue extends BaseMapper<RemoteDto.CommandResultRe
     }
 
     public void delete(long id) {
-        executeUpdate("DELETE FROM remote_event_queue WHERE id = ?", new Object[]{id});
+        delete(Long.valueOf(id));
     }
 
     @Override

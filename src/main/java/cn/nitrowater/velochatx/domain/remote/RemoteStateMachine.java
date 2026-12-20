@@ -1,5 +1,7 @@
 package cn.nitrowater.velochatx.domain.remote;
 
+import com.google.gson.JsonObject;
+
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -30,7 +32,7 @@ public final class RemoteStateMachine {
     private final Set<String> seenCommands = ConcurrentHashMap.newKeySet();
 
     /** Merge a heartbeat {@code data} object from N. */
-    public void acceptHeartbeat(com.google.gson.JsonObject data, long fallbackIntervalMs) {
+    public void acceptHeartbeat(JsonObject data, long fallbackIntervalMs) {
         viewers = Math.max(0, (int) RemoteJson.number(data, "viewers", 0));
         long interval = RemoteJson.number(data, "reportIntervalMs", fallbackIntervalMs);
         reportIntervalMs = (int) (interval > 0 ? Math.min(Integer.MAX_VALUE, interval) : fallbackIntervalMs);

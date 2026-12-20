@@ -12,14 +12,7 @@ public final class RemoteDto {
                                String pluginVersion, String proxyVersion) {
     }
 
-    public record HeartbeatResp(int v, String instanceId, String displayName, long serverTime,
-                                int viewers, int reportIntervalMs, String instanceState) {
-    }
-
     public record StatusReq(int v, String instanceId, long seq, long timestamp, JsonObject data) {
-    }
-
-    public record StatusResp(boolean accepted, long serverTime) {
     }
 
     /** Bare SSE {@code command} frame (not wrapped in ApiResponse). */
@@ -28,8 +21,5 @@ public final class RemoteDto {
     }
 
     public record CommandResultReq(String commandId, String result, JsonObject data, String error) {
-    }
-
-    public record CommandResultAck(boolean accepted, String commandId) {
     }
 }

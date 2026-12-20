@@ -5,7 +5,7 @@ import com.google.gson.JsonObject;
 import java.io.IOException;
 
 /** Outbound boundary for every N instance-API call (no cookies, CSRF or device headers). */
-public interface RemoteTransport extends AutoCloseable {
+public interface RemoteTransport {
 
     /**
      * POST a JSON body and unwrap the {@code ApiResponse} envelope.
@@ -17,8 +17,4 @@ public interface RemoteTransport extends AutoCloseable {
 
     /** Open the command SSE stream; the caller owns and closes the returned reader. */
     SseConnection openSse(String instanceId, String lastEventId) throws IOException, RemoteApiException;
-
-    @Override
-    default void close() {
-    }
 }

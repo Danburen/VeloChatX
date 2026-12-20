@@ -12,12 +12,9 @@ import cn.nitrowater.velochatx.domain.broadcast.BroadcastEntryConfigMigration;
 import cn.nitrowater.velochatx.domain.broadcast.BroadcastService;
 import cn.nitrowater.velochatx.domain.broadcast.BroadcastServiceImpl;
 import cn.nitrowater.velochatx.domain.channel.ChannelService;
-import com.google.gson.JsonObject;
-import org.nitrowater.velochatx.domain.remote.*;
 import cn.nitrowater.velochatx.domain.channel.ChannelServiceImpl;
 import cn.nitrowater.velochatx.domain.chat.ChatService;
 import cn.nitrowater.velochatx.domain.chat.ChatServiceImpl;
-import org.nitrowater.velochatx.domain.player.*;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerBlockedMapper;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerMapper;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerStatusMapper;
@@ -49,7 +46,6 @@ import java.io.File;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -130,7 +126,7 @@ public class ServiceFactory {
                 yamlConfigLoader, localeConfig, serverService, channelService, wProxyServer,
                 placeholderService, actionService, scheduler, loggerService);
         RemoteConfigService remoteConfigService =
-                new RemoteConfigServiceImpl(yamlConfigLoader, localeConfig, loggerService);
+                new RemoteConfigService(yamlConfigLoader, localeConfig, loggerService);
         // Register the services' user-owned config collections (also whitelists them from config
         // diffs / self-update). Must run before Kernel#checkConfigContent().
         this.kernel.getConfigManager().registerSchemas(
@@ -179,24 +175,15 @@ public class ServiceFactory {
         this.remoteCredentialService = new RemoteCredentialService(
                 mainConfig, remoteConfigService, new RemoteCredentialRepository(database), secretCodec);
         RemoteEventQueue remoteOutbox = new RemoteEventQueue(database);
-        RpcRegistry remoteRpc = new RpcRegistry(new RemoteRpcActions(
+        RemoteRpcActions remoteActions = new RemoteRpcActions(
                 diagnosticsService, wProxyServer, actionService, scheduler, () -> {
                     try {
                         reloadAll();
                     } catch (java.io.IOException e) {
                         loggerService.warning("Remote reload failed: " + e.getMessage());
                     }
-                }));
-        Supplier<JsonObject> statusSupplier = () -> {
-            StatusSnapshot snapshot = diagnosticsService.snapshot();
-            JsonObject data = RemoteJson.object();
-            data.addProperty("onlinePlayers", wProxyServer.getAllOnlinePlayers().size());
-            data.addProperty("servers", snapshot.getServerOnline());
-            data.addProperty("declaredServers", snapshot.getServerBound());
-            data.addProperty("channels", snapshot.getChannelCount());
-            data.addProperty("broadcasts", snapshot.getBroadcastMessageTotal());
-            return data;
-        };
+                });
+        RpcRegistry remoteRpc = new RpcRegistry(remoteActions);
         String pluginVersion = kernel.getPluginContext().getMeta().getVersion();
         com.velocitypowered.api.proxy.ProxyServer nativeProxy = wProxyServer.toNative();
         String proxyVersion = String.valueOf(nativeProxy.getVersion());
@@ -204,7 +191,7 @@ public class ServiceFactory {
                 remoteCredentialService,
                 new JdkRemoteTransport(remoteCredentialService.endpoint(),
                         remoteCredentialService::apiKey, remoteCredentialService.tlsVerify()),
-                remoteOutbox, remoteRpc, loggerService, statusSupplier, pluginVersion, proxyVersion,
+                remoteOutbox, remoteRpc, loggerService, remoteActions.statusSupplier(), pluginVersion, proxyVersion,
                 template -> kernel.getMessageService().getMessage(template, kernel.getLocale().getLanguage()));
 
         placeholderService.registerContributors(

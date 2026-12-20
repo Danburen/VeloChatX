@@ -69,8 +69,7 @@ public final class JdkRemoteTransport implements RemoteTransport {
         }
         InputStream stream = connection.getInputStream();
         return new SseConnection(
-                new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8)),
-                lastEventId);
+                new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8)));
     }
 
     private HttpURLConnection open(String url, String method) throws IOException {
