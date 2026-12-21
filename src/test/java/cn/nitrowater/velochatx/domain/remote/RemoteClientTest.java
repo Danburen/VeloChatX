@@ -11,6 +11,9 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
+import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
+import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
 
 class RemoteClientTest {
 
@@ -195,6 +198,7 @@ class RemoteClientTest {
                 RemoteTestSupport.auditDatabase();
         try {
             RemoteAuditLog audit = new RemoteAuditLog(auditDb);
+            audit.init();
             RemoteClient client = RemoteTestSupport.client(credentials,
                     new RemoteTestSupport.FakeTransport(), new RemoteTestSupport.FakeOutbox(),
                     new RpcRegistry((method, params) -> RemoteJson.object()),

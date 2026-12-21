@@ -75,8 +75,7 @@ public class MentionCommandHandler implements CommandHandler {
         PlayerService playerService = serviceFactory.getPlayerService();
         // Check if target has blocked the sender (silent block)
         if (playerService.getOrCreateAttrs(target.getUuid()).isBlocked(player.getUuid())) {
-            // Silent block - sender sees "mention sent", but target doesn't receive.
-            // {Player} resolves from the target's context.
+// Silent block: sender sees "sent", target receives nothing; {Player} resolves from target context.
             serviceFactory.getPlayerActionService().sendMessage(player,
                     helper.getMessage(VeloChatXCustomMessage.MENTION_TO, source),
                     helper.contextOf(target));

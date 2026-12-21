@@ -68,9 +68,7 @@ public class VeloChatX extends WaterPlugin {
         long start = System.currentTimeMillis();
         // Check before the kernel creates config.yml.
         boolean firstLaunch = !Files.exists(dataDirectory.resolve("config.yml"));
-        // Enable the kernel in the initialization phase so all of this plugin's startup
-        // output (banner, config, services, enable message) stays in one contiguous block
-        // instead of being split across the construction phase.
+// Enable the kernel in init so all startup output stays in one contiguous block.
         getKernel().enable();
         // The kernel already validated config and disabled itself when `enable: false`.
         if (getKernel().isDisabled()) {
@@ -110,11 +108,12 @@ public class VeloChatX extends WaterPlugin {
                 kernel, this, wProxyServer,
                 permissionService, actionService, tabListProvider, commandRegistrar
         );
+        serviceFactory.init();
         serviceFactory.getDiagnosticsService().reportFirstLaunchGuide(firstLaunch);
         // One-shot startup self-check: report loaded servers / channels / broadcasts.
         serviceFactory.getDiagnosticsService().reportLoadSummary();
         serviceFactory.getDiagnosticsService().reportBindingProblems(firstLaunch);
-        serviceFactory.startSchedulers();
+        serviceFactory.start();
         // Register event handlers
         VCXEventHandler eventHandler = new VCXEventHandler(
                 serviceFactory.getChatService(),
@@ -169,10 +168,8 @@ public class VeloChatX extends WaterPlugin {
                 List.of("vcmsg", "vctell")
         );
 
-        // Debug-only hint (invisible unless `debug: true`): Velocity itself has no OP concept, so
-        // these nodes must be granted through a proxy permission plugin such as LuckPerms.
-        // Uses the message-only debug overload on purpose: the node names live in single quotes,
-        // which MessageFormat would treat as escapes.
+// Debug-only hint (needs a proxy permission plugin): node names contain single quotes,
+// so use the message-only overload to avoid MessageFormat escaping.
         getKernel().getLoggerService().debug(
                 "VeloChatX commands ready. Velocity has no operator status; grant per-command "
                         + "nodes (velochatx.admin.status, velochatx.player.mention, ...) or the "

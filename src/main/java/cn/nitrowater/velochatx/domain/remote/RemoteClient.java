@@ -17,6 +17,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
+import cn.nitrowater.velochatx.domain.remote.queue.RemoteResultOutbox;
+import cn.nitrowater.velochatx.domain.remote.rpc.RpcOutcome;
+import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
+import cn.nitrowater.velochatx.domain.remote.transport.RemoteTransport;
+import cn.nitrowater.velochatx.domain.remote.transport.SseConnection;
+import cn.nitrowater.velochatx.domain.remote.transport.SseReader;
 
 /**
  * Orchestrates heartbeat, viewer-gated status, the command SSE stream and the result outbox.
@@ -50,8 +58,8 @@ public final class RemoteClient {
     private final RemoteAuditLog auditLog;
     /** Test-only payload cap override; <= 0 uses the protocol default. */
     private final int payloadLimitOverride;
-    private final ExecutorService worker;
-    private final ExecutorService rpcPool;
+    private ExecutorService worker;
+    private ExecutorService rpcPool;
 
     private volatile Thread sseThread;
     private volatile SseConnection activeSse;
@@ -75,7 +83,17 @@ public final class RemoteClient {
                         Supplier<JsonObject> statusSupplier, String pluginVersion, String proxyVersion,
                         Function<VeloChatXSystemMessage, String> messageRenderer, RemoteAuditLog auditLog) {
         this(credentials, transport, outbox, rpc, logger, statusSupplier, pluginVersion, proxyVersion,
-                messageRenderer, -1, workerExecutor(), rpcExecutor(), auditLog);
+                messageRenderer, -1, null, null, auditLog);
+    }
+
+    /** Create the background executors. Idempotent; injected test executors are kept. */
+    public void init() {
+        if (worker == null) {
+            worker = workerExecutor();
+        }
+        if (rpcPool == null) {
+            rpcPool = rpcExecutor();
+        }
     }
 
     private static ExecutorService workerExecutor() {
@@ -115,8 +133,7 @@ public final class RemoteClient {
         this.rpc = rpc;
         this.logger = logger;
         this.statusSupplier = statusSupplier;
-        // Velocity's ProxyServer#getVersion()#toString() can carry a long build string; the server
-        // rejects anything over 64 chars for either version field, so clamp here before any request.
+// Clamp versions to the server's 64-char limit (ProxyServer#getVersion can be longer).
         this.pluginVersion = clampVersion(pluginVersion);
         this.proxyVersion = clampVersion(proxyVersion);
         this.messageRenderer = messageRenderer == null ? template -> template.getKey() : messageRenderer;
@@ -127,7 +144,7 @@ public final class RemoteClient {
     }
 
     /** Trim to the server's 64-char limit; never emit an empty or oversized diagnostic field. */
-    static String clampVersion(String value) {
+    public static String clampVersion(String value) {
         if (value == null || value.isBlank()) {
             return "unknown";
         }
@@ -152,8 +169,7 @@ public final class RemoteClient {
     public void start() {
         if (running) {
             if (state.isHalted()) {
-                // An explicit reconnect (CLI `remote connect` / a fresh `set`) must re-arm a client
-                // that a fatal server rejection halted; otherwise start() was a no-op forever.
+// start() re-arms a client halted by a fatal rejection (remote connect / fresh set).
                 state.resume();
                 siteDisabledNotified = false;
                 transportDegraded = false;
@@ -174,6 +190,7 @@ public final class RemoteClient {
             }
             return;
         }
+        init();
         state.resume();
         siteDisabledNotified = false;
         transportDegraded = false;
@@ -239,8 +256,12 @@ public final class RemoteClient {
     public void stop() {
         pause();
         flushOutbox();
-        worker.shutdownNow();
-        rpcPool.shutdownNow();
+        if (worker != null) {
+            worker.shutdownNow();
+        }
+        if (rpcPool != null) {
+            rpcPool.shutdownNow();
+        }
     }
 
     // ---------- worker loop ----------
@@ -296,9 +317,7 @@ public final class RemoteClient {
         } catch (RemoteApiException e) {
             logger.debug("Remote heartbeat #{0} rejected: {1}", seq, e.describe());
             handleError(e, false);
-            // Advance the schedule for every rejection. Previously only 404 did, so an unknown
-            // server error (e.g. 502 upstream_unavailable) stayed "due" and retried on every
-            // 1s loop tick, flooding the log. Rate limiting keeps its own longer backoff.
+// Push the schedule out on every rejection so unknown errors do not retry every tick.
             if (!e.is(RemoteCodes.RATE_LIMITED)) {
                 state.heartbeatSent(System.currentTimeMillis(), RemoteDefaults.HEARTBEAT_INTERVAL_MS);
             }
@@ -442,8 +461,7 @@ public final class RemoteClient {
                     closeQuietly(connection);
                 }
             }
-            // A 409 rotated the UUID: reconnect immediately with the new identity instead of
-            // sleeping off the read error caused by closing the old stream.
+// 409 rotated the UUID: reconnect immediately with the new identity.
             if (backoff > 0 && !reconnectNow && !reconnectRequested) {
                 logger.debug("Remote SSE reconnecting in {0}ms", backoff);
                 try {
@@ -582,9 +600,7 @@ public final class RemoteClient {
                         + "Remove one in N's instance page, then reconnect.");
             }
             case RemoteCodes.DISABLED -> {
-                // The site's kill switch rejects every instance request before authentication, so
-                // heartbeat / status / SSE / result all land here. Stopping the state machine is
-                // what actually silences the heartbeat and the outbox; no local retry can help.
+// Site kill switch rejects all requests; halt the state machine, local retries cannot help.
                 state.halt("NitroWater integration disabled (503)");
                 credentials.markStatus("DISCONNECTED");
                 if (!siteDisabledNotified) {
@@ -620,8 +636,7 @@ public final class RemoteClient {
             }
             default -> {
                 if (isTransient(error)) {
-                    // 5xx / offline / upstream failures are recoverable: keep retrying quietly
-                    // and warn once when the outage starts instead of on every attempt.
+// 5xx/offline failures are recoverable: retry quietly and warn once per outage.
                     noteTransportFailure(error.describe());
                 } else {
                     logger.warning("Remote request failed: " + error.describe());

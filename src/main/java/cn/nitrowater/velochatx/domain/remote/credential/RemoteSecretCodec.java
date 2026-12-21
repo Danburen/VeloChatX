@@ -1,4 +1,4 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.credential;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;

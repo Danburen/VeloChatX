@@ -35,7 +35,9 @@ class StatusSnapshotTest {
 
     private StatusSnapshot snapshot(Config main, Config broadcast) {
         ServerServiceImpl servers = new ServerServiceImpl(main, proxy);
+        servers.init();
         ChannelServiceImpl channels = new ChannelServiceImpl(main, servers);
+        channels.init();
         PlaceholderServiceImpl placeholders = new PlaceholderServiceImpl();
         BroadcastServiceImpl broadcasts = new BroadcastServiceImpl(
                 null, null, servers, channels, proxy, placeholders,

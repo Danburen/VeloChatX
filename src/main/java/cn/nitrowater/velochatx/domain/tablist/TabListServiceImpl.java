@@ -2,6 +2,7 @@ package cn.nitrowater.velochatx.domain.tablist;
 
 import lombok.Getter;
 import net.kyori.adventure.text.Component;
+import cn.nitrowater.velochatx.domain.shared.Startable;
 import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
 import cn.nitrowater.waterapi.domain.logger.LoggerService;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
@@ -44,7 +45,7 @@ import java.util.concurrent.TimeUnit;
  * @since 2.1.0
  * @author Danburen
  */
-public class TabListServiceImpl implements TabListService {
+public class TabListServiceImpl implements TabListService, Startable {
 
     private volatile Config config;
     private final WProxyServer wProxyServer;
@@ -80,6 +81,18 @@ public class TabListServiceImpl implements TabListService {
         this.tabListProvider = tabListProvider;
         this.scheduler = scheduler;
         this.loggerService = loggerService;
+    }
+
+    /** Start the tab-list update consumer. */
+    @Override
+    public void start() {
+        startConsumer();
+    }
+
+    /** Stop the tab-list update consumer; {@link #start()} can resume it. */
+    @Override
+    public void stop() {
+        stopConsumer();
     }
 
     @Override
@@ -156,11 +169,9 @@ public class TabListServiceImpl implements TabListService {
     @Override
     public void refreshAllTabLists() {
         if (!isEnabled()) return;
-        // A scheduled task that throws is cancelled permanently: one broken entry must not
-        // kill the 5-minute full refresh.
+// Log and keep the timer alive when a scheduled refresh throws.
         try {
-            // Re-add every ordered pair first so entries dropped by a server switch or by
-            // Velocity's tab-list clear are restored, then refresh names and header/footer.
+// Re-add every entry in both directions, then refresh names and header/footer.
             List<UPlayer> onlinePlayers = wProxyServer.getAllOnlinePlayers();
             for (UPlayer viewer : onlinePlayers) {
                 for (UPlayer source : onlinePlayers) {
@@ -209,8 +220,7 @@ public class TabListServiceImpl implements TabListService {
                 && Objects.equals(a.getTargetPlayerUuid(), b.getTargetPlayerUuid());
     }
 
-    @Override
-    public void startConsumer() {
+    private void startConsumer() {
         if (consumerRunning) return;
         long interval = getConfig().get(TabListConfigKey.INTERVAL);
         double configuredRatio = getConfig().get(TabListConfigKey.REFRESH_RATIO);
@@ -234,8 +244,7 @@ public class TabListServiceImpl implements TabListService {
         consumerRunning = true;
     }
 
-    @Override
-    public void stopConsumer() {
+    private void stopConsumer() {
         if (!consumerRunning) return;
         if (consumerHandle != null) {
             consumerHandle.cancel();
@@ -262,8 +271,7 @@ public class TabListServiceImpl implements TabListService {
     private SchedulerService.TaskHandle adjustRefreshInterval(long baseInterval, double ratio) {
         int playerCount = wProxyServer.getAllOnlinePlayers().size();
         long newInterval = (long) (baseInterval * (1 + (playerCount / 20.0) * ratio));
-        // consumerHandle == null covers a reload: stopConsumer() left currentRefreshInterval
-        // unchanged, so the interval alone would never trigger a reschedule.
+// Reload: consumerHandle == null forces reschedule even when interval is unchanged.
         if (newInterval != currentRefreshInterval || consumerHandle == null) {
             currentRefreshInterval = newInterval;
             // Restart consumer with new interval
@@ -310,8 +318,7 @@ public class TabListServiceImpl implements TabListService {
         }
         // Apply updates
         latestTasks.values().forEach(task -> {
-            // REMOVE must not depend on the source player still being online: the entry of a
-            // player who just left the proxy has to disappear from everyone else's list.
+// REMOVE must work even if the source player already left the proxy.
             if (task.getType() == TabListUpdateTask.UpdateType.REMOVE) {
                 if (task.getTargetPlayerUuid() != null) {
                     wProxyServer.getPlayer(task.getTargetPlayerUuid()).ifPresent(target ->

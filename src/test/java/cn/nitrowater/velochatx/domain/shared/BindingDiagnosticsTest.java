@@ -35,7 +35,9 @@ class BindingDiagnosticsTest {
 
     private List<Issue> analyze(Config config) {
         ServerServiceImpl servers = new ServerServiceImpl(config, proxy);
+        servers.init();
         ChannelServiceImpl channels = new ChannelServiceImpl(config, servers);
+        channels.init();
         return BindingDiagnostics.analyze(servers, channels);
     }
 

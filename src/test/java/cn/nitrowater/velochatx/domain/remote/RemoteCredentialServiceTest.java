@@ -8,13 +8,19 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialServiceImpl;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteSecretCodec;
 
 class RemoteCredentialServiceTest {
 
     private static RemoteCredentialService service(RemoteTestSupport.FakeStore store) throws Exception {
         Config config = new Config(new FileConfigData(new HashMap<>(
                 Map.of("enable", true, "endpoint", "https://example.test/api/public/instance"))));
-        return new RemoteCredentialService(config, store, new RemoteSecretCodec(new byte[32]));
+        RemoteCredentialServiceImpl service = new RemoteCredentialServiceImpl(
+                config, store, new RemoteSecretCodec(new byte[32]));
+        service.init();
+        return service;
     }
 
     @Test
@@ -82,14 +88,16 @@ class RemoteCredentialServiceTest {
     void tlsVerificationCanOnlyBeDisabledInDebugMode() throws Exception {
         RemoteTestSupport.FakeStore store = new RemoteTestSupport.FakeStore();
         Config plain = new Config(new FileConfigData(new HashMap<>(Map.of("debug", false))));
-        RemoteCredentialService normal =
-                new RemoteCredentialService(plain, store, new RemoteSecretCodec(new byte[32]));
+        RemoteCredentialServiceImpl normal =
+                new RemoteCredentialServiceImpl(plain, store, new RemoteSecretCodec(new byte[32]));
+        normal.init();
         assertTrue(normal.tlsVerify());
 
         String previous = System.getProperty(RemoteDefaults.TLS_VERIFY_PROPERTY);
         Config debug = new Config(new FileConfigData(new HashMap<>(Map.of("debug", true))));
-        RemoteCredentialService dev =
-                new RemoteCredentialService(debug, store, new RemoteSecretCodec(new byte[32]));
+        RemoteCredentialServiceImpl dev =
+                new RemoteCredentialServiceImpl(debug, store, new RemoteSecretCodec(new byte[32]));
+        dev.init();
         try {
             System.setProperty(RemoteDefaults.TLS_VERIFY_PROPERTY, "false");
             assertFalse(dev.tlsVerify());

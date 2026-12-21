@@ -8,9 +8,7 @@ import cn.nitrowater.waterapi.domain.spi.CommandNode;
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
 import cn.nitrowater.waterapi.plugin.PluginContext;
 import cn.nitrowater.velochatx.domain.player.PlayerService;
-import cn.nitrowater.velochatx.domain.remote.RemoteCapability;
 import cn.nitrowater.velochatx.domain.remote.RemoteClient;
-import cn.nitrowater.velochatx.domain.remote.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.shared.BindingDiagnostics;
 import cn.nitrowater.velochatx.domain.shared.CommandHelper;
 import cn.nitrowater.velochatx.domain.shared.ServiceFactory;
@@ -23,6 +21,8 @@ import cn.nitrowater.velochatx.domain.shared.VeloChatXPermissions;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
+import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
 
 /**
  * Main control command handler for VeloChatX.
@@ -75,8 +75,7 @@ public class ControlCommandHandler implements CommandHandler {
      * {@code velochatx.admin}.
      */
     private CommandNode buildRoot() {
-        // Bare `/velochatx` still prints the identity / help line.
-        // Pass `this` (not `this::execute`) so tabComplete is preserved.
+// Bare `/velochatx` prints help; pass `this` (not `this::execute`) to keep tab completion.
         CommandNode.Builder root = CommandNode.builder("velochatx").executor(this);
         root.child(child("help", CommandNode.Access.OPEN, false));
         root.child(child("config", CommandNode.Access.ADMIN, false));
@@ -157,8 +156,7 @@ public class ControlCommandHandler implements CommandHandler {
         StatusSnapshot snapshot = operations.statusSnapshot();
 
         helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.STATUS_COMMAND_TITLE, source));
-        // "Online/offline" here = declared ∩ Velocity-registered, NOT process liveness.
-        // registeredCount is the raw velocity.toml [servers] size, which also exposes UNBOUND ids.
+// "Online" means registered in Velocity (not liveness); registeredCount includes UNBOUND ids.
         helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.STATUS_SERVER_LINE, source,
                 snapshot.getServerBound(), snapshot.getServerOnline(), snapshot.getServerOffline(),
                 snapshot.getRegisteredServers().size()));
@@ -168,8 +166,7 @@ public class ControlCommandHandler implements CommandHandler {
                 snapshot.getBroadcastMessageTotal(),
                 snapshot.getBroadcastGlobalMessages(),
                 snapshot.getBroadcastLocaleMessages()));
-        // Binding state per server: BOUND (declared + registered), UNBOUND (registered only),
-        // PHANTOM (declared only), rendered in the source's locale.
+// Binding states: BOUND (declared+registered), UNBOUND (registered only), PHANTOM (declared only).
         Map<String, String> states = snapshot.getBindingStates();
         helper.sendInfo(source, helper.getMessage(
                 VeloChatXSystemMessage.STATUS_BINDING_TITLE, source, states.size()));
@@ -365,8 +362,7 @@ public class ControlCommandHandler implements CommandHandler {
             return true;
         }
         String subCommand = args[0].toLowerCase();
-        // `placeholder` takes a free-form string, so it has no token limit.
-        // `config migration [name|all] [--dry-run]` needs four tokens; everything else stays at three.
+// `placeholder` takes a free-form string (no token cap); `config migration` needs four tokens.
         boolean freeForm = "placeholder".equals(subCommand);
         int maxArgs = "config".equals(subCommand) ? 4 : 3;
         if (!freeForm && args.length > maxArgs) {
@@ -382,10 +378,8 @@ public class ControlCommandHandler implements CommandHandler {
         if (commands != null && commands.executeGeneric(source, subCommand, args)) {
             return true;
         }
-        // Single tree lookup: an unknown name reports UNKNOWN_COMMAND, while a KNOWN
-        // subcommand typed by an unauthorized source reports NO_PERMISSION (the root command
-        // is registered WITHOUT a Velocity-level permission, see VeloChatX#registerCommands),
-        // never the misleading UNKNOWN_COMMAND.
+// Unknown names report UNKNOWN_COMMAND; unauthorized known subcommands report NO_PERMISSION
+// (the root command has no Velocity permission; see VeloChatX#registerCommands).
         CommandNode command = root.getChild(subCommand);
         if (command == null) {
             helper.sendError(source, VeloChatXCustomMessage.UNKNOWN_COMMAND);
@@ -395,16 +389,13 @@ public class ControlCommandHandler implements CommandHandler {
             helper.sendError(source, VeloChatXCustomMessage.NO_PERMISSION);
             return false;
         }
-        // Player-only subcommands need an in-game source; checked once here so a denial
-        // reaches the sender as a message instead of vanishing into a backend-forwarded
-        // "unknown command" (the registrar no longer gates the command).
+// Player-only subcommands require an in-game source; report a message instead of dropping it.
         if (command.isPlayerOnly() && !source.isPlayer()) {
             helper.sendError(source, VeloChatXCustomMessage.ONLY_IN_GAME);
             return false;
         }
         if (command.getAccess() == CommandNode.Access.OPEN) {
-            // Only `help` is OPEN and it is dispatched before this lookup; anything else
-            // is not wired up yet.
+// Only `help` is OPEN and handled above; everything else is not wired up yet.
             helper.sendError(source, VeloChatXCustomMessage.UNKNOWN_COMMAND);
             return false;
         }
@@ -430,8 +421,7 @@ public class ControlCommandHandler implements CommandHandler {
                 return handleRemote(source, args);
             }
             case "placeholder" -> {
-                // The whole tail is the template: `/vcx placeholder hello {player}` must not be
-                // truncated to its first token.
+// The whole tail is the template: do not truncate placeholder input to its first token.
                 if (args.length >= 2) {
                     String template = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
                     helper.toUPlayer(source).ifPresent(player -> {
@@ -445,8 +435,7 @@ public class ControlCommandHandler implements CommandHandler {
                 return true;
             }
             default -> {
-                // "config" / "reload" are kernel generic subcommands, handled above. Reaching
-                // this branch means the kernel command manager is unavailable.
+// config/reload are kernel subcommands handled above; reaching here means the manager is unavailable.
                 helper.sendError(source, VeloChatXCustomMessage.UNKNOWN_COMMAND);
                 return false;
             }

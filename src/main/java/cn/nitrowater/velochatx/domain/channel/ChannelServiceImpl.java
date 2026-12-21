@@ -2,6 +2,7 @@ package cn.nitrowater.velochatx.domain.channel;
 
 import cn.nitrowater.velochatx.domain.server.ServerService;
 import cn.nitrowater.waterapi.domain.config.schema.SchemaDefaults;
+import cn.nitrowater.velochatx.domain.shared.Initializable;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXMetaInfoType;
 import cn.nitrowater.waterapi.domain.config.schema.RegisteredSchema;
 import cn.nitrowater.waterapi.domain.config.schema.KeyItemSchema;
@@ -35,7 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * @since 2.1.0
  * @author Danburen
  */
-public class ChannelServiceImpl implements ChannelService {
+public class ChannelServiceImpl implements ChannelService, Initializable {
 
     /**
      * config.yml {@code channels.channel-list}. Membership lives on {@code server.list} after
@@ -67,6 +68,11 @@ public class ChannelServiceImpl implements ChannelService {
     public ChannelServiceImpl(Config config, ServerService serverService) {
         this.config = config;
         this.serverService = serverService;
+    }
+
+    /** Build the channel registry from the initial config. Requires the server service to be initialized first. */
+    @Override
+    public void init() {
         loadChannels();
     }
 
@@ -143,8 +149,8 @@ public class ChannelServiceImpl implements ChannelService {
         if (channelMap == null) {
             return;
         }
-        // Legacy channel-centric membership wins when any channel declares a non-empty servers
-        // list; otherwise the new server-centric server.list.<id>.channels is used.
+// Legacy channel servers lists win when any is non-empty;
+// otherwise use server-centric server.list.<id>.channels.
         if (legacyMembership(channelMap)) {
             loadLegacyChannels(channelMap);
         } else {

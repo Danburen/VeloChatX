@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
 
 /** Keeps the Javadoc-only RPC documentation aligned with the explicit capability list. */
 class RemoteRpcDocTest {

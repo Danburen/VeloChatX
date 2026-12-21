@@ -1,4 +1,4 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.queue;
 
 import com.google.gson.JsonObject;
 import cn.nitrowater.waterapi.domain.infra.io.database.BaseMapper;
@@ -7,6 +7,8 @@ import cn.nitrowater.waterapi.domain.infra.io.database.Database;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import cn.nitrowater.velochatx.domain.remote.RemoteDto;
+import cn.nitrowater.velochatx.domain.remote.RemoteJson;
 
 /**
  * Durable outbox for command results. Rows are written before any network attempt so a plugin

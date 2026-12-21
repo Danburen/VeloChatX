@@ -1,12 +1,14 @@
 package cn.nitrowater.velochatx.domain.remote.doc;
 
 import java.util.List;
+import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
+import cn.nitrowater.velochatx.domain.remote.rpc.RemoteRpcServiceImpl;
 
 /**
  * VeloChatX remote RPC API.
  *
  * This interface documents the JSON objects exchanged with the owner-facing dashboard. It is
- * never executed. The dispatcher is RemoteRpcActions; the authoritative capability list is
+ * never executed. The dispatcher is RemoteRpcServiceImpl; the authoritative capability list is
  * RemoteCapability. Every command carries a "method" name and a "params" object; its "data"
  * object uses the response fields documented below.
  *

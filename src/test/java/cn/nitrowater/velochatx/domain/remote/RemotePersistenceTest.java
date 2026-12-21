@@ -10,6 +10,10 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredential;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialRepository;
+import cn.nitrowater.velochatx.domain.remote.queue.RemoteEventQueue;
 
 /** H2 round-trip for V003: credential row, UUID persistence, outbox and audit log. */
 class RemotePersistenceTest {
@@ -82,10 +86,12 @@ class RemotePersistenceTest {
         H2DataBase db = freshDatabase();
         try {
             RemoteAuditLog log = new RemoteAuditLog(db);
+            log.init();
             log.record(new RemoteAuditLog.Entry("cmd-1", "reload", "OK", "", 1_000L));
             log.record(new RemoteAuditLog.Entry("cmd-2", "status", "ERROR", "boom", 2_000L));
 
             RemoteAuditLog reloaded = new RemoteAuditLog(db);
+            reloaded.init();
             assertEquals(2, reloaded.recent().size());
             assertEquals("cmd-1", reloaded.recent().get(0).commandId());
             assertEquals("cmd-2", reloaded.last().orElseThrow().commandId());
@@ -104,6 +110,7 @@ class RemotePersistenceTest {
             assertDoesNotThrow(manager::migrate);
             assertTrue(new RemoteCredentialRepository(db).find().isEmpty());
             assertTrue(new RemoteAuditLog(db).recent().isEmpty());
+            // (no init() needed: an uninitialized cache is already empty)
         } finally {
             db.close();
         }

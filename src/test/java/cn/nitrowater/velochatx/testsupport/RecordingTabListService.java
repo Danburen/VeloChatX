@@ -16,8 +16,6 @@ public final class RecordingTabListService implements TabListService {
     private final Config config;
 
     public final List<TabListUpdateTask> queued = new CopyOnWriteArrayList<>();
-    public int startCount;
-    public int stopCount;
     public int refreshCount;
 
     public RecordingTabListService(Config config) {
@@ -70,15 +68,5 @@ public final class RecordingTabListService implements TabListService {
     @Override
     public void queueUpdate(TabListUpdateTask task) {
         queued.add(task);
-    }
-
-    @Override
-    public void startConsumer() {
-        startCount++;
-    }
-
-    @Override
-    public void stopConsumer() {
-        stopCount++;
     }
 }

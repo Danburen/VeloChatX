@@ -151,16 +151,6 @@ public interface BroadcastService extends SchemaProvider, ConfigurableService<Br
     void broadcastProxyLeave(UPlayer player);
 
     /**
-     * Start the timed broadcast scheduler.
-     */
-    void startScheduler();
-
-    /**
-     * Stop the timed broadcast scheduler.
-     */
-    void stopScheduler();
-
-    /**
      * Replace the broadcast configuration and reload all broadcast models.
      * <p>Used by {@code /velochatx reload broadcast}.</p>
      *

@@ -1,4 +1,4 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.transport;
 
 import com.google.gson.JsonObject;
 
@@ -19,6 +19,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.cert.X509Certificate;
 import java.util.function.Supplier;
+import cn.nitrowater.velochatx.domain.remote.RemoteApiException;
+import cn.nitrowater.velochatx.domain.remote.RemoteCodes;
+import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+import cn.nitrowater.velochatx.domain.remote.RemotePaths;
 
 /**
  * {@link RemoteTransport} built on {@link HttpURLConnection} only — no browser EventSource (it

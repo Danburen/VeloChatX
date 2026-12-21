@@ -1,8 +1,9 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.transport;
 
 import com.google.gson.JsonObject;
 
 import java.io.IOException;
+import cn.nitrowater.velochatx.domain.remote.RemoteApiException;
 
 /** Outbound boundary for every N instance-API call (no cookies, CSRF or device headers). */
 public interface RemoteTransport {

@@ -1,9 +1,11 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.transport;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import cn.nitrowater.velochatx.domain.remote.RemoteDto;
+import cn.nitrowater.velochatx.domain.remote.RemoteJson;
 
 /**
  * Minimal SSE decoder for N's bare-JSON {@code command} frames.

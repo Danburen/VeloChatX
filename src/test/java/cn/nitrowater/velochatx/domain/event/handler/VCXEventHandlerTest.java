@@ -117,8 +117,11 @@ class VCXEventHandlerTest {
 
     private void build(Config main, Config broadcast) {
         serverService = new ServerServiceImpl(main, proxy);
+        serverService.init();
         channelService = new ChannelServiceImpl(main, serverService);
+        channelService.init();
         chatService = new ChatServiceImpl(main, placeholders, messageLogger);
+        chatService.init();
         broadcastService = new BroadcastServiceImpl(
                 null, null, serverService, channelService, proxy, placeholders,
                 new PlayerActionService(sender, placeholders), new FakeSchedulerService(), logger);
@@ -189,8 +192,7 @@ class VCXEventHandlerTest {
         assertEquals("BANNED", sender.playerMessages.get(0).message());
         assertEquals(WColor.RED, sender.playerMessages.get(0).color());
         assertEquals(1, messageLogger.autos.size());
-        // The log template carries {player}: the resolved line must start with the sender,
-        // not with an empty name.
+// Log template has {player}: resolved line must start with the sender, not an empty name.
         assertEquals("Alice | lobby Alice: a bad word", messageLogger.autos.get(0));
         assertTrue(logger.infoMessages.isEmpty(), "blocked chat must not reach the chat log");
     }
@@ -260,8 +262,7 @@ class VCXEventHandlerTest {
         assertEquals(List.of("BL server1"), sender.serverBroadcastTexts("server1"));
         assertEquals(List.of("BJ lobby"), sender.serverBroadcastTexts("lobby"));
         assertEquals(List.of("W Alice @ lobby"), sender.playerMessageTexts(alice));
-        // ServerConnectedEvent fires before Velocity sets the new current server and before
-        // the switching player's tab list is cleared; tab-list updates must wait for post-connect.
+// ServerConnectedEvent fires before current-server/tab-list updates; wait for post-connect.
         assertTrue(tabList.queued.isEmpty());
     }
 
@@ -275,9 +276,7 @@ class VCXEventHandlerTest {
 
         assertEquals(2, tabList.queuedOfType(TabListUpdateTask.UpdateType.ENTRY).size());
         assertEquals(2, tabList.queuedOfType(TabListUpdateTask.UpdateType.HEADER_FOOTER).size());
-        // Entries are re-added in BOTH directions: every proxy player in the joining player's
-        // tab list, and the joining player in every other player's tab list (a backend switch
-        // clears the switching player's tab list after ServerConnectedEvent).
+// Re-add entries in both directions: joiner in everyone's tab list and vice versa.
         List<TabListUpdateTask> adds = tabList.queuedOfType(TabListUpdateTask.UpdateType.ADD);
         assertEquals(4, adds.size());
         assertTrue(adds.stream().anyMatch(task ->
@@ -479,8 +478,7 @@ class VCXEventHandlerTest {
         assertTrue(removals.stream().anyMatch(task ->
                 task.getTargetPlayerUuid().equals(bob.getUuid())));
         assertFalse(removals.isEmpty());
-        // The online counts change on leave: remaining viewers get a header/footer refresh
-        // instead of waiting for the 5-minute fallback.
+// Leave changes online counts: refresh remaining viewers immediately.
         assertTrue(tabList.queued.stream().anyMatch(task ->
                 task.getPlayerUuid().equals(bob.getUuid())
                         && task.getType() == TabListUpdateTask.UpdateType.HEADER_FOOTER));

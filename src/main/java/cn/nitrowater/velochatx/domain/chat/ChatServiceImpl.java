@@ -1,5 +1,6 @@
 package cn.nitrowater.velochatx.domain.chat;
 
+import cn.nitrowater.velochatx.domain.shared.Initializable;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
 import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
 import cn.nitrowater.waterapi.domain.logger.MessageLoggerService;
@@ -22,7 +23,7 @@ import java.util.*;
  * @since 2.1.0
  * @author Danburen
  */
-public class ChatServiceImpl implements ChatService {
+public class ChatServiceImpl implements ChatService, Initializable {
 
     private volatile Config config;
     private final PlaceholderService placeholderService;
@@ -41,6 +42,11 @@ public class ChatServiceImpl implements ChatService {
         this.config = config;
         this.placeholderService = placeholderService;
         this.messageLoggerService = messageLoggerService;
+    }
+
+    /** Read the chat format and apply the configured log color mode. */
+    @Override
+    public void init() {
         refreshChatFormat();
         applyLogColorMode();
     }
@@ -131,8 +137,7 @@ public class ChatServiceImpl implements ChatService {
             return false;
         }
 
-        // Lower-case both sides so filtering is case-insensitive; trim and drop blank
-        // entries so " spam" matches and a stray ",," cannot match every message.
+// Case-insensitive, trimmed entries drop blanks so " spam" matches and ",," never matches all.
         String lowerMessage = message.toLowerCase(Locale.ROOT);
         for (String bannedWord : banWords.split(",")) {
             String word = bannedWord.trim().toLowerCase(Locale.ROOT);

@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import cn.nitrowater.velochatx.domain.broadcast.BroadcastConfigKey;
 import cn.nitrowater.velochatx.domain.channel.ChannelConfigKey;
 import cn.nitrowater.velochatx.domain.chat.ChatConfigKey;
-import cn.nitrowater.velochatx.domain.remote.RemoteConfigKey;
 import cn.nitrowater.velochatx.domain.server.ServerConfigKey;
 import cn.nitrowater.velochatx.domain.tablist.TabListConfigKey;
 import cn.nitrowater.waterapi.domain.shared.config.ConfigKey;
@@ -16,6 +15,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import cn.nitrowater.velochatx.domain.remote.config.RemoteConfigKey;
 
 /**
  * Guards that every {@link ConfigKey} used by the code actually exists in the

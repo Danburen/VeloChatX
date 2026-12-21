@@ -51,9 +51,7 @@ class VeloChatXPermissionsTest {
 
     @Test
     void helperOutputMatchesDirectConstruction() {
-        // The two helper families are the ONLY sources feeding CommandNode permissions;
-        // spot-check that a fresh string-built expectation and the helpers agree for an
-        // arbitrary subcommand name (guards against future hardcoded lists drifting).
+// Helpers are the only source for CommandNode permissions; spot-check arbitrary subcommand names.
         assertEquals(List.of("velochatx.admin.custom", "velochatx.admin"),
                 VeloChatXPermissions.adminNodes("custom"));
         assertEquals(List.of("velochatx.player.custom", "velochatx.player", "velochatx.admin"),

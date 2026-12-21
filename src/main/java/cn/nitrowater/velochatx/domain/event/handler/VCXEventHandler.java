@@ -81,8 +81,7 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
         String finalMessage = chatService.formatMessage(message, player);
         if(chatService.getBooleanConfig(ChatConfigKey.BAN_WORDS_ENABLED)) {
             if (chatService.hasBannedWords(message)) {
-                // Locale is resolved live: the cached UPlayer is created at login, before the
-                // client sends its settings, so an early snapshot may still be null.
+// Resolve locale live: the cached UPlayer is created before the client sends settings.
                 String banWordsMessage = player.getEffectiveLocale()
                         .map(locale -> messageService.getMessage(
                                 VeloChatXCustomMessage.BAN_WORDS.getKey(), locale.getLanguage()))
@@ -93,16 +92,13 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
                         WColor.RED
                 );
                 if (chatService.getBooleanConfig(ChatConfigKey.BAN_WORDS_LOG)) {
-                    // The player must be part of the context: the log template starts with
-                    // {Player}, and a context without it rendered an empty name.
+// Include the player in the context because the log template starts with {Player}.
                     PlaceholderContext ctx = PlaceholderContext.builder()
                             .player(player)
                             .serverName(player.getCurrentServer().map(UServer::getName).orElse(null))
                             .dynamicParams(Map.of("message", finalMessage))
                             .build();
-                    // Ban-word log lines are system messages (system-message/*.yml), not kernel
-                    // plugin messages - resolving them through the plugin message service only
-                    // produced PLUGIN_MESSAGE_MISSING<ban-words-log-message ...>.
+// Ban-word logs are system messages (system-message/*.yml), not kernel plugin messages.
                     messageLoggerService.auto(
                             messageService.getSystemMessage(VeloChatXSystemMessage.BAN_WORDS_LOG.getKey()),
                             ctx

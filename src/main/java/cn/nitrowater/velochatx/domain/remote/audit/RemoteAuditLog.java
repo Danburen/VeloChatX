@@ -1,4 +1,4 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.audit;
 
 import cn.nitrowater.waterapi.domain.infra.io.database.BaseMapper;
 import cn.nitrowater.waterapi.domain.infra.io.database.Database;
@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
+import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+import cn.nitrowater.velochatx.domain.shared.Initializable;
 
 /**
  * Persistent audit trail of remote command executions, backed by H2.
@@ -23,7 +25,8 @@ import java.util.Optional;
  * id without storing message parameters or credentials.
  * </p>
  */
-public final class RemoteAuditLog extends BaseMapper<RemoteAuditLog.Entry, Long> {
+public final class RemoteAuditLog extends BaseMapper<RemoteAuditLog.Entry, Long>
+        implements Initializable {
 
     private static final int RECENT_LIMIT = 5;
     private static final int STORED_LIMIT = 200;
@@ -38,6 +41,11 @@ public final class RemoteAuditLog extends BaseMapper<RemoteAuditLog.Entry, Long>
 
     public RemoteAuditLog(Database database) {
         super(database);
+    }
+
+    /** Load the most recent audit rows from H2 into the in-memory cache. */
+    @Override
+    public void init() {
         loadRecent();
     }
 
@@ -164,7 +172,7 @@ public final class RemoteAuditLog extends BaseMapper<RemoteAuditLog.Entry, Long>
                 rs.getLong("finished_at"));
     }
 
-    static JsonObject toJson(Entry entry) {
+    public static JsonObject toJson(Entry entry) {
         JsonObject json = RemoteJson.object();
         json.addProperty("id", entry.commandId());
         json.addProperty("method", entry.method());

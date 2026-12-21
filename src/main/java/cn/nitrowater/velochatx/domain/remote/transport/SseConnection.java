@@ -1,4 +1,4 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.transport;
 
 import java.io.BufferedReader;
 import java.io.Closeable;

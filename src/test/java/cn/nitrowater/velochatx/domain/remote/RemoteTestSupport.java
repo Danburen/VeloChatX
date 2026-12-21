@@ -25,6 +25,16 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
+import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredential;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialServiceImpl;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialStore;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteSecretCodec;
+import cn.nitrowater.velochatx.domain.remote.queue.RemoteResultOutbox;
+import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
+import cn.nitrowater.velochatx.domain.remote.transport.RemoteTransport;
+import cn.nitrowater.velochatx.domain.remote.transport.SseConnection;
 
 /** Shared in-memory fakes for the remote unit tests. */
 final class RemoteTestSupport {
@@ -246,7 +256,10 @@ final class RemoteTestSupport {
                 "endpoint", "https://example.test/api/public/instance"));
         values.putAll(overrides);
         Config config = new Config(new FileConfigData(new HashMap<>(values)));
-        return new RemoteCredentialService(config, store, new RemoteSecretCodec(new byte[32]));
+        RemoteCredentialServiceImpl service = new RemoteCredentialServiceImpl(
+                config, store, new RemoteSecretCodec(new byte[32]));
+        service.init();
+        return service;
     }
 
     static RemoteClient client(RemoteCredentialService credentials, RemoteTransport transport,

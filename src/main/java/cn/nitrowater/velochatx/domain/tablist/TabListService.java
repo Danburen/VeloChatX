@@ -73,26 +73,4 @@ public interface TabListService extends ConfigurableService<TabListConfigKey>,
      * @param task the update task to queue
      */
     void queueUpdate(TabListUpdateTask task);
-
-    /**
-     * Start the tab list update consumer.
-     * <p>
-     * This method starts the scheduled task that processes queued updates.
-     * The behavior depends on the configuration:
-     * <ul>
-     *   <li>interval=0: Event-driven mode with periodic full refresh</li>
-     *   <li>interval>0, ratio=0: Fixed frequency refresh</li>
-     *   <li>interval>0, ratio>0: Dynamic frequency refresh</li>
-     * </ul>
-     * </p>
-     */
-    void startConsumer();
-
-    /**
-     * Stop the tab list update consumer.
-     * <p>
-     * This method stops the scheduled task and clears the update queue.
-     * </p>
-     */
-    void stopConsumer();
 }

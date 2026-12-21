@@ -118,8 +118,7 @@ public class PlayerServiceImpl implements PlayerService {
                 .map(UPlayer::getLoginName).orElse(""));
         service.register("ping", ctx -> ctx.getPlayer()
                 .map(p -> String.valueOf(p.getPing())).orElse("0"));
-        // LuckPerms stores prefix/suffix colors with '&' codes; normalise them so every
-        // consumer (chat format, tab list, broadcasts) can parse them as '§' codes.
+// LuckPerms uses '&' codes; normalise to '§' so chat/tab/broadcast parsing works.
         service.register("prefix", ctx -> ctx.getPlayer()
                 .flatMap(permissionService::getPrefix)
                 .map(Colors::translateAlternateColorCodes).orElse(""));

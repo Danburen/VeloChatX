@@ -38,7 +38,15 @@ class ChannelServiceImplTest {
     }
 
     private ServerServiceImpl servers(Config config) {
-        return new ServerServiceImpl(config, proxy);
+        ServerServiceImpl service = new ServerServiceImpl(config, proxy);
+        service.init();
+        return service;
+    }
+
+    private ChannelServiceImpl channels(Config config, ServerServiceImpl serverService) {
+        ChannelServiceImpl instance = new ChannelServiceImpl(config, serverService);
+        instance.init();
+        return instance;
     }
 
     @Test
@@ -54,7 +62,7 @@ class ChannelServiceImplTest {
                 "server.list.server2.channels", List.of("games"),
                 "channels.channel-list.games.display", "[Games]");
         ServerServiceImpl serverService = servers(config);
-        ChannelServiceImpl channels = new ChannelServiceImpl(config, serverService);
+        ChannelServiceImpl channels = channels(config, serverService);
 
         Channel login = channels.getChannel("login").orElseThrow();
         assertEquals("[Login]", login.getDisplayName());
@@ -87,7 +95,7 @@ class ChannelServiceImplTest {
                 "server.list.server2.channels", List.of("games"),
                 "server.list.other.display", "[Other]");
         ServerServiceImpl serverService = servers(config);
-        ChannelServiceImpl channels = new ChannelServiceImpl(config, serverService);
+        ChannelServiceImpl channels = channels(config, serverService);
 
         assertEquals(Set.of("lobby", "server1"),
                 new java.util.HashSet<>(channels.getChannel("login").orElseThrow().getServers().stream()
@@ -112,7 +120,7 @@ class ChannelServiceImplTest {
     @Test
     void globalModeAllowsResolvedPairsAndFailsClosedOnUnknown() {
         Config config = TestConfigs.config("channels.global", true);
-        ChannelServiceImpl channels = new ChannelServiceImpl(config, servers(config));
+        ChannelServiceImpl channels = channels(config, servers(config));
 
         assertTrue(channels.canCommunicate("lobby", "server2"));
         assertFalse(channels.canCommunicate("lobby", "missing"));
@@ -124,7 +132,7 @@ class ChannelServiceImplTest {
     void legacyUnknownServersAreDroppedAndLeaveAnEmptyChannel() {
         Config config = TestConfigs.config(
                 "channels.channel-list.login.servers", List.of("ghost"));
-        ChannelServiceImpl channels = new ChannelServiceImpl(config, servers(config));
+        ChannelServiceImpl channels = channels(config, servers(config));
 
         Channel login = channels.getChannel("login").orElseThrow();
         assertTrue(login.getServers().isEmpty());
@@ -136,7 +144,7 @@ class ChannelServiceImplTest {
         Config config = TestConfigs.config(
                 "server.list.lobby.channels", List.of("login"),
                 "channels.channel-list.login.display", "[Login Channel]");
-        ChannelServiceImpl channels = new ChannelServiceImpl(config, servers(config));
+        ChannelServiceImpl channels = channels(config, servers(config));
 
         TestPlayers.online(proxy, "Alice", "lobby");
         TestPlayers.online(proxy, "Bob", "lobby");
@@ -160,7 +168,7 @@ class ChannelServiceImplTest {
                 "server.list.lobby.channels", List.of("login"),
                 "channels.channel-list.login.display", "[Login]");
         ServerServiceImpl serverService = servers(initial);
-        ChannelServiceImpl channels = new ChannelServiceImpl(initial, serverService);
+        ChannelServiceImpl channels = channels(initial, serverService);
         assertTrue(channels.getChannel("login").isPresent());
 
         Config reloaded = TestConfigs.config(
@@ -178,7 +186,7 @@ class ChannelServiceImplTest {
 
     @Test
     void nullAndUnknownLookupsAreSafe() {
-        ChannelServiceImpl channels = new ChannelServiceImpl(
+        ChannelServiceImpl channels = channels(
                 TestConfigs.config(), servers(TestConfigs.config()));
 
         assertTrue(channels.getChannel(null).isEmpty());

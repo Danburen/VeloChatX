@@ -42,8 +42,7 @@ public final class ServerBindingConfigMigration implements ConfigMigration {
         if (data == null) {
             return;
         }
-        // Pre-SemVer bookkeeping used an int key; drop it so it never lingers as an orphan
-        // (current scheme records progress in config-version, see ConfigMigrationManager).
+// Drop pre-SemVer int bookkeeping; progress now lives in config-version.
         data.remove("config-migration-version");
         // 2.0.1 switches removed from shipped config with no runtime readers.
         data.remove("broadcast-enable");

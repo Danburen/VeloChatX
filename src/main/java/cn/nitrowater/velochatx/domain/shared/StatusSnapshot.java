@@ -77,8 +77,7 @@ public final class StatusSnapshot {
         Set<String> registeredSet = new HashSet<>(registered);
         Set<String> declaredSet = new HashSet<>(declared);
 
-        // Declared ∩ registered vs declared-only (PHANTOM). "Online" means Velocity knows the id,
-        // not that the backend process is up — see STATUS_SERVER_LINE wording.
+// Online = declared ∩ registered; offline = declared - registered; unbound = registered - declared.
         List<String> online = declared.stream().filter(registeredSet::contains).toList();
         List<String> offline = declared.stream().filter(name -> !registeredSet.contains(name)).toList();
         List<String> unbound = registered.stream()

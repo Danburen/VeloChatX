@@ -28,14 +28,16 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
+import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
+import cn.nitrowater.velochatx.domain.remote.rpc.RemoteRpcServiceImpl;
 
-class RemoteRpcActionsTest {
+class RemoteRpcServiceImplTest {
 
     private FakeWProxyServer proxy;
     private FakeColoredMessageSender sender;
     private AtomicBoolean reloaded;
     private RemoteAuditLog audit;
-    private RemoteRpcActions actions;
+    private RemoteRpcServiceImpl actions;
     private H2DataBase auditDb;
 
     @BeforeEach
@@ -56,7 +58,9 @@ class RemoteRpcActionsTest {
         Config broadcast = TestConfigs.config("global.enable", false, "locale.enable", false);
 
         ServerServiceImpl servers = new ServerServiceImpl(main, proxy);
+        servers.init();
         ChannelServiceImpl channels = new ChannelServiceImpl(main, servers);
+        channels.init();
         PlaceholderServiceImpl placeholders = new PlaceholderServiceImpl();
         sender = new FakeColoredMessageSender();
         BroadcastServiceImpl broadcasts = new BroadcastServiceImpl(
@@ -70,7 +74,8 @@ class RemoteRpcActionsTest {
                 () -> reloaded.set(true));
         auditDb = RemoteTestSupport.auditDatabase();
         audit = new RemoteAuditLog(auditDb);
-        actions = new RemoteRpcActions(operations, new ImmediateScheduler(), "2.1.1", audit);
+        audit.init();
+        actions = new RemoteRpcServiceImpl(operations, new ImmediateScheduler(), "2.1.1", audit);
     }
 
     @AfterEach

@@ -1,6 +1,7 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.rpc;
 
 import com.google.gson.JsonObject;
+import cn.nitrowater.velochatx.domain.remote.RemoteJson;
 
 /**
  * Explicit RPC dispatcher. Supported methods come from {@link RemoteCapability}; there is

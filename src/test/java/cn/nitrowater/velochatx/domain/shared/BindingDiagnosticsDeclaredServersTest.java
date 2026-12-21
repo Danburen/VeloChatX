@@ -63,8 +63,7 @@ class BindingDiagnosticsDeclaredServersTest {
 
     @Test
     void migratedConfigReverseLooksUpFromServerList() {
-        // Post-migration shape: channels have no servers list; membership lives on server.list.
-        // LinkedHashMap keeps declaration order so the reverse-lookup order is deterministic.
+// Post-migration shape uses server.list; LinkedHashMap keeps declaration order.
         Map<String, Object> channelList = new LinkedHashMap<>();
         channelList.put("lobby", Map.of("display", "Lobby"));
         channelList.put("survive", Map.of("display", "Survive"));

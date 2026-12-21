@@ -51,6 +51,7 @@ class ServerServiceImplTest {
                         "ghost", Map.of("display", "[Ghost]")));
 
         ServerServiceImpl service = new ServerServiceImpl(config, proxy);
+        service.init();
 
         // Declared set = legacy ids ∪ new ids; ordering follows Map iteration, so compare as a set.
         assertEquals(Set.of("lobby", "old", "skyblock", "ghost"),
@@ -89,6 +90,7 @@ class ServerServiceImplTest {
                 "server.list.lobby.display", "[Configured]");
 
         ServerServiceImpl service = new ServerServiceImpl(config, proxy);
+        service.init();
 
         assertEquals("lobby", service.getDisplay("lobby"));
         assertEquals("survival", service.getDisplay("survival"));
@@ -101,6 +103,7 @@ class ServerServiceImplTest {
     void getOrCreateRegistersAnUnknownBackend() {
         ServerServiceImpl service = new ServerServiceImpl(
                 TestConfigs.config("server.display-enable", true), proxy);
+        service.init();
 
         UServer created = service.getOrCreate("newserver");
 
@@ -119,6 +122,7 @@ class ServerServiceImplTest {
                 "server.list.lobby.channels", List.of("login", "games"),
                 "server.list.other.channels", List.of());
         ServerServiceImpl service = new ServerServiceImpl(config, proxy);
+        service.init();
 
         assertEquals(List.of("login", "games"), service.getDeclaredChannelNames("lobby"));
         assertEquals(List.of(), service.getDeclaredChannelNames("other"));
@@ -129,6 +133,7 @@ class ServerServiceImplTest {
     @Test
     void nullLookupsAreSafe() {
         ServerServiceImpl service = new ServerServiceImpl(TestConfigs.config(), proxy);
+        service.init();
 
         assertEquals(Optional.empty(), service.getServer(null));
         assertEquals("", service.getDisplay(null));
@@ -146,6 +151,7 @@ class ServerServiceImplTest {
                 "server.display-enable", true,
                 "server.proxy", "[Proxy]",
                 "server.list.lobby.display", "[Lobby]"), proxy);
+        service.init();
 
         PlaceholderServiceImpl placeholders = new PlaceholderServiceImpl();
         service.contributePlaceholders(placeholders);
@@ -165,6 +171,7 @@ class ServerServiceImplTest {
     @Test
     void getTotalPlayerCountReadsTheProxy() {
         ServerServiceImpl service = new ServerServiceImpl(TestConfigs.config(), proxy);
+        service.init();
         TestPlayers.online(proxy, "Alice", "lobby");
         TestPlayers.online(proxy, "Bob", "survival");
 
@@ -177,6 +184,7 @@ class ServerServiceImplTest {
         proxy.registerServer("skyblock");
         ServerServiceImpl service = new ServerServiceImpl(TestConfigs.config(
                 "server.list.lobby.display", "[Lobby]"), proxy);
+        service.init();
         assertTrue(service.getServer("lobby").isPresent());
         assertTrue(service.getServer("skyblock").isPresent());
         assertEquals(List.of("lobby"), service.getBoundServerNames());

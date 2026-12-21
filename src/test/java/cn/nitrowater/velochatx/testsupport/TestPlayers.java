@@ -82,8 +82,7 @@ public final class TestPlayers {
             if (serverName == null) {
                 return Optional.empty();
             }
-            // UServer equality is by name. Resolve through the fake proxy so constructing the
-            // view never re-enters getServerCurrentUsers() (UServer's constructor reads players).
+// UServer equality is by name; resolve through the fake proxy without re-entering user lookup.
             if (proxyServer instanceof FakeWProxyServer fake) {
                 return Optional.of(fake.serverView(serverName));
             }

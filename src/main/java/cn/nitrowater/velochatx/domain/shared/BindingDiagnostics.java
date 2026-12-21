@@ -75,8 +75,7 @@ public final class BindingDiagnostics {
                 case UNBOUND_SERVER -> VeloChatXSystemMessage.BINDING_UNBOUND_SERVER;
                 case PHANTOM_SERVER -> VeloChatXSystemMessage.BINDING_PHANTOM_SERVER;
                 case CHANNEL_UNKNOWN_SERVER -> VeloChatXSystemMessage.BINDING_CHANNEL_UNKNOWN_SERVER;
-                // Empty channels fold dropped server ids into args[1] so the root cause shares
-                // the WARNING line instead of hiding behind a separate INFO entry.
+// Fold dropped server ids into the empty-channel warning instead of separate INFO entries.
                 case CHANNEL_EMPTY -> args != null && args.length >= 2
                         && args[1] != null && !args[1].toString().isBlank()
                         ? VeloChatXSystemMessage.BINDING_CHANNEL_EMPTY_DROPPED
@@ -125,8 +124,7 @@ public final class BindingDiagnostics {
         Config config = channelService.getConfig();
         boolean global = config == null || Boolean.TRUE.equals(config.getBoolean(ChannelConfigKey.GLOBAL));
 
-        // Registered but not declared. When the display feature is off, the raw-name fallback is
-        // the intended behaviour, so this is not reported at all.
+// Registered but not declared: raw-name fallback is expected when display is off.
         if (displayEnabled) {
             for (String name : registered) {
                 if (!bound.contains(name)) {
@@ -157,8 +155,7 @@ public final class BindingDiagnostics {
                 }
             }
             if (resolved.isEmpty()) {
-                // Fold dropped ids into the empty-channel warning (one line with root cause)
-                // instead of also emitting INFO CHANNEL_UNKNOWN entries the admin never sees.
+// Fold dropped ids into the channel warning instead of emitting unseen INFO entries.
                 Object[] args = unknownDeclared.isEmpty()
                         ? new Object[]{channel.getName()}
                         : new Object[]{channel.getName(), String.join(", ", unknownDeclared)};
@@ -260,8 +257,7 @@ public final class BindingDiagnostics {
                 logger.debug(r.render(VeloChatXSystemMessage.BINDING_SUMMARY_INFO, issues.size()));
             }
         }
-        // Callers pass legacyBindings=false when a pending config migration already carries
-        // the same advice (checkConfigContent prints one combined upgrade note instead).
+// legacyBindings=false when a pending migration already prints an upgrade note.
         if (legacyBindings) {
             logger.warning(r.render(VeloChatXSystemMessage.BINDING_LEGACY_HINT));
         }

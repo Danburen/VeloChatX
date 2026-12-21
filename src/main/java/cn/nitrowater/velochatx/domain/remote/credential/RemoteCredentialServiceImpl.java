@@ -1,4 +1,4 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.credential;
 
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 
@@ -10,6 +10,10 @@ import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import cn.nitrowater.velochatx.domain.remote.RemoteDefaults;
+import cn.nitrowater.velochatx.domain.remote.config.RemoteConfigKey;
+import cn.nitrowater.velochatx.domain.remote.config.RemoteConfigService;
+import cn.nitrowater.velochatx.domain.shared.Initializable;
 
 /**
  * Owns the remote API key and the plugin-generated instance UUID.
@@ -20,11 +24,7 @@ import java.util.function.Supplier;
  * written to disk.
  * </p>
  */
-public final class RemoteCredentialService {
-
-    public static final String ENV_KEY = "VCX_REMOTE_API_KEY";
-    private static final String PREFIX = "nw_";
-    private static final int KEY_BODY_LENGTH = 43;
+public final class RemoteCredentialServiceImpl implements RemoteCredentialService, Initializable {
 
     private final Config mainConfig;
     private final Supplier<Config> remoteConfig;
@@ -35,27 +35,34 @@ public final class RemoteCredentialService {
     private volatile String environmentKey;
 
     /** Single-config constructor for tests. */
-    public RemoteCredentialService(Config config, RemoteCredentialStore repository, RemoteSecretCodec codec) {
+    public RemoteCredentialServiceImpl(Config config, RemoteCredentialStore repository, RemoteSecretCodec codec) {
         this(config, () -> config, repository, codec);
     }
 
     /** Production constructor: options from {@code remote.yml}, debug flag from the main config. */
-    public RemoteCredentialService(Config mainConfig, RemoteConfigService remoteConfig,
+    public RemoteCredentialServiceImpl(Config mainConfig, RemoteConfigService remoteConfig,
                                    RemoteCredentialStore repository, RemoteSecretCodec codec) {
         this(mainConfig, remoteConfig::getConfig, repository, codec);
     }
 
-    private RemoteCredentialService(Config mainConfig, Supplier<Config> remoteConfig,
+    private RemoteCredentialServiceImpl(Config mainConfig, Supplier<Config> remoteConfig,
                                     RemoteCredentialStore repository, RemoteSecretCodec codec) {
         this.mainConfig = mainConfig;
         this.remoteConfig = remoteConfig;
         this.repository = repository;
         this.codec = codec;
+    }
+
+    /**
+     * Load the stored credential and resolve the environment override. Done here rather than
+     * in the constructor so construction stays side-effect free and testable.
+     */
+    @Override
+    public void init() {
         this.credential = repository.find().orElse(null);
         String env = System.getenv(ENV_KEY);
-        this.environmentKey = isValidKey(env) ? env : null;
-        // An env-only first run still needs a persistent UUID (409 self-heal writes it back to
-        // H2). Store a credential row with EMPTY key fields: the env key itself is never persisted.
+        this.environmentKey = RemoteCredentialService.isValidKey(env) ? env : null;
+// Env-only first run still needs a persistent UUID; store empty key fields, never env key.
         if (this.credential == null && this.environmentKey != null) {
             RemoteCredential fresh = new RemoteCredential(1, "", "", "", new byte[0],
                     newInstanceId(), "", "", "IDLE", System.currentTimeMillis(), null);
@@ -70,16 +77,19 @@ public final class RemoteCredentialService {
         }
     }
 
+    @Override
     public boolean enabled() {
         return remoteConfig.get().get(RemoteConfigKey.ENABLED);
     }
 
+    @Override
     public String endpoint() {
         String value = remoteConfig.get().get(RemoteConfigKey.ENDPOINT);
         return value == null ? "" : value.trim();
     }
 
     /** Always on, except for a debug-only system property / environment override. */
+    @Override
     public boolean tlsVerify() {
         if (mainConfig == null || !Boolean.TRUE.equals(mainConfig.get("debug", false))) {
             return RemoteDefaults.TLS_VERIFY;
@@ -92,6 +102,7 @@ public final class RemoteCredentialService {
     }
 
     /** @return the active key (environment first), or {@code null} when none is configured */
+    @Override
     public String apiKey() {
         if (environmentKey != null) {
             return environmentKey;
@@ -107,32 +118,38 @@ public final class RemoteCredentialService {
         }
     }
 
+    @Override
     public boolean hasKey() {
         return apiKey() != null;
     }
 
     /** @return a log-safe form, e.g. {@code nw_****ab12} */
+    @Override
     public String maskedKey() {
         String key = apiKey();
-        return key == null ? "<none>" : mask(key);
+        return key == null ? "<none>" : RemoteCredentialService.mask(key);
     }
 
+    @Override
     public Optional<String> instanceId() {
         RemoteCredential current = credential;
         return current == null || current.instanceId().isEmpty()
                 ? Optional.empty() : Optional.of(current.instanceId());
     }
 
+    @Override
     public String displayName() {
         RemoteCredential current = credential;
         return current == null ? "" : current.displayName();
     }
 
+    @Override
     public String status() {
         RemoteCredential current = credential;
         return current == null ? "DISCONNECTED" : current.status();
     }
 
+    @Override
     public void markStatus(String status) {
         RemoteCredential current = credential;
         if (current == null || status == null || status.equals(current.status())) {
@@ -148,6 +165,7 @@ public final class RemoteCredentialService {
     }
 
     /** Cache the display name echoed by N on heartbeat so page renames stay in sync. */
+    @Override
     public void updateDisplayName(String name) {
         RemoteCredential current = credential;
         if (current == null || name == null || name.isEmpty() || name.equals(current.displayName())) {
@@ -167,8 +185,9 @@ public final class RemoteCredentialService {
      *
      * @throws IllegalArgumentException when the key does not match {@code nw_<43 base64url>}
      */
+    @Override
     public void setKey(String rawKey) {
-        if (!isValidKey(rawKey)) {
+        if (!RemoteCredentialService.isValidKey(rawKey)) {
             throw new IllegalArgumentException("Invalid api key: expected nw_ + 43 base64url characters");
         }
         RemoteCredential current = credential;
@@ -189,8 +208,7 @@ public final class RemoteCredentialService {
                 scopes, "IDLE", current == null ? now : current.createdAt(), now);
         repository.save(updated);
         credential = updated;
-        // An explicit set does not override the environment override; both point at the same key
-        // semantics, but env is intentionally non-persistent and evaluated on every startup.
+// Explicit set keeps env override semantics; env is non-persistent and re-read on startup.
     }
 
     /**
@@ -198,6 +216,7 @@ public final class RemoteCredentialService {
      *
      * @return {@code false} when H2 refused the write, in which case the old UUID stays in use
      */
+    @Override
     public boolean rotateInstanceId() {
         RemoteCredential current = credential;
         if (current == null) {
@@ -216,29 +235,7 @@ public final class RemoteCredentialService {
         return true;
     }
 
-    // ---------- key format / masking ----------
-
-    public static boolean isValidKey(String key) {
-        if (key == null || !key.startsWith(PREFIX) || key.length() != PREFIX.length() + KEY_BODY_LENGTH) {
-            return false;
-        }
-        for (int i = PREFIX.length(); i < key.length(); i++) {
-            char c = key.charAt(i);
-            boolean allowed = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
-                    || (c >= '0' && c <= '9') || c == '-' || c == '_';
-            if (!allowed) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    public static String mask(String key) {
-        if (key == null) {
-            return "<none>";
-        }
-        return PREFIX + "****" + last4(key);
-    }
+    // ---------- key helpers ----------
 
     private static String last4(String key) {
         return key.substring(Math.max(0, key.length() - 4));

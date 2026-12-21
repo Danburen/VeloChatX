@@ -1,4 +1,4 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.rpc;
 
 import cn.nitrowater.velochatx.domain.shared.BindingDiagnostics;
 import cn.nitrowater.velochatx.domain.shared.StatusSnapshot;
@@ -17,6 +17,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import cn.nitrowater.velochatx.domain.remote.RemoteClient;
+import cn.nitrowater.velochatx.domain.remote.RemoteDefaults;
+import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
 
 /**
  * Implementations of the explicit RPC methods. Velocity API mutations are marshalled onto the
@@ -28,7 +32,7 @@ import java.util.function.Supplier;
  * operations such as {@code reload}.
  * </p>
  */
-public final class RemoteRpcActions implements RpcRegistry.Handler {
+public final class RemoteRpcServiceImpl implements RemoteRpcService {
 
     @FunctionalInterface
     private interface Action {
@@ -41,7 +45,7 @@ public final class RemoteRpcActions implements RpcRegistry.Handler {
     private final RemoteAuditLog auditLog;
     private final Map<RemoteCapability, Action> actions;
 
-    public RemoteRpcActions(VeloChatXOperations operations,
+    public RemoteRpcServiceImpl(VeloChatXOperations operations,
                             SchedulerService scheduler,
                             String pluginVersion,
                             RemoteAuditLog auditLog) {
@@ -85,6 +89,7 @@ public final class RemoteRpcActions implements RpcRegistry.Handler {
     }
 
     /** Shared by the periodic status report and the {@code status} RPC. */
+    @Override
     public Supplier<JsonObject> statusSupplier() {
         return this::statusSummary;
     }

@@ -40,7 +40,10 @@ class ChatServiceImplTest {
     }
 
     private ChatServiceImpl service(Object... pathValuePairs) {
-        return new ChatServiceImpl(TestConfigs.config(pathValuePairs), placeholders, messageLogger);
+        ChatServiceImpl chat = new ChatServiceImpl(
+                TestConfigs.config(pathValuePairs), placeholders, messageLogger);
+        chat.init();
+        return chat;
     }
 
     @Test

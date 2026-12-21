@@ -46,7 +46,9 @@ class ConfigMigrationServiceIntegrationTest {
         proxy.registerServer("server1");
         Config config = TestConfigs.config(data);
         ServerServiceImpl servers = new ServerServiceImpl(config, proxy);
+        servers.init();
         ChannelServiceImpl channels = new ChannelServiceImpl(config, servers);
+        channels.init();
 
         assertFalse(servers.hasLegacyBindings());
         assertEquals("[Lobby]", servers.getDisplay("lobby"));
@@ -78,7 +80,9 @@ class ConfigMigrationServiceIntegrationTest {
                 "channels.channel-list.login.display", "[Login]",
                 "channels.global", false);
         ServerServiceImpl servers = new ServerServiceImpl(main, proxy);
+        servers.init();
         ChannelServiceImpl channels = new ChannelServiceImpl(main, servers);
+        channels.init();
 
         PlaceholderServiceImpl placeholders = new PlaceholderServiceImpl();
         placeholders.register("server", context -> context.getServerName().orElse(""));

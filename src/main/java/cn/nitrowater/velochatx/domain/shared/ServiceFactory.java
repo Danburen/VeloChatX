@@ -1,26 +1,18 @@
 package cn.nitrowater.velochatx.domain.shared;
 
+import cn.nitrowater.velochatx.domain.broadcast.BroadcastEntryConfigMigration;
+import cn.nitrowater.velochatx.domain.broadcast.BroadcastServiceImpl;
+import cn.nitrowater.velochatx.domain.channel.ChannelServiceImpl;
+import cn.nitrowater.velochatx.domain.chat.ChatServiceImpl;
 import cn.nitrowater.velochatx.domain.player.PlayerService;
 import cn.nitrowater.velochatx.domain.player.PlayerServiceImpl;
-import cn.nitrowater.velochatx.domain.remote.*;
-import cn.nitrowater.waterapi.domain.spi.CommandRegistrar;
-import cn.nitrowater.waterapi.domain.spi.PermissionService;
-import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
-import cn.nitrowater.waterapi.domain.spi.TabListProvider;
-import lombok.Getter;
-import cn.nitrowater.velochatx.domain.broadcast.BroadcastEntryConfigMigration;
-import cn.nitrowater.velochatx.domain.broadcast.BroadcastService;
-import cn.nitrowater.velochatx.domain.broadcast.BroadcastServiceImpl;
-import cn.nitrowater.velochatx.domain.channel.ChannelService;
-import cn.nitrowater.velochatx.domain.channel.ChannelServiceImpl;
-import cn.nitrowater.velochatx.domain.chat.ChatService;
-import cn.nitrowater.velochatx.domain.chat.ChatServiceImpl;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerBlockedMapper;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerMapper;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerStatusMapper;
-import cn.nitrowater.velochatx.domain.server.ServerService;
+import cn.nitrowater.velochatx.domain.remote.RemoteClient;
+import cn.nitrowater.velochatx.domain.remote.RemoteModule;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.server.ServerServiceImpl;
-import cn.nitrowater.velochatx.domain.tablist.TabListService;
 import cn.nitrowater.velochatx.domain.tablist.TabListServiceImpl;
 import cn.nitrowater.velochatx.mapper.migration.V001__CreatePlayerTables;
 import cn.nitrowater.velochatx.mapper.migration.V002__CreateIgnoreRejectTables;
@@ -41,6 +33,11 @@ import cn.nitrowater.waterapi.domain.model.WProxyServer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderService;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 import cn.nitrowater.waterapi.domain.shared.service.SchedulerService;
+import cn.nitrowater.waterapi.domain.spi.CommandRegistrar;
+import cn.nitrowater.waterapi.domain.spi.PermissionService;
+import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
+import cn.nitrowater.waterapi.domain.spi.TabListProvider;
+import lombok.Getter;
 
 import java.io.File;
 import java.util.Collection;
@@ -49,11 +46,15 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
- * Factory that wires and initializes all domain services.
+ * Composition root that wires all domain services and drives their initialization and
+ * shutdown order.
  * <p>
- * Centralizes dependency injection and service lifecycle management.
- * Reads configuration and services from the WaterAPI kernel, registers
- * placeholder contributors and config-reload listeners.
+ * Each service owns its internal assembly and initialization. This factory creates the
+ * objects with their constructor-injected dependencies, registers their config
+ * schemas/listeners, then drives lifecycle phases over ordered capability lists:
+ * {@link Initializable} for one-shot preparation, {@link Startable} for repeatable
+ * running state, and {@link AutoCloseable} for final resource cleanup. Components
+ * without a phase simply do not implement that capability.
  * </p>
  */
 @Getter
@@ -63,19 +64,27 @@ public class ServiceFactory {
     private final SchedulerService scheduler;
     private final Database database;
     private final WProxyServer wProxyServer;
+    private final LoggerService loggerService;
 
-    private final ServerService serverService;
-    private final ChannelService channelService;
+    private final ServerServiceImpl serverService;
+    private final ChannelServiceImpl channelService;
     private final PlayerService playerService;
-    private final TabListService tabListService;
-    private final BroadcastService broadcastService;
-    private final ChatService chatService;
+    private final TabListServiceImpl tabListService;
+    private final BroadcastServiceImpl broadcastService;
+    private final ChatServiceImpl chatService;
     private final CommandRegistrar commandRegistrar;
     private final CommandHelper commandHelper;
     private final DiagnosticsService diagnosticsService;
     private final VeloChatXOperations operations;
-    private final RemoteCredentialService remoteCredentialService;
-    private final RemoteClient remoteClient;
+    private final RemoteModule remoteModule;
+
+    /**
+     * Ordered lifecycle capability lists. Order is part of the contract:
+     * servers before channels before remote monitoring; start forward and stop in reverse.
+     */
+    private final List<Initializable> initializables;
+    private final List<Startable> startables;
+    private final List<AutoCloseable> closeables;
 
     @Getter
     private final PlayerActionService playerActionService;
@@ -93,6 +102,7 @@ public class ServiceFactory {
         PlaceholderService placeholderService = kernel.getPlaceholderService();
         MessageLoggerService messageLoggerService = kernel.getMessageLoggerService();
         LoggerService loggerService = kernel.getLoggerService();
+        this.loggerService = loggerService;
         // Load configs from kernel
         Config mainConfig = new Config(kernel.getPluginConfigService().getConfigData());
         File dataFolder = kernel.getPluginContext().getDataFolder();
@@ -108,7 +118,7 @@ public class ServiceFactory {
         this.kernel.getConfigManager().registerMigrations("broadcast", List.of(
                 new BroadcastEntryConfigMigration())
         );
-        // Domain services
+        // Domain services. Constructors only capture dependencies; init() loads state.
         this.serverService = new ServerServiceImpl(mainConfig, wProxyServer);
         this.channelService = new ChannelServiceImpl(mainConfig, serverService);
 
@@ -126,10 +136,8 @@ public class ServiceFactory {
         this.broadcastService = new BroadcastServiceImpl(
                 yamlConfigLoader, localeConfig, serverService, channelService, wProxyServer,
                 placeholderService, actionService, scheduler, loggerService);
-        RemoteConfigService remoteConfigService =
-                new RemoteConfigService(yamlConfigLoader, localeConfig, loggerService);
-        // Register the services' user-owned config collections (also whitelists them from config
-        // diffs / self-update). Must run before Kernel#checkConfigContent().
+
+// Register custom config schemas before Kernel#checkConfigContent().
         this.kernel.getConfigManager().registerSchemas(
                 Stream.of(
                                 channelService.schemas(),
@@ -157,25 +165,6 @@ public class ServiceFactory {
                 kernel
         );
 
-        // Remote monitoring: credential + instance UUID in H2, AES-GCM keystore in the data
-        // folder, durable result outbox, and an explicit capability-based RPC surface.
-        RemoteSecretCodec secretCodec;
-        try {
-            secretCodec = new RemoteSecretCodec(dataFolder);
-        } catch (Exception e) {
-            loggerService.warning("Remote keystore unavailable; stored credentials cannot be decrypted: "
-                    + e.getMessage());
-            byte[] fallback = new byte[32];
-            new java.security.SecureRandom().nextBytes(fallback);
-            try {
-                secretCodec = new RemoteSecretCodec(fallback);
-            } catch (java.security.GeneralSecurityException impossible) {
-                throw new IllegalStateException("AES unavailable", impossible);
-            }
-        }
-        this.remoteCredentialService = new RemoteCredentialService(
-                mainConfig, remoteConfigService, new RemoteCredentialRepository(database), secretCodec);
-        RemoteEventQueue remoteOutbox = new RemoteEventQueue(database);
         this.operations = new VeloChatXOperations(
                 diagnosticsService, channelService, wProxyServer, actionService, () -> {
                     try {
@@ -185,19 +174,24 @@ public class ServiceFactory {
                     }
                 });
         String pluginVersion = kernel.getPluginContext().getMeta().getVersion();
-        RemoteAuditLog remoteAuditLog = new RemoteAuditLog(database);
-        RemoteRpcActions remoteActions = new RemoteRpcActions(
-                operations, scheduler, pluginVersion, remoteAuditLog);
-        RpcRegistry remoteRpc = new RpcRegistry(remoteActions);
         com.velocitypowered.api.proxy.ProxyServer nativeProxy = wProxyServer.toNative();
         String proxyVersion = String.valueOf(nativeProxy.getVersion());
-        this.remoteClient = new RemoteClient(
-                remoteCredentialService,
-                new JdkRemoteTransport(remoteCredentialService.endpoint(),
-                        remoteCredentialService::apiKey, remoteCredentialService.tlsVerify()),
-                remoteOutbox, remoteRpc, loggerService, remoteActions.statusSupplier(), pluginVersion, proxyVersion,
+
+// RemoteModule wires its own internals: config, credentials, outbox, audit, RPC, transport, client.
+        this.remoteModule = new RemoteModule(
+                kernel,
+                database,
+                dataFolder,
+                mainConfig,
+                yamlConfigLoader,
+                localeConfig,
+                scheduler,
+                loggerService,
+                operations,
                 template -> kernel.getMessageService().getMessage(template, kernel.getLocale().getLanguage()),
-                remoteAuditLog);
+                pluginVersion,
+                proxyVersion
+        );
 
         placeholderService.registerContributors(
                 serverService,
@@ -210,28 +204,61 @@ public class ServiceFactory {
                 serverService, chatService, channelService, tabListService, broadcastService
         );
 
-        kernel.registerConfigServices(broadcastService, remoteConfigService);
+        kernel.registerConfigServices(broadcastService);
 
-        // Full reload (/<cmd> reload) re-reads configs; restart schedulers so interval
-        // changes (broadcast / tab-list) take effect without a restart, and re-run the binding
-        // check so a fixed config stops reporting old problems.
+// Reload hook: restart schedulers so interval changes apply, then re-check binding problems.
         kernel.registerReloadHook(() -> {
             restartSchedulers();
             diagnosticsService.reportBindingProblems();
         });
+
+        this.initializables = List.of(
+                serverService,
+                channelService,
+                chatService,
+                broadcastService,
+                remoteModule
+        );
+        this.startables = List.of(
+                broadcastService,
+                tabListService,
+                remoteModule
+        );
+        this.closeables = List.of(
+                remoteModule
+        );
     }
 
-    public void startSchedulers() {
-        broadcastService.startScheduler();
-        tabListService.startConsumer();
-        remoteClient.start();
+    /**
+     * Prepare every service: load configuration/data and create resources.
+     * Must run before {@link #start()} and before {@code Kernel#checkConfigContent()}.
+     * <p>
+     * Order matters: the server registry must be loaded before channels resolve servers,
+     * and remote monitoring is initialized last so its commands see loaded domain services.
+     * </p>
+     */
+    public void init() {
+        for (Initializable component : initializables) {
+            component.init();
+        }
     }
 
-    public void stopSchedulers() {
-        // Remote goes first: stop SSE / heartbeat before other scheduled work is cancelled.
-        remoteClient.pause();
-        broadcastService.stopScheduler();
-        tabListService.stopConsumer();
+    /**
+     * Start every service's runtime work (schedulers, consumers, remote loops) in list order.
+     */
+    public void start() {
+        for (Startable component : startables) {
+            component.start();
+        }
+    }
+
+    /**
+     * Stop every service's runtime work in reverse start order, then cancel leftover tasks.
+     */
+    public void stop() {
+        for (int i = startables.size() - 1; i >= 0; i--) {
+            startables.get(i).stop();
+        }
         scheduler.cancelAll();
     }
 
@@ -241,14 +268,30 @@ public class ServiceFactory {
      * changes take effect on the next heartbeat/status tick.
      */
     private void restartSchedulers() {
-        stopSchedulers();
-        startSchedulers();
+        stop();
+        start();
     }
 
     public void close() {
-        stopSchedulers();
-        remoteClient.stop(); // flush the outbox before H2 is closed
-        database.close();
+        stop();
+// Close in reverse order; log failures and continue closing the rest.
+        for (int i = closeables.size() - 1; i >= 0; i--) {
+            try {
+                closeables.get(i).close();
+            } catch (Exception e) {
+                loggerService.warning("Failed to close service: " + e.getMessage());
+            }
+        }
+// RemoteModule closes first (flushing the outbox) so H2 is still open.
+database.close();
+    }
+
+    public RemoteCredentialService getRemoteCredentialService() {
+        return remoteModule.credentialService();
+    }
+
+    public RemoteClient getRemoteClient() {
+        return remoteModule.client();
     }
 
     private Database initDatabase(String dataFolderPath, LoggerService loggerService) {

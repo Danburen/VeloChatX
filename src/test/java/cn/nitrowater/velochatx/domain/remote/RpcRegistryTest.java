@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
+import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
+import cn.nitrowater.velochatx.domain.remote.rpc.RpcOutcome;
+import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
 
 class RpcRegistryTest {
 

@@ -1,5 +1,6 @@
 package cn.nitrowater.velochatx.domain.server;
 
+import cn.nitrowater.velochatx.domain.shared.Initializable;
 import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
 import cn.nitrowater.waterapi.domain.model.UServer;
 import cn.nitrowater.waterapi.domain.model.WProxyServer;
@@ -37,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * @since 2.1.0
  * @author Danburen
  */
-public class ServerServiceImpl implements ServerService {
+public class ServerServiceImpl implements ServerService, Initializable {
 
     /**
      * config.yml {@code server.list}: each entry is a map with optional {@code display} and
@@ -70,6 +71,11 @@ public class ServerServiceImpl implements ServerService {
     public ServerServiceImpl(Config config, WProxyServer wProxyServer) {
         this.config = config;
         this.wProxyServer = wProxyServer;
+    }
+
+    /** Build the server registry from the initial config and the proxy's registered backends. */
+    @Override
+    public void init() {
         loadServers();
     }
 
@@ -164,8 +170,7 @@ public class ServerServiceImpl implements ServerService {
         bindingStates.clear();
         declaredChannels.clear();
 
-        // Legacy display map (server-display.display). Kept even when the display feature is off
-        // so the startup summary can still report binding problems.
+// Keep legacy display map even when display is off so binding diagnostics still work.
         Map<String, String> legacyDisplay = getConfig().get(ServerConfigKey.DISPLAY_SERVER_DISPLAY);
         if (legacyDisplay == null) {
             legacyDisplay = Map.of();
@@ -193,10 +198,7 @@ public class ServerServiceImpl implements ServerService {
             declaredChannels.put(id, channelsOf(newList, id));
         }
 
-        // Always register every backend server. Declared ids use the configured display;
-        // unbound backends fall back to the raw name — when the display feature is on, that
-        // default is wrapped as [name] so it matches the bracketed style of configured displays
-        // (see docs/server-binding-plan.md). When the feature is off, the raw name is intentional.
+// Register every backend; unbound backends use raw name, or [name] when display is enabled.
         Map<String, String> displayMap = displayEnabled ? effectiveDisplay : Map.of();
         for (UServer registered : wProxyServer.getAllRegisteredServers()) {
             String name = registered.getName();

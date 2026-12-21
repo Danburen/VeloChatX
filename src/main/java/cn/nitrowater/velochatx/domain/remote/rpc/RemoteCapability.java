@@ -1,4 +1,4 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.rpc;
 
 import java.util.Arrays;
 import java.util.Optional;

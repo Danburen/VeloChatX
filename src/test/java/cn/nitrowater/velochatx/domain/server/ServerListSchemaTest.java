@@ -39,8 +39,7 @@ class ServerListSchemaTest {
                 Map.of("display", "[L]", "channels", List.of("login"))), full);
         assertTrue(full.isEmpty(), "full entry must be valid: " + full);
 
-        // Values are opaque leaves (existence only) — a wrong-typed value still passes KeyItemSchema
-        // leaf semantics; this documents the intentional limitation.
+// Values are opaque leaves: wrong-typed values pass KeyItemSchema; documented limitation.
         List<SchemaViolation> wrongType = new ArrayList<>();
         schema.validate(new SchemaContext("config", "server.list", "lobby",
                 Map.of("channels", "not-a-list")), wrongType);
@@ -54,9 +53,7 @@ class ServerListSchemaTest {
 
     @Test
     void serverDisplayFreeformIsNotRegisteredOnService() {
-        // The service intentionally registers only SERVER_LIST_SCHEMA: dropping the legacy
-        // server-display.display freeform keeps update from re-adding migrated-away keys.
-        // ServerConfigKey.DISPLAY_SERVER_DISPLAY remains for runtime compat reads only.
+// Only SERVER_LIST_SCHEMA is registered so migrated-away legacy keys are not re-added.
         assertEquals("server-display.display", ServerConfigKey.DISPLAY_SERVER_DISPLAY.getKey());
     }
 }

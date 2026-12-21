@@ -1,5 +1,6 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.config;
 
+import cn.nitrowater.velochatx.domain.shared.Initializable;
 import cn.nitrowater.waterapi.domain.config.application.ConfigService;
 import cn.nitrowater.waterapi.domain.infra.io.file.FileExtension;
 import cn.nitrowater.waterapi.domain.kernel.ConfigLoader;
@@ -8,18 +9,20 @@ import cn.nitrowater.waterapi.domain.logger.LoggerService;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 import cn.nitrowater.waterapi.domain.shared.config.ConfigData;
 import cn.nitrowater.waterapi.domain.shared.config.FileConfigData;
+import lombok.Getter;
 
 import java.io.IOException;
 import java.util.HashMap;
 
 /** Owns {@code remote.yml}, managed by the kernel like {@code broadcast.yml}. */
-public final class RemoteConfigService implements ConfigService {
+public final class RemoteConfigService implements ConfigService, Initializable {
 
     private static final String BASE_NAME = "remote";
 
     private final ConfigLoader configLoader;
     private final LocaleConfig localeConfig;
     private final LoggerService loggerService;
+    @Getter
     private volatile Config config;
 
     public RemoteConfigService(ConfigLoader configLoader, LocaleConfig localeConfig,
@@ -27,11 +30,13 @@ public final class RemoteConfigService implements ConfigService {
         this.configLoader = configLoader;
         this.localeConfig = localeConfig;
         this.loggerService = loggerService;
-        this.config = loadConfig();
     }
 
-    public Config getConfig() {
-        return config;
+    @Override
+    public void init() {
+        if (config == null) {
+            this.config = loadConfig();
+        }
     }
 
     @Override

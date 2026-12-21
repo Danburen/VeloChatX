@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
+import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
 
 class RemoteAuditLogTest {
 
@@ -13,6 +14,7 @@ class RemoteAuditLogTest {
         H2DataBase db = RemoteTestSupport.auditDatabase();
         try {
             RemoteAuditLog log = new RemoteAuditLog(db);
+            log.init();
             for (int i = 0; i < 7; i++) {
                 log.record(new RemoteAuditLog.Entry("cmd-" + i, "broadcast",
                         i % 2 == 0 ? "OK" : "ERROR", i == 6 ? "e".repeat(500) : "", i));
@@ -24,6 +26,7 @@ class RemoteAuditLogTest {
             assertTrue(log.last().orElseThrow().error().length() <= 192);
 
             RemoteAuditLog reloaded = new RemoteAuditLog(db);
+            reloaded.init();
             assertEquals(5, reloaded.recent().size());
             assertEquals("cmd-6", reloaded.last().orElseThrow().commandId());
             assertEquals("cmd-2", reloaded.recent().get(0).commandId());
@@ -38,6 +41,7 @@ class RemoteAuditLogTest {
         H2DataBase db = RemoteTestSupport.auditDatabase();
         try {
             RemoteAuditLog log = new RemoteAuditLog(db);
+            log.init();
             JsonObject empty = RemoteJson.object();
             log.appendTo(empty);
             assertFalse(empty.has("lastCommandResult"));

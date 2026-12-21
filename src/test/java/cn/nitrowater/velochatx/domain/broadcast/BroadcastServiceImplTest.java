@@ -70,7 +70,9 @@ class BroadcastServiceImplTest {
                 "channels.channel-list.login.display", "[Login]",
                 "channels.channel-list.games.display", "[Games]");
         serverService = new ServerServiceImpl(main, proxy);
+        serverService.init();
         channelService = new ChannelServiceImpl(main, serverService);
+        channelService.init();
     }
 
     private BroadcastServiceImpl service(Config broadcastConfig) {
@@ -282,7 +284,7 @@ class BroadcastServiceImplTest {
                 "global.prefix", "[G]",
                 "global.message-list", List.of("M1", "M2")));
 
-        service.startScheduler();
+        service.start();
 
         assertEquals(1, scheduler.tasks.size());
         FakeSchedulerService.Task task = scheduler.lastTask();
@@ -296,7 +298,7 @@ class BroadcastServiceImplTest {
         assertEquals(3, sender.serverBroadcasts.stream()
                 .filter(broadcast -> broadcast.message().startsWith("[G]")).count());
 
-        service.stopScheduler();
+        service.stop();
         assertTrue(task.isCancelled());
     }
 
@@ -305,13 +307,13 @@ class BroadcastServiceImplTest {
         BroadcastServiceImpl service = service(globalOnly(
                 "interval", 5L, "global.message-list", List.of("M")));
 
-        service.startScheduler();
-        service.startScheduler();
+        service.start();
+        service.start();
         assertEquals(1, scheduler.tasks.size());
 
-        service.stopScheduler();
+        service.stop();
         assertTrue(scheduler.lastTask().isCancelled());
-        service.stopScheduler();
+        service.stop();
         assertEquals(1, scheduler.tasks.size());
     }
 
@@ -320,7 +322,7 @@ class BroadcastServiceImplTest {
         BroadcastServiceImpl service = service(globalOnly(
                 "interval", 0L, "global.message-list", List.of("M")));
 
-        service.startScheduler();
+        service.start();
 
         assertTrue(scheduler.tasks.isEmpty());
         assertTrue(logger.hasWarningContaining("must be positive"));
@@ -333,7 +335,7 @@ class BroadcastServiceImplTest {
                 "locale.enable", false,
                 "interval", 10L));
 
-        service.startScheduler();
+        service.start();
 
         assertTrue(scheduler.tasks.isEmpty());
     }
@@ -343,6 +345,7 @@ class BroadcastServiceImplTest {
         BroadcastServiceImpl service = new BroadcastServiceImpl(
                 null, null, serverService, channelService, proxy, placeholders,
                 new PlayerActionService(sender, placeholders), scheduler, logger);
+        service.init();
 
         assertNotNull(service.getConfig());
         assertTrue(logger.hasWarningContaining("Broadcast config loader unavailable"));
@@ -383,6 +386,7 @@ class BroadcastServiceImplTest {
                 failing, new LocaleConfig("en", List.of("en")),
                 serverService, channelService, proxy, placeholders,
                 new PlayerActionService(sender, placeholders), scheduler, logger);
+        service.init();
 
         assertNotNull(service.getConfig());
         assertTrue(logger.hasWarningContaining("Broadcast config is unavailable"));
@@ -406,8 +410,7 @@ class BroadcastServiceImplTest {
         service.onEvent(new KernelConfigUpdateEvent(TestConfigs.config(
                 "global.enable", false)));
 
-        // broadcast.yml is a separate config service: the event triggers a model rebuild from
-        // the stored config, not from the main-config event payload.
+// broadcast.yml is its own config service: rebuild from stored config, not the event payload.
         assertFalse(service.getMessages("lobby").isEmpty());
     }
 }

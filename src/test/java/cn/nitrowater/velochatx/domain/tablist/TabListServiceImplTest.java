@@ -132,7 +132,7 @@ class TabListServiceImplTest {
                 alice.getUuid(), bob.getUuid(), TabListUpdateTask.UpdateType.ADD, 1L));
         service.queueUpdate(new TabListUpdateTask(
                 alice.getUuid(), bob.getUuid(), TabListUpdateTask.UpdateType.REMOVE, 2L));
-        service.startConsumer();
+        service.start();
         // Fixed mode schedules the consumer first, then the 5-minute full refresh.
         scheduler.tasks.get(0).run();
 
@@ -156,7 +156,7 @@ class TabListServiceImplTest {
                 alice.getUuid(), TabListUpdateTask.UpdateType.HEADER_FOOTER, 3L));
         service.queueUpdate(new TabListUpdateTask(
                 alice.getUuid(), TabListUpdateTask.UpdateType.HEADER_FOOTER, 4L));
-        service.startConsumer();
+        service.start();
         scheduler.tasks.get(0).run();
 
         assertEquals(1, provider.addedEntries.size());
@@ -170,7 +170,7 @@ class TabListServiceImplTest {
                 "tab-list.refresh-ratio", 0.0));
         UPlayer alice = TestPlayers.online(proxy, "Alice", "lobby");
 
-        service.startConsumer();
+        service.start();
 
         assertEquals(1, scheduler.tasks.size());
         assertEquals(300, scheduler.tasks.get(0).delay());
@@ -181,7 +181,7 @@ class TabListServiceImplTest {
                 alice.getUuid(), TabListUpdateTask.UpdateType.ENTRY, 1L));
         assertEquals(1, provider.displayNameUpdates.size());
 
-        service.stopConsumer();
+        service.stop();
         assertTrue(scheduler.tasks.get(0).isCancelled());
     }
 
@@ -192,7 +192,7 @@ class TabListServiceImplTest {
                 "tab-list.refresh-ratio", 0.0));
         UPlayer alice = TestPlayers.online(proxy, "Alice", "lobby");
 
-        service.startConsumer();
+        service.start();
 
         assertEquals(2, scheduler.tasks.size());
         FakeSchedulerService.Task consumer = scheduler.tasks.get(0);
@@ -217,7 +217,7 @@ class TabListServiceImplTest {
         TestPlayers.online(proxy, "Alice", "lobby");
         TestPlayers.online(proxy, "Bob", "lobby");
 
-        service.startConsumer();
+        service.start();
 
         // 1000 * (1 + 2/20 * 0.5) = 1050
         assertEquals(1050, service.getCurrentRefreshInterval());
@@ -248,7 +248,7 @@ class TabListServiceImplTest {
 
         service.queueUpdate(new TabListUpdateTask(
                 offline, bob.getUuid(), TabListUpdateTask.UpdateType.REMOVE, 1L));
-        service.startConsumer();
+        service.start();
         scheduler.tasks.get(0).run();
 
         assertEquals(1, provider.removedEntries.size());
@@ -271,7 +271,7 @@ class TabListServiceImplTest {
         TabListServiceImpl service = service(enabled(
                 "tab-list.interval", 0L,
                 "tab-list.refresh-ratio", 0.0));
-        service.startConsumer();
+        service.start();
         assertFalse(scheduler.tasks.get(0).isCancelled());
 
         service.onEvent(new KernelConfigUpdateEvent(enabled(

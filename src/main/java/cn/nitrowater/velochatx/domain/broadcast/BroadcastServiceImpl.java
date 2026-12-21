@@ -3,6 +3,8 @@ package cn.nitrowater.velochatx.domain.broadcast;
 import cn.nitrowater.velochatx.domain.channel.Channel;
 import cn.nitrowater.velochatx.domain.channel.ChannelService;
 import cn.nitrowater.velochatx.domain.server.ServerService;
+import cn.nitrowater.velochatx.domain.shared.Initializable;
+import cn.nitrowater.velochatx.domain.shared.Startable;
 import cn.nitrowater.waterapi.domain.config.schema.SchemaDefaults;
 import cn.nitrowater.waterapi.domain.config.schema.RegisteredSchema;
 import cn.nitrowater.waterapi.domain.config.schema.KeyItemSchema;
@@ -41,7 +43,7 @@ import java.util.concurrent.TimeUnit;
  * @since 2.1.0
  * @author Danburen
  */
-public class BroadcastServiceImpl implements BroadcastService {
+public class BroadcastServiceImpl implements BroadcastService, Initializable, Startable {
 
     /**
      * broadcast.yml {@code locale.broadcast-list}. Each locale broadcast must carry a message
@@ -90,8 +92,25 @@ public class BroadcastServiceImpl implements BroadcastService {
         this.actionService = actionService;
         this.scheduler = scheduler;
         this.loggerService = loggerService;
+    }
+
+    /** Load {@code broadcast.yml} and build the broadcast models. */
+    @Override
+    public void init() {
         this.broadcastConfig = loadBroadcastConfig();
         loadBroadcasts();
+    }
+
+    /** Start the timed broadcast task (when enabled by config). */
+    @Override
+    public void start() {
+        startScheduler();
+    }
+
+    /** Stop the timed broadcast task; {@link #start()} can schedule it again. */
+    @Override
+    public void stop() {
+        stopScheduler();
     }
 
     @Override
@@ -192,8 +211,7 @@ public class BroadcastServiceImpl implements BroadcastService {
     @Override
     public String getPrefix(String serverName) {
         List<BroadcastModel> broadcasts = serverBroadcasts.getOrDefault(serverName, List.of());
-        // Locale broadcasts are appended after the global one, so the last non-empty
-        // prefix wins (documented behaviour: locale prefix overrides global).
+// Locale broadcasts follow global, so the last non-empty prefix wins (locale overrides global).
         for (int i = broadcasts.size() - 1; i >= 0; i--) {
             String prefix = broadcasts.get(i).getPrefix();
             if (prefix != null && !prefix.isEmpty()) {
@@ -405,8 +423,7 @@ public class BroadcastServiceImpl implements BroadcastService {
         );
     }
 
-    @Override
-    public void startScheduler() {
+    private void startScheduler() {
         if (broadcastTaskHandle != null) return;
 
         long interval = getConfig().get(BroadcastConfigKey.INTERVAL);
@@ -442,8 +459,7 @@ public class BroadcastServiceImpl implements BroadcastService {
         );
     }
 
-    @Override
-    public void stopScheduler() {
+    private void stopScheduler() {
         if (broadcastTaskHandle != null) {
             broadcastTaskHandle.cancel();
             broadcastTaskHandle = null;
@@ -451,8 +467,7 @@ public class BroadcastServiceImpl implements BroadcastService {
     }
 
     private void executeTimedBroadcast() {
-        // A scheduled task that throws is cancelled permanently by the scheduler, so a bad
-        // message must not take the whole timer down: log it and stay alive.
+// Log and keep the timer alive when a scheduled broadcast throws.
 
     }
 }
