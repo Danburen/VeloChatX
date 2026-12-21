@@ -1,6 +1,7 @@
 package cn.nitrowater.velochatx.domain.remote;
 
 import com.google.gson.JsonObject;
+import cn.nitrowater.velochatx.mapper.migration.V001__CreatePlayerTables;
 import cn.nitrowater.velochatx.mapper.migration.V003__CreateRemoteTables;
 import cn.nitrowater.waterapi.common.AnsiColor;
 import cn.nitrowater.waterapi.domain.infra.io.database.H2DataBase;
@@ -287,7 +288,9 @@ final class RemoteTestSupport {
         File dbFile = File.createTempFile("velochatx-audit-test", ".db");
         Files.deleteIfExists(dbFile.toPath());
         H2DataBase db = new H2DataBase(dbFile);
-        new MigrationManager(db, List.of(new V003__CreateRemoteTables())).migrate();
+        new MigrationManager(db, List.of(
+                new V001__CreatePlayerTables(),
+                new V003__CreateRemoteTables())).migrate();
         return db;
     }
 

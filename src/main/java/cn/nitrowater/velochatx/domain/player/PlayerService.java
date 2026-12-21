@@ -4,6 +4,8 @@ import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholdersContributor;
 import cn.nitrowater.waterapi.domain.shared.service.Service;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -72,6 +74,52 @@ public interface PlayerService extends Service, PlaceholdersContributor {
      * @return the stored name, or empty
      */
     Optional<String> getPlayerName(UUID uuid);
+
+    /**
+     * Resolve a stored player UUID by name, ignoring case; works for offline players.
+     *
+     * @param name the player's name
+     * @return the stored UUID, or empty when unknown
+     */
+    Optional<UUID> findPlayerUuidByName(String name);
+
+    // === Cross-server chat ban operations ===
+
+    /**
+     * Ban a player from sending cross-server chat messages for the given duration,
+     * replacing any previous ban. Banned players can still receive messages.
+     *
+     * @param uuid     the player's UUID
+     * @param duration positive ban duration
+     * @return the instant when the ban expires
+     */
+    Instant banPlayer(UUID uuid, Duration duration);
+
+    /**
+     * Ban a player from sending cross-server chat messages permanently,
+     * replacing any previous ban.
+     *
+     * @param uuid the player's UUID
+     */
+    void banPlayerPermanently(UUID uuid);
+
+    /**
+     * Remove a player's cross-server chat ban row.
+     *
+     * @param uuid the player's UUID
+     * @return {@code true} when an active ban existed and was removed
+     */
+    boolean unbanPlayer(UUID uuid);
+
+    /**
+     * Get the active cross-server chat ban for a player.
+     * <p>Expired ban rows are removed and reported as not banned. Database failures
+     * degrade to not banned so a broken database cannot mute every player.</p>
+     *
+     * @param uuid the player's UUID
+     * @return active ban status, or empty when not banned
+     */
+    Optional<BanStatus> getBanStatus(UUID uuid);
 
     // === Block operations ===
 

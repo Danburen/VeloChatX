@@ -115,6 +115,22 @@ public class PlayerMapper extends BaseMapper<Player, String> {
     }
 
     /**
+     * Find a player UUID by name, ignoring case.
+     *
+     * @param name player name
+     * @return the stored player UUID, or empty when unknown
+     */
+    public Optional<UUID> findUuidByName(String name) {
+        String sql = "SELECT uuid FROM player WHERE LOWER(name) = LOWER(?) LIMIT 1";
+        return executeQuery(sql, new Object[]{name}, rs -> {
+            if (rs.next()) {
+                return Optional.of(UUID.fromString(rs.getString("uuid")));
+            }
+            return Optional.empty();
+        });
+    }
+
+    /**
      * Get all players as a name→uuid map.
      *
      * @return map of player names to UUIDs

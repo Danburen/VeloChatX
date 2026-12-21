@@ -6,6 +6,7 @@ import cn.nitrowater.velochatx.domain.channel.ChannelServiceImpl;
 import cn.nitrowater.velochatx.domain.chat.ChatServiceImpl;
 import cn.nitrowater.velochatx.domain.player.PlayerService;
 import cn.nitrowater.velochatx.domain.player.PlayerServiceImpl;
+import cn.nitrowater.velochatx.domain.player.infra.PlayerBanMapper;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerBlockedMapper;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerMapper;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerStatusMapper;
@@ -125,7 +126,10 @@ public class ServiceFactory {
         PlayerMapper playerMapper = new PlayerMapper(database);
         PlayerStatusMapper statusMapper = new PlayerStatusMapper(database);
         PlayerBlockedMapper blockedMapper = new PlayerBlockedMapper(database);
-        this.playerService = new PlayerServiceImpl(permissionService, playerMapper, statusMapper, blockedMapper);
+        PlayerBanMapper banMapper = new PlayerBanMapper(database);
+        PlayerServiceImpl playerServiceImpl = new PlayerServiceImpl(
+                permissionService, playerMapper, statusMapper, blockedMapper, banMapper, scheduler);
+        this.playerService = playerServiceImpl;
 
         this.playerActionService = new PlayerActionService(
                 new VelocityColoredMessageSender(wProxyServer.toNative()), placeholderService);
@@ -220,6 +224,7 @@ public class ServiceFactory {
                 remoteModule
         );
         this.startables = List.of(
+                playerServiceImpl,
                 broadcastService,
                 tabListService,
                 remoteModule

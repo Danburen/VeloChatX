@@ -36,6 +36,8 @@ show-channel-info-command-format-message: "§6/velochatx show-channel-info§r - 
 list-command-format-message: "§6/velochatx list [block]§r - §4Show the players you have blocked. §r"
 placeholder-command-format-message: "§6/velochatx placeholder \"<text with placeholders>\"§r - §4Resolve and show placeholders in the text (the whole string is the template)§r"
 status-command-format-message: "§6/velochatx status§r - §4Show runtime status§r"
+ban-command-format-message: "§6/velochatx ban <PlayerName> [Duration]§r - §4Ban a player from cross-server chat (omitted duration = permanent; units s/m/h/d/w/mo/y)§r"
+unban-command-format-message: "§6/velochatx unban <PlayerName>§r - §4Remove a player's cross-server chat ban§r"
 migrate-command-format-message: "§6/velochatx config migration [name|all] [--dry-run]§r - §4Migrate legacy config keys (e.g. server bindings) to the current schema§r"
 
 # Server/channel binding diagnostics (§0-f/§r only: the startup logger ANSI converter matches just those)

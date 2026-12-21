@@ -1,10 +1,13 @@
 package cn.nitrowater.velochatx.testsupport;
 
+import cn.nitrowater.velochatx.domain.player.BanStatus;
 import cn.nitrowater.velochatx.domain.player.PlayerAttribution;
 import cn.nitrowater.velochatx.domain.player.PlayerService;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderService;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +26,7 @@ public final class FakePlayerService implements PlayerService {
 
     private final Map<UUID, PlayerAttribution> attributions = new ConcurrentHashMap<>();
     private final Map<UUID, String> names = new ConcurrentHashMap<>();
+    private final Map<UUID, BanStatus> bans = new ConcurrentHashMap<>();
     private final Set<UUID> existingPlayers = ConcurrentHashMap.newKeySet();
 
     public final List<UUID> leaveTimeUpdates = new CopyOnWriteArrayList<>();
@@ -73,6 +77,38 @@ public final class FakePlayerService implements PlayerService {
     @Override
     public Optional<String> getPlayerName(UUID uuid) {
         return Optional.ofNullable(names.get(uuid));
+    }
+
+    @Override
+    public Optional<UUID> findPlayerUuidByName(String name) {
+        if (name == null) {
+            return Optional.empty();
+        }
+        return names.entrySet().stream()
+                .filter(entry -> entry.getValue().equalsIgnoreCase(name))
+                .map(Map.Entry::getKey)
+                .findFirst();
+    }
+
+    @Override
+    public Instant banPlayer(UUID uuid, Duration duration) {
+        bans.put(uuid, BanStatus.timed(duration));
+        return Instant.now().plus(duration);
+    }
+
+    @Override
+    public void banPlayerPermanently(UUID uuid) {
+        bans.put(uuid, BanStatus.permanentBan());
+    }
+
+    @Override
+    public boolean unbanPlayer(UUID uuid) {
+        return bans.remove(uuid) != null;
+    }
+
+    @Override
+    public Optional<BanStatus> getBanStatus(UUID uuid) {
+        return Optional.ofNullable(bans.get(uuid));
     }
 
     @Override

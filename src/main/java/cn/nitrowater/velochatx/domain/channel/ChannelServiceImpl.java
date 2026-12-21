@@ -193,7 +193,7 @@ public class ChannelServiceImpl implements ChannelService, Initializable {
     private void loadLegacyChannels(Map<String, Object> channelMap) {
         channelMap.forEach((key, value) -> {
             String prefix = ChannelConfigKey.CHANNEL_LIST.getKey() + "." + key;
-            List<UServer> servers = getConfig().getCollection(prefix + ".servers",
+            List<UServer> servers = getConfig().<String>getCollection(prefix + ".servers",
                             schemaDefaults.list("servers", List.of())).stream()
                     .map(serverService::getServer)
                     .filter(Optional::isPresent)

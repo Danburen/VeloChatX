@@ -29,6 +29,7 @@ import java.util.stream.Stream;
 public class ControlCommandHandler implements CommandHandler {
 
     private static final List<String> BLOCK_ACTIONS = List.of("block", "unblock");
+    private static final List<String> BAN_ACTIONS = List.of("ban", "unban");
     private static final List<String> CONFIG_FILES = List.of("config", "message", "broadcast", "remote");
     private static final List<String> CONFIG_ACTIONS = List.of("reload", "update", "diff", "migrate");
     private static final List<String> REMOTE_ACTIONS = List.of("set", "status", "connect", "disconnect");
@@ -39,6 +40,7 @@ public class ControlCommandHandler implements CommandHandler {
             Stream.concat(CONFIG_FILES.stream(), Stream.of("all")).toList();
     private final ServiceFactory serviceFactory;
     private final CommandHelper helper;
+    private final BanCommandHandler banCommandHandler;
     /**
      * The command tree — the single source of truth for dispatch, help and completion.
      * Built once in the constructor and shared with registration via {@link #buildTree()}.
@@ -48,6 +50,7 @@ public class ControlCommandHandler implements CommandHandler {
     public ControlCommandHandler(ServiceFactory serviceFactory) {
         this.serviceFactory = serviceFactory;
         this.helper = serviceFactory.getCommandHelper();
+        this.banCommandHandler = new BanCommandHandler(serviceFactory.getPlayerService(), helper);
         this.root = buildRoot();
     }
 
@@ -78,6 +81,8 @@ public class ControlCommandHandler implements CommandHandler {
         root.child(child("show-channel-info", CommandNode.Access.ADMIN, false));
         root.child(child("status", CommandNode.Access.ADMIN, false));
         root.child(child("remote", CommandNode.Access.ADMIN, false));
+        root.child(child("ban", CommandNode.Access.ADMIN, false));
+        root.child(child("unban", CommandNode.Access.ADMIN, false));
         root.child(child("placeholder", CommandNode.Access.ADMIN, true));
         root.child(child("on", CommandNode.Access.PLAYER, true));
         root.child(child("off", CommandNode.Access.PLAYER, true));
@@ -121,6 +126,8 @@ public class ControlCommandHandler implements CommandHandler {
                 case "placeholder" -> VeloChatXSystemMessage.PLACEHOLDER_COMMAND_FORMAT;
                 case "config" -> VeloChatXSystemMessage.CONFIG_COMMAND_FORMAT;
                 case "reload" -> VeloChatXSystemMessage.RELOAD_COMMAND_FORMAT;
+                case "ban" -> VeloChatXSystemMessage.BAN_COMMAND_FORMAT;
+                case "unban" -> VeloChatXSystemMessage.UNBAN_COMMAND_FORMAT;
                 case "on" -> VeloChatXSystemMessage.ON_COMMAND_FORMAT;
                 case "off" -> VeloChatXSystemMessage.OFF_COMMAND_FORMAT;
                 case "block", "unblock" -> VeloChatXSystemMessage.CONTROL_COMMAND_FORMAT;
@@ -417,6 +424,9 @@ public class ControlCommandHandler implements CommandHandler {
             case "remote" -> {
                 return handleRemote(source, args);
             }
+            case "ban", "unban" -> {
+                return banCommandHandler.execute(source, args);
+            }
             case "placeholder" -> {
 // The whole tail is the template: do not truncate placeholder input to its first token.
                 if (args.length >= 2) {
@@ -473,6 +483,13 @@ public class ControlCommandHandler implements CommandHandler {
         if (args.length == 2 && subCommand.equals("remote")
                 && remoteNode != null && source.hasAnyPermission(remoteNode.getPermissions())) {
             return REMOTE_ACTIONS;
+        }
+        // /<cmd> ban <player> [duration] | unban <player>
+        if (BAN_ACTIONS.contains(subCommand)) {
+            CommandNode banNode = root.getChild(subCommand);
+            if (banNode != null && source.hasAnyPermission(banNode.getPermissions())) {
+                return banCommandHandler.tabComplete(source, args);
+            }
         }
 
         CommandNode blockNode = BLOCK_ACTIONS.contains(subCommand) ? root.getChild(subCommand) : null;

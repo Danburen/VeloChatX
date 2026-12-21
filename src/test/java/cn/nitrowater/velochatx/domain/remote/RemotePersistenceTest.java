@@ -1,6 +1,7 @@
 package cn.nitrowater.velochatx.domain.remote;
 
 import org.junit.jupiter.api.Test;
+import cn.nitrowater.velochatx.mapper.migration.V001__CreatePlayerTables;
 import cn.nitrowater.velochatx.mapper.migration.V003__CreateRemoteTables;
 import cn.nitrowater.waterapi.domain.infra.io.database.H2DataBase;
 import cn.nitrowater.waterapi.domain.infra.io.database.migration.MigrationManager;
@@ -106,7 +107,8 @@ class RemotePersistenceTest {
         H2DataBase db = freshDatabase();
         try {
             MigrationManager manager = new MigrationManager(db,
-                    List.of(new V003__CreateRemoteTables()));
+                    List.of(new V001__CreatePlayerTables(),
+                            new V003__CreateRemoteTables()));
             assertDoesNotThrow(manager::migrate);
             assertTrue(new RemoteCredentialRepository(db).find().isEmpty());
             assertTrue(new RemoteAuditLog(db).recent().isEmpty());
@@ -125,7 +127,8 @@ class RemotePersistenceTest {
         assertTrue(dbFile.delete());
         H2DataBase db = new H2DataBase(dbFile);
         new MigrationManager(db,
-                List.of(new V003__CreateRemoteTables())).migrate();
+                List.of(new V001__CreatePlayerTables(),
+                        new V003__CreateRemoteTables())).migrate();
         return db;
     }
 }

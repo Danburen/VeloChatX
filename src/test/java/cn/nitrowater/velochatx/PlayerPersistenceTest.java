@@ -1,11 +1,13 @@
 package cn.nitrowater.velochatx;
 
 import org.junit.jupiter.api.Test;
+import cn.nitrowater.velochatx.domain.player.infra.PlayerBanMapper;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerBlockedMapper;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerMapper;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerStatusMapper;
 import cn.nitrowater.velochatx.mapper.migration.V001__CreatePlayerTables;
 import cn.nitrowater.velochatx.mapper.migration.V002__CreateIgnoreRejectTables;
+import cn.nitrowater.velochatx.mapper.migration.V003__CreateRemoteTables;
 import cn.nitrowater.waterapi.domain.infra.io.database.H2DataBase;
 import cn.nitrowater.waterapi.domain.infra.io.database.migration.MigrationManager;
 
@@ -18,7 +20,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * End-to-end persistence test: migrations + player/status/blocked mappers.
+ * End-to-end persistence test: migrations + player/status/blocked/ban mappers.
  * <p>
  * Guards the fix where {@code insertPlayerRecord} still wrote to the
  * {@code player_ban_list} table that migration V002 drops.
@@ -32,7 +34,8 @@ class PlayerPersistenceTest {
         H2DataBase db = new H2DataBase(dbFile);
         new MigrationManager(db, List.of(
                 new V001__CreatePlayerTables(),
-                new V002__CreateIgnoreRejectTables()
+                new V002__CreateIgnoreRejectTables(),
+                new V003__CreateRemoteTables()
         )).migrate();
         return db;
     }
@@ -73,6 +76,30 @@ class PlayerPersistenceTest {
 
             blockedMapper.removeBlock(alice, bob);
             assertFalse(blockedMapper.isBlocking(alice, bob));
+
+            // Bans: one row per player, MERGE replaces timed with permanent and back.
+            PlayerBanMapper banMapper = new PlayerBanMapper(db);
+            banMapper.save(alice, 1_700_000_000_000L);
+            assertEquals(1_700_000_000_000L,
+                    banMapper.findById(alice.toString()).orElseThrow().getExpiresAt());
+            banMapper.save(alice, null);
+            assertNull(banMapper.findById(alice.toString()).orElseThrow().getExpiresAt());
+            banMapper.save(alice, 1_800_000_000_000L);
+            assertEquals(1_800_000_000_000L,
+                    banMapper.findById(alice.toString()).orElseThrow().getExpiresAt());
+            // Batch cleanup removes only timed rows at or before the cutoff, never permanent bans.
+            banMapper.save(alice, 1_000L);
+            banMapper.save(bob, 2_000L);
+            assertEquals(0, banMapper.deleteExpired(999L));
+            assertEquals(1, banMapper.deleteExpired(1_000L));
+            assertTrue(banMapper.findById(alice.toString()).isEmpty());
+            assertTrue(banMapper.findById(bob.toString()).isPresent());
+            banMapper.save(alice, null);
+            assertEquals(1, banMapper.deleteExpired(Long.MAX_VALUE));
+            assertTrue(banMapper.findById(alice.toString()).isPresent());
+            assertTrue(banMapper.findById(bob.toString()).isEmpty());
+            assertEquals(1, banMapper.delete(alice.toString()));
+            assertTrue(banMapper.findById(alice.toString()).isEmpty());
         } finally {
             db.close();
         }

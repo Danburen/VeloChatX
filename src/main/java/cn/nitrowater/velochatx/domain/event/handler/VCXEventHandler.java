@@ -8,6 +8,8 @@ import cn.nitrowater.velochatx.domain.chat.ChatService;
 import cn.nitrowater.velochatx.domain.event.VeloChatXGameEventHandler;
 import cn.nitrowater.velochatx.domain.event.player.PlayerJoinServerEvent;
 import cn.nitrowater.velochatx.domain.event.player.PlayerPostConnectEvent;
+import cn.nitrowater.velochatx.domain.player.BanDuration;
+import cn.nitrowater.velochatx.domain.player.BanStatus;
 import cn.nitrowater.velochatx.domain.player.PlayerAttribution;
 import cn.nitrowater.velochatx.domain.player.PlayerService;
 import cn.nitrowater.velochatx.domain.server.ServerService;
@@ -31,6 +33,7 @@ import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
 import cn.nitrowater.waterapi.utils.MessageConverter;
 
 import java.io.IOException;
+import java.util.IllegalFormatException;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -76,6 +79,12 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
         PlayerAttribution sourceAttrs = playerService.getOrCreateAttrs(uuid);
         // source player chat offline
         if (sourceAttrs.isChatOffLine()) {
+            return;
+        }
+        // Cross-server chat ban: banned players can still receive messages but cannot send them.
+        Optional<BanStatus> banStatus = playerService.getBanStatus(uuid);
+        if (banStatus.isPresent()) {
+            sendBanNotice(player, banStatus.get());
             return;
         }
         String finalMessage = chatService.formatMessage(message, player);
@@ -249,6 +258,31 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
                     now
             ));
         });
+    }
+
+    /**
+     * Show the sender why their cross-server chat message was not forwarded.
+     */
+    private void sendBanNotice(UPlayer player, BanStatus status) {
+        if (status.permanent()) {
+            playerActionService.sendMessage(player,
+                    localizedMessage(VeloChatXCustomMessage.BANNED_PERMANENT, player), WColor.RED);
+            return;
+        }
+        String template = localizedMessage(VeloChatXCustomMessage.BANNED, player);
+        String text;
+        try {
+            text = String.format(template, BanDuration.format(status.remaining()));
+        } catch (IllegalFormatException e) {
+            text = template;
+        }
+        playerActionService.sendMessage(player, text, WColor.RED);
+    }
+
+    private String localizedMessage(VeloChatXCustomMessage message, UPlayer player) {
+        return player.getEffectiveLocale()
+                .map(locale -> messageService.getMessage(message.getKey(), locale.getLanguage()))
+                .orElseGet(() -> messageService.getMessage(message.getKey()));
     }
 
     @Override

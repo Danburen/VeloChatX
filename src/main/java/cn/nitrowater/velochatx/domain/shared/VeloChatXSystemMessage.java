@@ -40,6 +40,8 @@ public enum VeloChatXSystemMessage implements MessageTemplate {
     PLACEHOLDER_COMMAND_FORMAT("placeholder-command-format-message"),
     RELOAD_COMMAND_FORMAT("reload-command-format-message"),
     STATUS_COMMAND_FORMAT("status-command-format-message"),
+    BAN_COMMAND_FORMAT("ban-command-format-message"),
+    UNBAN_COMMAND_FORMAT("unban-command-format-message"),
     MIGRATE_COMMAND_FORMAT("migrate-command-format-message"),
     // Server/channel binding diagnostics (see BindingDiagnostics)
     BINDING_UNBOUND_SERVER("binding-unbound-server"),

@@ -32,7 +32,9 @@ import cn.nitrowater.waterapi.domain.shared.config.Config;
 import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
 import cn.nitrowater.waterapi.utils.MessageParser;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -81,7 +83,9 @@ class VCXEventHandlerTest {
         messageService = new FakeMessageService()
                 .put("ban-words-message", "BANNED")
                 .put("cant-load-message", "locale failed")
-                .put("ban-words-log-message", "{player} | {message}");
+                .put("ban-words-log-message", "{player} | {message}")
+                .put("banned-message", "Banned for %s")
+                .put("banned-permanent-message", "Permanently banned");
 
         playerService = new FakePlayerService();
         tabList = new RecordingTabListService();
@@ -451,6 +455,51 @@ class VCXEventHandlerTest {
         handler.onLogin(new PlayerLoginEvent(alice));
 
         assertEquals(List.of("PJ Alice"), sender.allBroadcasts);
+        assertTrue(sender.playerMessageTexts(alice).isEmpty());
+    }
+
+    @Test
+    void bannedPlayerCannotSendCrossingChatButCanStillReceiveIt() {
+        build(mainConfig("crossing-chat-enable", true, "log-text.enable", false), baseBroadcast());
+        UPlayer alice = TestPlayers.online(proxy, "Alice", "lobby");
+        UPlayer bob = TestPlayers.online(proxy, "Bob", "server1");
+        playerService.banPlayer(alice.getUuid(), Duration.ofMinutes(5));
+        VCXEventHandler handler = handler();
+
+        handler.onChat(new PlayerChatEvent(alice, "hi", "lobby"));
+
+        assertEquals(List.of("Banned for 5m"), sender.playerMessageTexts(alice));
+        assertEquals(WColor.RED, sender.playerMessages.get(0).color());
+        assertTrue(sender.playerMessageTexts(bob).isEmpty());
+
+        sender.playerMessages.clear();
+        handler.onChat(new PlayerChatEvent(bob, "hello", "server1"));
+
+        assertEquals(List.of("server1 Bob: hello"), sender.playerMessageTexts(alice));
+    }
+
+    @Test
+    void permanentBanNoticeIsLocalizedForTheSender() {
+        build(mainConfig("crossing-chat-enable", true, "log-text.enable", false), baseBroadcast());
+        messageService.put("zh", "banned-permanent-message", "禁止跨服闲聊");
+        UPlayer alice = TestPlayers.online(proxy, "Alice", "lobby", Locale.CHINESE);
+        playerService.banPlayerPermanently(alice.getUuid());
+
+        handler().onChat(new PlayerChatEvent(alice, "hi", "lobby"));
+
+        assertEquals(List.of("禁止跨服闲聊"), sender.playerMessageTexts(alice));
+        assertEquals(WColor.RED, sender.playerMessages.get(0).color());
+    }
+
+    @Test
+    void unbannedPlayerCanSendCrossingChat() {
+        build(mainConfig("crossing-chat-enable", true, "log-text.enable", false), baseBroadcast());
+        UPlayer alice = TestPlayers.online(proxy, "Alice", "lobby");
+        UPlayer bob = TestPlayers.online(proxy, "Bob", "server1");
+
+        handler().onChat(new PlayerChatEvent(alice, "hello", "lobby"));
+
+        assertEquals(List.of("lobby Alice: hello"), sender.playerMessageTexts(bob));
         assertTrue(sender.playerMessageTexts(alice).isEmpty());
     }
 

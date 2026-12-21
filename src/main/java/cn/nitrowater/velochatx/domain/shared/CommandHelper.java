@@ -56,11 +56,12 @@ public class CommandHelper {
      *
      * @param source   the command source
      * @param template the message template
+     * @param args     optional format arguments
      */
-    public void sendError(CommandSource source, MessageTemplate template) {
+    public void sendError(CommandSource source, MessageTemplate template, Object... args) {
         source.sendMessage(
                 Colors.coloredText(
-                        getMessage(template, source),
+                        getMessage(template, source, args),
                         ChatColor.RED
                 )
         );
@@ -71,11 +72,12 @@ public class CommandHelper {
      *
      * @param source   the command source
      * @param template the message template
+     * @param args     optional format arguments
      */
-    public void sendSuccess(CommandSource source, MessageTemplate template) {
+    public void sendSuccess(CommandSource source, MessageTemplate template, Object... args) {
         source.sendMessage(
                 Colors.coloredText(
-                        getMessage(template, source),
+                        getMessage(template, source, args),
                         ChatColor.GREEN)
         );
     }
