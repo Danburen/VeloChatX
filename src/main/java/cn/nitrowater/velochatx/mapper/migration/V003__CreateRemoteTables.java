@@ -15,8 +15,8 @@ import java.sql.SQLException;
  * credentials are never stored there.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class V003__CreateRemoteTables extends AbstractMigration {
 

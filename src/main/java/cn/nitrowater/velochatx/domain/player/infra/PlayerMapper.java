@@ -3,10 +3,10 @@ package cn.nitrowater.velochatx.domain.player.infra;
 import cn.nitrowater.waterapi.domain.infra.io.database.BaseMapper;
 import cn.nitrowater.waterapi.domain.infra.io.database.Database;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.LinkedHashMap;
 
 /**
  * Mapper for the {@code player} table.
@@ -14,8 +14,8 @@ import java.util.LinkedHashMap;
  * Handles CRUD operations for {@link Player} entities.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class PlayerMapper extends BaseMapper<Player, String> {
 

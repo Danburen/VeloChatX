@@ -1,5 +1,9 @@
 package cn.nitrowater.velochatx.domain.remote.credential;
 
+import cn.nitrowater.velochatx.domain.remote.RemoteDefaults;
+import cn.nitrowater.velochatx.domain.remote.config.RemoteConfigKey;
+import cn.nitrowater.velochatx.domain.remote.config.RemoteConfigService;
+import cn.nitrowater.velochatx.domain.shared.Initializable;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 
 import java.nio.charset.StandardCharsets;
@@ -10,10 +14,6 @@ import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
-import cn.nitrowater.velochatx.domain.remote.RemoteDefaults;
-import cn.nitrowater.velochatx.domain.remote.config.RemoteConfigKey;
-import cn.nitrowater.velochatx.domain.remote.config.RemoteConfigService;
-import cn.nitrowater.velochatx.domain.shared.Initializable;
 
 /**
  * Owns the remote API key and the plugin-generated instance UUID.
@@ -34,23 +34,52 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
     private volatile RemoteCredential credential;
     private volatile String environmentKey;
 
-    /** Single-config constructor for tests. */
+    /**
+     * Single-config constructor for tests.
+     */
     public RemoteCredentialServiceImpl(Config config, RemoteCredentialStore repository, RemoteSecretCodec codec) {
         this(config, () -> config, repository, codec);
     }
 
-    /** Production constructor: options from {@code remote.yml}, debug flag from the main config. */
+    /**
+     * Production constructor: options from {@code remote.yml}, debug flag from the main config.
+     */
     public RemoteCredentialServiceImpl(Config mainConfig, RemoteConfigService remoteConfig,
-                                   RemoteCredentialStore repository, RemoteSecretCodec codec) {
+                                       RemoteCredentialStore repository, RemoteSecretCodec codec) {
         this(mainConfig, remoteConfig::getConfig, repository, codec);
     }
 
     private RemoteCredentialServiceImpl(Config mainConfig, Supplier<Config> remoteConfig,
-                                    RemoteCredentialStore repository, RemoteSecretCodec codec) {
+                                        RemoteCredentialStore repository, RemoteSecretCodec codec) {
         this.mainConfig = mainConfig;
         this.remoteConfig = remoteConfig;
         this.repository = repository;
         this.codec = codec;
+    }
+
+    private static String last4(String key) {
+        return key.substring(Math.max(0, key.length() - 4));
+    }
+
+    private static String hash(String key) {
+        try {
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    /**
+     * Local stand-in for N's key id, derived from the key hash (N remains authoritative).
+     */
+    private static String keyId(String key) {
+        String digest = hash(key);
+        return "local-" + digest.substring(0, 16);
+    }
+
+    private static String newInstanceId() {
+        return UUID.randomUUID().toString();
     }
 
     /**
@@ -88,7 +117,9 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
         return value == null ? "" : value.trim();
     }
 
-    /** Always on, except for a debug-only system property / environment override. */
+    /**
+     * Always on, except for a debug-only system property / environment override.
+     */
     @Override
     public boolean tlsVerify() {
         if (mainConfig == null || !Boolean.TRUE.equals(mainConfig.get("debug", false))) {
@@ -101,7 +132,9 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
         return !"false".equalsIgnoreCase(override == null ? "" : override.trim());
     }
 
-    /** @return the active key (environment first), or {@code null} when none is configured */
+    /**
+     * @return the active key (environment first), or {@code null} when none is configured
+     */
     @Override
     public String apiKey() {
         if (environmentKey != null) {
@@ -123,7 +156,9 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
         return apiKey() != null;
     }
 
-    /** @return a log-safe form, e.g. {@code nw_****ab12} */
+    /**
+     * @return a log-safe form, e.g. {@code nw_****ab12}
+     */
     @Override
     public String maskedKey() {
         String key = apiKey();
@@ -149,6 +184,8 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
         return current == null ? "DISCONNECTED" : current.status();
     }
 
+    // ---------- key helpers ----------
+
     @Override
     public void markStatus(String status) {
         RemoteCredential current = credential;
@@ -164,7 +201,9 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
         }
     }
 
-    /** Cache the display name echoed by N on heartbeat so page renames stay in sync. */
+    /**
+     * Cache the display name echoed by N on heartbeat so page renames stay in sync.
+     */
     @Override
     public void updateDisplayName(String name) {
         RemoteCredential current = credential;
@@ -233,30 +272,5 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
         }
         credential = current.withInstanceId(fresh, now);
         return true;
-    }
-
-    // ---------- key helpers ----------
-
-    private static String last4(String key) {
-        return key.substring(Math.max(0, key.length() - 4));
-    }
-
-    private static String hash(String key) {
-        try {
-            return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 unavailable", e);
-        }
-    }
-
-    /** Local stand-in for N's key id, derived from the key hash (N remains authoritative). */
-    private static String keyId(String key) {
-        String digest = hash(key);
-        return "local-" + digest.substring(0, 16);
-    }
-
-    private static String newInstanceId() {
-        return UUID.randomUUID().toString();
     }
 }

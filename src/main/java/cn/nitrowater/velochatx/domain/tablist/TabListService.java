@@ -14,10 +14,10 @@ import java.util.UUID;
  * Supports both event-driven and scheduled refresh modes.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
  * @see TabListConfigKey
  * @see TabListUpdateTask
+ * @since 2.1.0
  */
 public interface TabListService extends ConfigurableService<TabListConfigKey>,
         EventListener<KernelConfigUpdateEvent> {

@@ -1,11 +1,13 @@
 package cn.nitrowater.velochatx.domain.remote.transport;
 
+import cn.nitrowater.velochatx.domain.remote.RemoteApiException;
 import com.google.gson.JsonObject;
 
 import java.io.IOException;
-import cn.nitrowater.velochatx.domain.remote.RemoteApiException;
 
-/** Outbound boundary for every N instance-API call (no cookies, CSRF or device headers). */
+/**
+ * Outbound boundary for every N instance-API call (no cookies, CSRF or device headers).
+ */
 public interface RemoteTransport {
 
     /**
@@ -16,6 +18,8 @@ public interface RemoteTransport {
      */
     JsonObject post(String path, Object body) throws IOException, RemoteApiException;
 
-    /** Open the command SSE stream; the caller owns and closes the returned reader. */
+    /**
+     * Open the command SSE stream; the caller owns and closes the returned reader.
+     */
     SseConnection openSse(String instanceId, String lastEventId) throws IOException, RemoteApiException;
 }

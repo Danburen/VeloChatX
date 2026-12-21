@@ -9,8 +9,8 @@ import java.util.UUID;
  * including the player UUID, update type, and timestamp.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class TabListUpdateTask {
 
@@ -85,13 +85,21 @@ public class TabListUpdateTask {
      * Types of tab list updates.
      */
     public enum UpdateType {
-        /** Update header and footer for a player */
+        /**
+         * Update header and footer for a player
+         */
         HEADER_FOOTER,
-        /** Update a player's tab list entry display name */
+        /**
+         * Update a player's tab list entry display name
+         */
         ENTRY,
-        /** Add a player to another player's tab list */
+        /**
+         * Add a player to another player's tab list
+         */
         ADD,
-        /** Remove a player from another player's tab list */
+        /**
+         * Remove a player from another player's tab list
+         */
         REMOVE
     }
 }

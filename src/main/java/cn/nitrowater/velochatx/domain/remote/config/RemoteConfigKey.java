@@ -1,9 +1,11 @@
 package cn.nitrowater.velochatx.domain.remote.config;
 
-import cn.nitrowater.waterapi.domain.shared.config.ConfigKey;
 import cn.nitrowater.velochatx.domain.remote.RemoteDefaults;
+import cn.nitrowater.waterapi.domain.shared.config.ConfigKey;
 
-/** User-facing keys of {@code remote.yml}; protocol values live in {@link RemoteDefaults}. */
+/**
+ * User-facing keys of {@code remote.yml}; protocol values live in {@link RemoteDefaults}.
+ */
 public enum RemoteConfigKey implements ConfigKey {
     ENABLED("enable", false),
     ENDPOINT("endpoint", "");

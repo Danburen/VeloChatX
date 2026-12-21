@@ -1,15 +1,11 @@
 package cn.nitrowater.velochatx.commands;
 
-import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
+import cn.nitrowater.velochatx.domain.player.PlayerService;
+import cn.nitrowater.velochatx.domain.shared.*;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
 import cn.nitrowater.waterapi.domain.spi.CommandHandler;
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
-import cn.nitrowater.velochatx.domain.player.PlayerService;
-import cn.nitrowater.velochatx.domain.shared.CommandHelper;
-import cn.nitrowater.velochatx.domain.shared.ServiceFactory;
-import cn.nitrowater.velochatx.domain.shared.VeloChatXCustomMessage;
-import cn.nitrowater.velochatx.domain.shared.VeloChatXPermissions;
 
 import java.util.Arrays;
 import java.util.List;
@@ -22,8 +18,8 @@ import java.util.Optional;
  * Sends a private message to another player (silent block).
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class MsgCommandHandler implements CommandHandler {
 
@@ -87,14 +83,18 @@ public class MsgCommandHandler implements CommandHandler {
         return true;
     }
 
-    /** Sender sees "you -> target"; placeholders describe the TARGET. */
+    /**
+     * Sender sees "you -> target"; placeholders describe the TARGET.
+     */
     private void sendToSender(CommandSource source, UPlayer sender, UPlayer target, String message) {
         String text = helper.getMessage(VeloChatXCustomMessage.MSG_TO, source)
                 .replace("{Message}", message);
         serviceFactory.getPlayerActionService().sendMessage(sender, text, helper.contextOf(target));
     }
 
-    /** Console sender: the proxy identity (server.proxy / legacy server-display.proxy) replaces {Player}. */
+    /**
+     * Console sender: the proxy identity (server.proxy / legacy server-display.proxy) replaces {Player}.
+     */
     private void sendFromProxy(CommandSource source, UPlayer target, String message) {
         String proxyDisplay = serviceFactory.getServerService().getProxyDisplay();
         // Console sees "you -> target", resolved from the target's context.

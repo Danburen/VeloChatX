@@ -1,21 +1,15 @@
 package cn.nitrowater.velochatx.domain.server;
 
 import cn.nitrowater.velochatx.domain.shared.Initializable;
+import cn.nitrowater.waterapi.domain.config.schema.KeyItemSchema;
+import cn.nitrowater.waterapi.domain.config.schema.RegisteredSchema;
 import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
 import cn.nitrowater.waterapi.domain.model.UServer;
 import cn.nitrowater.waterapi.domain.model.WProxyServer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderService;
-import cn.nitrowater.waterapi.domain.config.schema.KeyItemSchema;
-import cn.nitrowater.waterapi.domain.config.schema.RegisteredSchema;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -35,8 +29,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * surfaced by {@code BindingDiagnostics} instead of failing. See
  * {@code docs/server-binding-plan.md}.</p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class ServerServiceImpl implements ServerService, Initializable {
 
@@ -53,14 +47,13 @@ public class ServerServiceImpl implements ServerService, Initializable {
                             .optional("display")
                             .optional("channels")
                             .build());
-
-    private volatile Config config;
     private final Map<String, UServer> servers = new ConcurrentHashMap<>();
-    private volatile List<String> boundServerNames = List.of();
     private final Map<String, BindingState> bindingStates = new ConcurrentHashMap<>();
     private final Map<String, List<String>> declaredChannels = new ConcurrentHashMap<>();
-    private volatile boolean legacyBindings = false;
     private final WProxyServer wProxyServer;
+    private volatile Config config;
+    private volatile List<String> boundServerNames = List.of();
+    private volatile boolean legacyBindings = false;
 
     /**
      * Create a new ServerServiceImpl.
@@ -73,7 +66,97 @@ public class ServerServiceImpl implements ServerService, Initializable {
         this.wProxyServer = wProxyServer;
     }
 
-    /** Build the server registry from the initial config and the proxy's registered backends. */
+    /**
+     * Effective display name for a server: legacy per-id first, then
+     * {@code server.list.<id>.display}.
+     *
+     * @param legacyDisplay {@code server-display.display} (never {@code null} after load)
+     * @param newList       {@code server.list} (never {@code null} after load)
+     * @param id            the server id
+     * @return the declared display, or {@code null} when neither source declares one
+     */
+    static String resolveDisplay(Map<String, String> legacyDisplay,
+                                 Map<String, Object> newList, String id) {
+        if (legacyDisplay != null && legacyDisplay.get(id) != null) {
+            return legacyDisplay.get(id);
+        }
+        Map<?, ?> entry = listEntry(newList, id);
+        if (entry == null) {
+            return null;
+        }
+        Object display = entry.get("display");
+        return display == null ? null : display.toString();
+    }
+
+    /**
+     * Read {@code server.list.<id>.channels} as strings.
+     *
+     * @param newList {@code server.list} (may be {@code null})
+     * @param id      the server id
+     * @return immutable list of channel names (empty when absent)
+     */
+    static List<String> channelsOf(Map<String, Object> newList, String id) {
+        Map<?, ?> entry = listEntry(newList, id);
+        if (entry == null) {
+            return List.of();
+        }
+        Object channels = entry.get("channels");
+        if (!(channels instanceof List<?> raw)) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (Object channel : raw) {
+            if (channel != null) {
+                out.add(channel.toString());
+            }
+        }
+        return out;
+    }
+
+    private static Map<?, ?> listEntry(Map<String, Object> list, String id) {
+        if (list == null || id == null) {
+            return null;
+        }
+        Object entry = list.get(id);
+        return entry instanceof Map<?, ?> map ? map : null;
+    }
+
+    /**
+     * Display for a backend that has no configured entry.
+     * <p>When the display feature is enabled, the raw id is wrapped as {@code [id]} unless it
+     * already carries {@code []}/{@code 【】} decoration, so unbound servers visually match
+     * configured displays. When the feature is disabled, the raw id is kept as-is.</p>
+     *
+     * @param name           the Velocity server id
+     * @param displayEnabled effective {@code server.display-enable} (legacy dual-read)
+     * @return the default display string
+     */
+    static String unboundDefaultDisplay(String name, boolean displayEnabled) {
+        if (!displayEnabled || name == null || name.isEmpty() || hasBracketDecoration(name)) {
+            return name;
+        }
+        return "[" + name + "]";
+    }
+
+    /**
+     * Whether the value is already wrapped in {@code []} or {@code 【】} (ASCII or fullwidth).
+     * Color codes are not stripped here: this is only applied to raw Velocity server ids on the
+     * unbound-default path, which never contain color codes.
+     *
+     * @param value the display candidate (maybe {@code null})
+     * @return {@code true} when already bracket-wrapped
+     */
+    static boolean hasBracketDecoration(String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        return (value.startsWith("[") && value.endsWith("]"))
+                || (value.startsWith("【") && value.endsWith("】"));
+    }
+
+    /**
+     * Build the server registry from the initial config and the proxy's registered backends.
+     */
     @Override
     public void init() {
         loadServers();
@@ -216,94 +299,6 @@ public class ServerServiceImpl implements ServerService, Initializable {
         for (String id : servers.keySet()) {
             bindingStates.putIfAbsent(id, BindingState.UNBOUND);
         }
-    }
-
-    /**
-     * Effective display name for a server: legacy per-id first, then
-     * {@code server.list.<id>.display}.
-     *
-     * @param legacyDisplay {@code server-display.display} (never {@code null} after load)
-     * @param newList       {@code server.list} (never {@code null} after load)
-     * @param id            the server id
-     * @return the declared display, or {@code null} when neither source declares one
-     */
-    static String resolveDisplay(Map<String, String> legacyDisplay,
-                                 Map<String, Object> newList, String id) {
-        if (legacyDisplay != null && legacyDisplay.get(id) != null) {
-            return legacyDisplay.get(id);
-        }
-        Map<?, ?> entry = listEntry(newList, id);
-        if (entry == null) {
-            return null;
-        }
-        Object display = entry.get("display");
-        return display == null ? null : display.toString();
-    }
-
-    /**
-     * Read {@code server.list.<id>.channels} as strings.
-     *
-     * @param newList {@code server.list} (may be {@code null})
-     * @param id      the server id
-     * @return immutable list of channel names (empty when absent)
-     */
-    static List<String> channelsOf(Map<String, Object> newList, String id) {
-        Map<?, ?> entry = listEntry(newList, id);
-        if (entry == null) {
-            return List.of();
-        }
-        Object channels = entry.get("channels");
-        if (!(channels instanceof List<?> raw)) {
-            return List.of();
-        }
-        List<String> out = new ArrayList<>();
-        for (Object channel : raw) {
-            if (channel != null) {
-                out.add(channel.toString());
-            }
-        }
-        return out;
-    }
-
-    private static Map<?, ?> listEntry(Map<String, Object> list, String id) {
-        if (list == null || id == null) {
-            return null;
-        }
-        Object entry = list.get(id);
-        return entry instanceof Map<?, ?> map ? map : null;
-    }
-
-    /**
-     * Display for a backend that has no configured entry.
-     * <p>When the display feature is enabled, the raw id is wrapped as {@code [id]} unless it
-     * already carries {@code []}/{@code 【】} decoration, so unbound servers visually match
-     * configured displays. When the feature is disabled, the raw id is kept as-is.</p>
-     *
-     * @param name           the Velocity server id
-     * @param displayEnabled effective {@code server.display-enable} (legacy dual-read)
-     * @return the default display string
-     */
-    static String unboundDefaultDisplay(String name, boolean displayEnabled) {
-        if (!displayEnabled || name == null || name.isEmpty() || hasBracketDecoration(name)) {
-            return name;
-        }
-        return "[" + name + "]";
-    }
-
-    /**
-     * Whether the value is already wrapped in {@code []} or {@code 【】} (ASCII or fullwidth).
-     * Color codes are not stripped here: this is only applied to raw Velocity server ids on the
-     * unbound-default path, which never contain color codes.
-     *
-     * @param value the display candidate (maybe {@code null})
-     * @return {@code true} when already bracket-wrapped
-     */
-    static boolean hasBracketDecoration(String value) {
-        if (value == null || value.isEmpty()) {
-            return false;
-        }
-        return (value.startsWith("[") && value.endsWith("]"))
-                || (value.startsWith("【") && value.endsWith("】"));
     }
 
     @Override

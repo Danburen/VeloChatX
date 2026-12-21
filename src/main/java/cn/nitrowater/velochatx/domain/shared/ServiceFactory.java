@@ -167,12 +167,12 @@ public class ServiceFactory {
 
         this.operations = new VeloChatXOperations(
                 diagnosticsService, channelService, wProxyServer, actionService, () -> {
-                    try {
-                        reloadAll();
-                    } catch (java.io.IOException e) {
-                        loggerService.warning("Remote reload failed: " + e.getMessage());
-                    }
-                });
+            try {
+                reloadAll();
+            } catch (java.io.IOException e) {
+                loggerService.warning("Remote reload failed: " + e.getMessage());
+            }
+        });
         String pluginVersion = kernel.getPluginContext().getMeta().getVersion();
         com.velocitypowered.api.proxy.ProxyServer nativeProxy = wProxyServer.toNative();
         String proxyVersion = String.valueOf(nativeProxy.getVersion());
@@ -283,7 +283,7 @@ public class ServiceFactory {
             }
         }
 // RemoteModule closes first (flushing the outbox) so H2 is still open.
-database.close();
+        database.close();
     }
 
     public RemoteCredentialService getRemoteCredentialService() {

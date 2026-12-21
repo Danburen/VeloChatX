@@ -6,16 +6,20 @@ import lombok.Getter;
 /**
  * Entity for player_blocked junction table.
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 @Getter
 @Builder
 public class PlayerBlocked {
 
-    /** Owner player UUID (who blocked) */
+    /**
+     * Owner player UUID (who blocked)
+     */
     private final String ownerUuid;
 
-    /** Target player UUID (who is blocked) */
+    /**
+     * Target player UUID (who is blocked)
+     */
     private final String targetUuid;
 }

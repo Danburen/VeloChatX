@@ -10,8 +10,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Player attribution data (blocked list, chat offline status).
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 @Getter
 @Builder
@@ -49,11 +49,11 @@ public class PlayerAttribution {
         return blockedPlayers.isEmpty();
     }
 
-    public void setChatOffLine(boolean chatOffLine) {
-        this.chatOffLine = chatOffLine;
-    }
-
     public boolean isChatOffLine() {
         return chatOffLine;
+    }
+
+    public void setChatOffLine(boolean chatOffLine) {
+        this.chatOffLine = chatOffLine;
     }
 }

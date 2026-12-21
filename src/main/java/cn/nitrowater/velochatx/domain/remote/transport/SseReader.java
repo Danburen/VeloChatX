@@ -1,11 +1,12 @@
 package cn.nitrowater.velochatx.domain.remote.transport;
 
+import cn.nitrowater.velochatx.domain.remote.RemoteDto;
+import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import cn.nitrowater.velochatx.domain.remote.RemoteDto;
-import cn.nitrowater.velochatx.domain.remote.RemoteJson;
 
 /**
  * Minimal SSE decoder for N's bare-JSON {@code command} frames.
@@ -17,15 +18,6 @@ import cn.nitrowater.velochatx.domain.remote.RemoteJson;
  */
 public final class SseReader {
 
-    public record Frame(String id, String event, String data) {
-    }
-
-    @FunctionalInterface
-    public interface Listener {
-        /** @return {@code false} to keep the current last-event id */
-        boolean onFrame(Frame frame);
-    }
-
     private final BufferedReader reader;
     private String lastEventId;
 
@@ -34,11 +26,31 @@ public final class SseReader {
         this.lastEventId = lastEventId == null ? "" : lastEventId;
     }
 
+    /**
+     * Parse one bare-JSON command payload into a DTO.
+     */
+    public static RemoteDto.CommandFrame parseCommand(String json) {
+        com.google.gson.JsonObject object = RemoteJson.parseObject(json);
+        com.google.gson.JsonObject params = null;
+        var paramsElement = object.get("params");
+        if (paramsElement != null && paramsElement.isJsonObject()) {
+            params = paramsElement.getAsJsonObject();
+        }
+        return new RemoteDto.CommandFrame(
+                RemoteJson.number(object, "eventId", 0L),
+                RemoteJson.string(object, "commandId", ""),
+                RemoteJson.string(object, "method", ""),
+                params,
+                RemoteJson.number(object, "issuedAt", 0L));
+    }
+
     public String lastEventId() {
         return lastEventId;
     }
 
-    /** Read until EOF; the caller reconnects immediately with {@link #lastEventId()}. */
+    /**
+     * Read until EOF; the caller reconnects immediately with {@link #lastEventId()}.
+     */
     public void readLoop(Listener listener) throws IOException {
         String id = lastEventId;
         String event = "";
@@ -83,19 +95,14 @@ public final class SseReader {
         }
     }
 
-    /** Parse one bare-JSON command payload into a DTO. */
-    public static RemoteDto.CommandFrame parseCommand(String json) {
-        com.google.gson.JsonObject object = RemoteJson.parseObject(json);
-        com.google.gson.JsonObject params = null;
-        var paramsElement = object.get("params");
-        if (paramsElement != null && paramsElement.isJsonObject()) {
-            params = paramsElement.getAsJsonObject();
-        }
-        return new RemoteDto.CommandFrame(
-                RemoteJson.number(object, "eventId", 0L),
-                RemoteJson.string(object, "commandId", ""),
-                RemoteJson.string(object, "method", ""),
-                params,
-                RemoteJson.number(object, "issuedAt", 0L));
+    @FunctionalInterface
+    public interface Listener {
+        /**
+         * @return {@code false} to keep the current last-event id
+         */
+        boolean onFrame(Frame frame);
+    }
+
+    public record Frame(String id, String event, String data) {
     }
 }

@@ -12,9 +12,9 @@ import cn.nitrowater.waterapi.domain.shared.service.EventListener;
  * Handles chat formatting, crossing chat, and ban words filtering.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
  * @see ChatConfigKey
+ * @since 2.1.0
  */
 public interface ChatService extends ConfigurableService<ChatConfigKey>,
         EventListener<KernelConfigUpdateEvent> {

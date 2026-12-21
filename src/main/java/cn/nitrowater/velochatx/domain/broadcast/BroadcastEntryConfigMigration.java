@@ -16,13 +16,24 @@ import java.util.Map;
  * legacy sections are removed so the runtime reads only {@code entry-broadcast}. Sections are
  * only written with {@code putIfAbsent}, so an already-migrated file is left untouched.
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public final class BroadcastEntryConfigMigration implements ConfigMigration {
 
-    /** Target: {@code entry-broadcast} (introduced in plugin 2.1.0). */
+    /**
+     * Target: {@code entry-broadcast} (introduced in plugin 2.1.0).
+     */
     public static final SemVer VERSION = new SemVer(2, 1, 0);
+
+    private static String joined(Object prefix, Object message) {
+        String p = prefix == null ? "" : String.valueOf(prefix);
+        String m = message == null ? "" : String.valueOf(message);
+        if (p.isEmpty() && m.isEmpty()) {
+            return null;
+        }
+        return p + m;
+    }
 
     @Override
     public SemVer version() {
@@ -93,14 +104,5 @@ public final class BroadcastEntryConfigMigration implements ConfigMigration {
                 proxyEntry.putIfAbsent("leave-message", leave);
             }
         }
-    }
-
-    private static String joined(Object prefix, Object message) {
-        String p = prefix == null ? "" : String.valueOf(prefix);
-        String m = message == null ? "" : String.valueOf(message);
-        if (p.isEmpty() && m.isEmpty()) {
-            return null;
-        }
-        return p + m;
     }
 }

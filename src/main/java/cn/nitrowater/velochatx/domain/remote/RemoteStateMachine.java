@@ -15,7 +15,7 @@ public final class RemoteStateMachine {
     private static final long MIN_STATUS_INTERVAL_MS = 1_000L;
     private static final int MAX_SEEN_COMMANDS = 1_024;
     private static final int MAX_CONFLICTS = 3;
-
+    private final Set<String> seenCommands = ConcurrentHashMap.newKeySet();
     private volatile int viewers;
     private volatile int reportIntervalMs = 5_000;
     private volatile String instanceState = "IDLE";
@@ -29,9 +29,9 @@ public final class RemoteStateMachine {
     private volatile boolean halted;
     private volatile String haltReason = "";
 
-    private final Set<String> seenCommands = ConcurrentHashMap.newKeySet();
-
-    /** Merge a heartbeat {@code data} object from N. */
+    /**
+     * Merge a heartbeat {@code data} object from N.
+     */
     public void acceptHeartbeat(JsonObject data, long fallbackIntervalMs) {
         viewers = Math.max(0, (int) RemoteJson.number(data, "viewers", 0));
         long interval = RemoteJson.number(data, "reportIntervalMs", fallbackIntervalMs);
@@ -77,7 +77,9 @@ public final class RemoteStateMachine {
         return haltReason;
     }
 
-    /** Fatal rejections (401/403/limit/disabled) stop every outbound call until an explicit reconnect. */
+    /**
+     * Fatal rejections (401/403/limit/disabled) stop every outbound call until an explicit reconnect.
+     */
     public void halt(String reason) {
         halted = true;
         haltReason = reason == null ? "" : reason;
@@ -90,7 +92,9 @@ public final class RemoteStateMachine {
         consecutiveNotFound = 0;
     }
 
-    /** Test hook: make the next heartbeat/status tick immediately due. */
+    /**
+     * Test hook: make the next heartbeat/status tick immediately due.
+     */
     void forceDue() {
         nextHeartbeatAt = 0L;
         nextStatusAt = 0L;
@@ -105,7 +109,9 @@ public final class RemoteStateMachine {
         nextHeartbeatAt = now + Math.max(MIN_HEARTBEAT_INTERVAL_MS, configuredIntervalMs);
     }
 
-    /** Status runs only while a browser is watching, at N's advertised interval. */
+    /**
+     * Status runs only while a browser is watching, at N's advertised interval.
+     */
     public boolean statusDue(long now) {
         return !halted && viewers > 0 && now >= nextStatusAt;
     }
@@ -115,7 +121,9 @@ public final class RemoteStateMachine {
         nextStatusAt = now + Math.max(MIN_STATUS_INTERVAL_MS, reportIntervalMs);
     }
 
-    /** Backoff after a 429. */
+    /**
+     * Backoff after a 429.
+     */
     public void rateLimited(boolean status) {
         long now = System.currentTimeMillis();
         if (status) {
@@ -125,7 +133,9 @@ public final class RemoteStateMachine {
         }
     }
 
-    /** @return {@code true} when this command id has not been executed before */
+    /**
+     * @return {@code true} when this command id has not been executed before
+     */
     public boolean rememberCommand(String commandId) {
         if (commandId == null || commandId.isEmpty()) {
             return false;
@@ -136,7 +146,9 @@ public final class RemoteStateMachine {
         return seenCommands.add(commandId);
     }
 
-    /** @return the number of consecutive 409s, used to stop infinite clone-correction loops */
+    /**
+     * @return the number of consecutive 409s, used to stop infinite clone-correction loops
+     */
     public int noteConflict() {
         return ++consecutiveConflicts;
     }

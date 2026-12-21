@@ -5,9 +5,9 @@ import cn.nitrowater.velochatx.domain.channel.ChannelService;
 import cn.nitrowater.velochatx.domain.server.ServerService;
 import cn.nitrowater.velochatx.domain.shared.Initializable;
 import cn.nitrowater.velochatx.domain.shared.Startable;
-import cn.nitrowater.waterapi.domain.config.schema.SchemaDefaults;
-import cn.nitrowater.waterapi.domain.config.schema.RegisteredSchema;
 import cn.nitrowater.waterapi.domain.config.schema.KeyItemSchema;
+import cn.nitrowater.waterapi.domain.config.schema.RegisteredSchema;
+import cn.nitrowater.waterapi.domain.config.schema.SchemaDefaults;
 import cn.nitrowater.waterapi.domain.kernel.ConfigLoader;
 import cn.nitrowater.waterapi.domain.kernel.LocaleConfig;
 import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
@@ -24,12 +24,7 @@ import cn.nitrowater.waterapi.domain.shared.service.SchedulerService;
 import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
@@ -40,8 +35,8 @@ import java.util.concurrent.TimeUnit;
  * It reads configuration from {@code broadcast.yml}.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class BroadcastServiceImpl implements BroadcastService, Initializable, Startable {
 
@@ -58,8 +53,6 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
                     .optional("channel-list", List.of())
                     .optional("server-list", List.of())
                     .build());
-
-    private volatile Config broadcastConfig;
     private final ServerService serverService;
     private final ChannelService channelService;
     private final WProxyServer wProxyServer;
@@ -67,16 +60,22 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
     private final PlayerActionService actionService;
     private final SchedulerService scheduler;
     private final LoggerService loggerService;
-    /** Loads/reloads {@code broadcast.yml} (extract-on-first-run + read). */
+    /**
+     * Loads/reloads {@code broadcast.yml} (extract-on-first-run + read).
+     */
     private final ConfigLoader configLoader;
-    /** Language chain used to locate the shipped default broadcast.yml. */
+    /**
+     * Language chain used to locate the shipped default broadcast.yml.
+     */
     private final LocaleConfig localeConfig;
-    /** Declared defaults of {@link #SCHEMA}, used as the runtime fallback for omitted keys. */
+    /**
+     * Declared defaults of {@link #SCHEMA}, used as the runtime fallback for omitted keys.
+     */
     private final SchemaDefaults localeDefaults = new SchemaDefaults(SCHEMA.schema().defaults());
-
-    private volatile BroadcastModel globalBroadcast;
     private final List<BroadcastModel> localeBroadcasts = new ArrayList<>();
     private final Map<String, List<BroadcastModel>> serverBroadcasts = new ConcurrentHashMap<>();
+    private volatile Config broadcastConfig;
+    private volatile BroadcastModel globalBroadcast;
     private volatile SchedulerService.TaskHandle broadcastTaskHandle;
 
     public BroadcastServiceImpl(ConfigLoader configLoader, LocaleConfig localeConfig, ServerService serverService,
@@ -94,20 +93,33 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
         this.loggerService = loggerService;
     }
 
-    /** Load {@code broadcast.yml} and build the broadcast models. */
+    /**
+     * Empty fallback config so a missing/broken file degrades to defaults instead of throwing.
+     */
+    private static Config emptyConfig() {
+        return new Config(new FileConfigData(new HashMap<>()));
+    }
+
+    /**
+     * Load {@code broadcast.yml} and build the broadcast models.
+     */
     @Override
     public void init() {
         this.broadcastConfig = loadBroadcastConfig();
         loadBroadcasts();
     }
 
-    /** Start the timed broadcast task (when enabled by config). */
+    /**
+     * Start the timed broadcast task (when enabled by config).
+     */
     @Override
     public void start() {
         startScheduler();
     }
 
-    /** Stop the timed broadcast task; {@link #start()} can schedule it again. */
+    /**
+     * Stop the timed broadcast task; {@link #start()} can schedule it again.
+     */
     @Override
     public void stop() {
         stopScheduler();
@@ -157,11 +169,6 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
             loggerService.warning("Broadcast config is unavailable, using defaults: " + e.getMessage());
             return emptyConfig();
         }
-    }
-
-    /** Empty fallback config so a missing/broken file degrades to defaults instead of throwing. */
-    private static Config emptyConfig() {
-        return new Config(new FileConfigData(new HashMap<>()));
     }
 
     @Override
@@ -267,7 +274,9 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
         broadcastProxy(BroadcastConfigKey.PROXY_LEAVE_MESSAGE, player);
     }
 
-    /** Shared proxy-scope entry/exit broadcast: resolve the template and send proxy-wide. */
+    /**
+     * Shared proxy-scope entry/exit broadcast: resolve the template and send proxy-wide.
+     */
     private void broadcastProxy(BroadcastConfigKey messageKey, UPlayer player) {
         if (!getConfig().getBoolean(BroadcastConfigKey.PROXY_ENABLED)) return;
         String resolved = resolveMessage(getConfig().get(messageKey), player,
@@ -379,11 +388,11 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
                 if (enabled) {
                     String prefix = broadcastConfig.get(pathPrefix + ".prefix", localeDefaults.string("prefix", ""));
                     List<String> messageList = broadcastConfig.get(pathPrefix + ".message-list",
-                            localeDefaults.<String>list("message-list", List.of()));
+                            localeDefaults.list("message-list", List.of()));
                     List<String> serverNames = broadcastConfig.get(pathPrefix + ".server-list",
-                            localeDefaults.<String>list("server-list", List.of()));
+                            localeDefaults.list("server-list", List.of()));
                     List<String> channelNames = broadcastConfig.get(pathPrefix + ".channel-list",
-                            localeDefaults.<String>list("channel-list", List.of()));
+                            localeDefaults.list("channel-list", List.of()));
 
                     List<UServer> servers = serverNames.stream()
                             .filter(name -> name != null && !name.isBlank())

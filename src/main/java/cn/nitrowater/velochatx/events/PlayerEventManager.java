@@ -1,19 +1,19 @@
 package cn.nitrowater.velochatx.events;
 
+import cn.nitrowater.velochatx.domain.event.handler.VCXEventHandler;
+import cn.nitrowater.velochatx.domain.event.player.PlayerJoinServerEvent;
+import cn.nitrowater.velochatx.domain.event.player.PlayerPostConnectEvent;
 import cn.nitrowater.waterapi.domain.event.player.PlayerDisconnectEvent;
+import cn.nitrowater.waterapi.domain.event.player.PlayerLoginEvent;
+import cn.nitrowater.waterapi.domain.model.UPlayer;
+import cn.nitrowater.waterapi.domain.model.UPlayerRegistry;
+import cn.nitrowater.waterapi.domain.model.UServer;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.LoginEvent;
 import com.velocitypowered.api.event.player.PlayerChatEvent;
 import com.velocitypowered.api.event.player.ServerConnectedEvent;
 import com.velocitypowered.api.event.player.ServerPostConnectEvent;
-import cn.nitrowater.velochatx.domain.event.handler.VCXEventHandler;
-import cn.nitrowater.velochatx.domain.event.player.PlayerJoinServerEvent;
-import cn.nitrowater.velochatx.domain.event.player.PlayerPostConnectEvent;
-import cn.nitrowater.waterapi.domain.event.player.PlayerLoginEvent;
-import cn.nitrowater.waterapi.domain.model.UPlayer;
-import cn.nitrowater.waterapi.domain.model.UPlayerRegistry;
-import cn.nitrowater.waterapi.domain.model.UServer;
 
 public class PlayerEventManager {
 
@@ -27,7 +27,7 @@ public class PlayerEventManager {
     }
 
     @Subscribe(priority = 0)
-    public void onPlayChat(PlayerChatEvent evt){
+    public void onPlayChat(PlayerChatEvent evt) {
         UPlayer player = playerCachePool.getOrCreate(evt.getPlayer());
         cn.nitrowater.waterapi.domain.event.player.PlayerChatEvent waterEvent =
                 new cn.nitrowater.waterapi.domain.event.player.PlayerChatEvent(
@@ -39,7 +39,7 @@ public class PlayerEventManager {
     }
 
     @Subscribe(priority = 1)
-    public void onConnectServer(ServerConnectedEvent evt){
+    public void onConnectServer(ServerConnectedEvent evt) {
         UPlayer player = playerCachePool.getOrCreate(evt.getPlayer());
         PlayerJoinServerEvent event = new PlayerJoinServerEvent(
                 player,
@@ -61,8 +61,9 @@ public class PlayerEventManager {
         UPlayer player = playerCachePool.getOrCreate(evt.getPlayer());
         vcxEventHandler.onPostConnect(new PlayerPostConnectEvent(player));
     }
+
     @Subscribe(priority = 3)
-    public void onProxyConnect(LoginEvent evt){
+    public void onProxyConnect(LoginEvent evt) {
         UPlayer player = playerCachePool.getOrCreate(evt.getPlayer());
         vcxEventHandler.onLogin(new PlayerLoginEvent(
                 player

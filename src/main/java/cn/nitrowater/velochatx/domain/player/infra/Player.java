@@ -6,22 +6,30 @@ import lombok.Getter;
 /**
  * Player entity mapped to the {@code player} table.
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 @Getter
 @Builder
 public class Player {
 
-    /** Player UUID as string (PRIMARY KEY) */
+    /**
+     * Player UUID as string (PRIMARY KEY)
+     */
     private final String uuid;
 
-    /** Player display name */
+    /**
+     * Player display name
+     */
     private final String name;
 
-    /** Soft-delete flag */
+    /**
+     * Soft-delete flag
+     */
     private final boolean deleted;
 
-    /** Auto-increment index */
+    /**
+     * Auto-increment index
+     */
     private final int index;
 }

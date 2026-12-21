@@ -4,7 +4,9 @@ import java.io.BufferedReader;
 import java.io.Closeable;
 import java.io.IOException;
 
-/** A live SSE response; closing it releases the underlying socket. */
+/**
+ * A live SSE response; closing it releases the underlying socket.
+ */
 public final class SseConnection implements Closeable {
 
     private final BufferedReader reader;

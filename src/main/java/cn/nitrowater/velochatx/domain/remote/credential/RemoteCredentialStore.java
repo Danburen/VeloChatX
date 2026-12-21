@@ -2,7 +2,9 @@ package cn.nitrowater.velochatx.domain.remote.credential;
 
 import java.util.Optional;
 
-/** Persistence contract for the singleton remote credential row. */
+/**
+ * Persistence contract for the singleton remote credential row.
+ */
 public interface RemoteCredentialStore {
 
     Optional<RemoteCredential> find();

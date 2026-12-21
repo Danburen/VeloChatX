@@ -1,5 +1,7 @@
 package cn.nitrowater.velochatx.domain.remote.audit;
 
+import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+import cn.nitrowater.velochatx.domain.shared.Initializable;
 import cn.nitrowater.waterapi.domain.infra.io.database.BaseMapper;
 import cn.nitrowater.waterapi.domain.infra.io.database.Database;
 import cn.nitrowater.waterapi.domain.infra.io.database.PageRequest;
@@ -9,13 +11,7 @@ import com.google.gson.JsonObject;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.List;
-import java.util.Optional;
-import cn.nitrowater.velochatx.domain.remote.RemoteJson;
-import cn.nitrowater.velochatx.domain.shared.Initializable;
+import java.util.*;
 
 /**
  * Persistent audit trail of remote command executions, backed by H2.
@@ -33,17 +29,37 @@ public final class RemoteAuditLog extends BaseMapper<RemoteAuditLog.Entry, Long>
     private static final int MAX_ERROR_LENGTH = 192;
     private static final String COLUMNS =
             "id, command_id, method, result, error, finished_at";
-
-    public record Entry(String commandId, String method, String result, String error, long finishedAt) {
-    }
-
     private final Deque<Entry> recent = new ArrayDeque<>();
 
     public RemoteAuditLog(Database database) {
         super(database);
     }
 
-    /** Load the most recent audit rows from H2 into the in-memory cache. */
+    private static Entry map(ResultSet rs) throws SQLException {
+        String error = rs.getString("error");
+        return new Entry(
+                rs.getString("command_id"),
+                rs.getString("method"),
+                rs.getString("result"),
+                error == null ? "" : error,
+                rs.getLong("finished_at"));
+    }
+
+    public static JsonObject toJson(Entry entry) {
+        JsonObject json = RemoteJson.object();
+        json.addProperty("id", entry.commandId());
+        json.addProperty("method", entry.method());
+        json.addProperty("result", entry.result());
+        if (!entry.error().isEmpty()) {
+            json.addProperty("error", entry.error());
+        }
+        json.addProperty("finishedAt", entry.finishedAt());
+        return json;
+    }
+
+    /**
+     * Load the most recent audit rows from H2 into the in-memory cache.
+     */
     @Override
     public void init() {
         loadRecent();
@@ -79,7 +95,9 @@ public final class RemoteAuditLog extends BaseMapper<RemoteAuditLog.Entry, Long>
         return List.copyOf(recent);
     }
 
-    /** Paginate the persisted audit rows, newest first. */
+    /**
+     * Paginate the persisted audit rows, newest first.
+     */
     public PageResult<Entry> page(PageRequest request) {
         return executePage(
                 "SELECT COUNT(*) FROM remote_audit_log", new Object[0],
@@ -93,7 +111,9 @@ public final class RemoteAuditLog extends BaseMapper<RemoteAuditLog.Entry, Long>
                 });
     }
 
-    /** Add {@code lastCommandResult} and {@code recentCommandResults} to a status payload. */
+    /**
+     * Add {@code lastCommandResult} and {@code recentCommandResults} to a status payload.
+     */
     public synchronized void appendTo(JsonObject data) {
         if (data == null || recent.isEmpty()) {
             return;
@@ -162,25 +182,6 @@ public final class RemoteAuditLog extends BaseMapper<RemoteAuditLog.Entry, Long>
         }
     }
 
-    private static Entry map(ResultSet rs) throws SQLException {
-        String error = rs.getString("error");
-        return new Entry(
-                rs.getString("command_id"),
-                rs.getString("method"),
-                rs.getString("result"),
-                error == null ? "" : error,
-                rs.getLong("finished_at"));
-    }
-
-    public static JsonObject toJson(Entry entry) {
-        JsonObject json = RemoteJson.object();
-        json.addProperty("id", entry.commandId());
-        json.addProperty("method", entry.method());
-        json.addProperty("result", entry.result());
-        if (!entry.error().isEmpty()) {
-            json.addProperty("error", entry.error());
-        }
-        json.addProperty("finishedAt", entry.finishedAt());
-        return json;
+    public record Entry(String commandId, String method, String result, String error, long finishedAt) {
     }
 }

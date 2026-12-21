@@ -9,14 +9,18 @@ package cn.nitrowater.velochatx.domain.shared;
  * reloads. Final cleanup belongs in {@link AutoCloseable}, not here.
  * </p>
  *
- * @since 2.1.1
  * @author Danburen
+ * @since 2.1.1
  */
 public interface Startable {
 
-    /** Enter the running state. */
+    /**
+     * Enter the running state.
+     */
     void start();
 
-    /** Leave the running state so {@link #start()} can be called again. */
+    /**
+     * Leave the running state so {@link #start()} can be called again.
+     */
     void stop();
 }

@@ -8,8 +8,8 @@ package cn.nitrowater.velochatx.domain.shared;
  * state. Only implementations that actually need this phase declare it.
  * </p>
  *
- * @since 2.1.1
  * @author Danburen
+ * @since 2.1.1
  */
 public interface Initializable {
 

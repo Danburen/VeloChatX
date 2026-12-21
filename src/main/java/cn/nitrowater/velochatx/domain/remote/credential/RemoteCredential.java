@@ -1,6 +1,8 @@
 package cn.nitrowater.velochatx.domain.remote.credential;
 
-/** Singleton row in {@code remote_credential}. The secret is always stored encrypted. */
+/**
+ * Singleton row in {@code remote_credential}. The secret is always stored encrypted.
+ */
 public record RemoteCredential(int id, String keyId, String keyLast4, String keyHash, byte[] secretEnc,
                                String instanceId, String displayName, String scopes, String status,
                                long createdAt, Long rotatedAt) {

@@ -10,6 +10,8 @@ import java.util.function.Supplier;
  */
 public interface RemoteRpcService extends RpcRegistry.Handler {
 
-    /** Shared by the periodic status report and the {@code status} RPC. */
+    /**
+     * Shared by the periodic status report and the {@code status} RPC.
+     */
     Supplier<JsonObject> statusSupplier();
 }

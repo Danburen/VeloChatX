@@ -1,12 +1,10 @@
 package cn.nitrowater.velochatx.domain.remote;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.google.gson.*;
 
-/** Small JSON adapter so no plugin code needs to know which JSON library is bundled. */
+/**
+ * Small JSON adapter so no plugin code needs to know which JSON library is bundled.
+ */
 public final class RemoteJson {
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
 

@@ -1,17 +1,20 @@
 package cn.nitrowater.velochatx.domain.channel;
 
 import cn.nitrowater.velochatx.domain.server.ServerService;
-import cn.nitrowater.waterapi.domain.config.schema.SchemaDefaults;
 import cn.nitrowater.velochatx.domain.shared.Initializable;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXMetaInfoType;
-import cn.nitrowater.waterapi.domain.config.schema.RegisteredSchema;
 import cn.nitrowater.waterapi.domain.config.schema.KeyItemSchema;
+import cn.nitrowater.waterapi.domain.config.schema.RegisteredSchema;
+import cn.nitrowater.waterapi.domain.config.schema.SchemaDefaults;
 import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
 import cn.nitrowater.waterapi.domain.model.UServer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderService;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -33,8 +36,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * </ul>
  * <p>See {@code docs/server-binding-plan.md}.</p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class ChannelServiceImpl implements ChannelService, Initializable {
 
@@ -53,11 +56,13 @@ public class ChannelServiceImpl implements ChannelService, Initializable {
                             .required("message", ""))
                     .build());
 
-    /** Declared defaults of {@link #SCHEMA}, used as the runtime fallback for omitted keys. */
+    /**
+     * Declared defaults of {@link #SCHEMA}, used as the runtime fallback for omitted keys.
+     */
     private final SchemaDefaults schemaDefaults = new SchemaDefaults(SCHEMA.schema().defaults());
     private final ServerService serverService;
-    private volatile Config config;
     private final Map<String, Channel> channels = new ConcurrentHashMap<>();
+    private volatile Config config;
 
     /**
      * Create a new ChannelServiceImpl.
@@ -70,7 +75,31 @@ public class ChannelServiceImpl implements ChannelService, Initializable {
         this.serverService = serverService;
     }
 
-    /** Build the channel registry from the initial config. Requires the server service to be initialized first. */
+    /**
+     * Whether any channel declares a non-empty legacy {@code servers} list, i.e. the legacy
+     * membership representation is in use and the new one must be ignored.
+     *
+     * @param channelMap {@code channels.channel-list} (may be {@code null})
+     * @return {@code true} when legacy membership is present
+     */
+    public static boolean legacyMembership(Map<String, Object> channelMap) {
+        if (channelMap == null) {
+            return false;
+        }
+        for (Object value : channelMap.values()) {
+            if (value instanceof Map<?, ?> map) {
+                Object servers = map.get("servers");
+                if (servers instanceof List<?> list && !list.isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Build the channel registry from the initial config. Requires the server service to be initialized first.
+     */
     @Override
     public void init() {
         loadChannels();
@@ -159,33 +188,13 @@ public class ChannelServiceImpl implements ChannelService, Initializable {
     }
 
     /**
-     * Whether any channel declares a non-empty legacy {@code servers} list, i.e. the legacy
-     * membership representation is in use and the new one must be ignored.
-     *
-     * @param channelMap {@code channels.channel-list} (may be {@code null})
-     * @return {@code true} when legacy membership is present
+     * Legacy: channel → servers.
      */
-    public static boolean legacyMembership(Map<String, Object> channelMap) {
-        if (channelMap == null) {
-            return false;
-        }
-        for (Object value : channelMap.values()) {
-            if (value instanceof Map<?, ?> map) {
-                Object servers = map.get("servers");
-                if (servers instanceof List<?> list && !list.isEmpty()) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    /** Legacy: channel → servers. */
     private void loadLegacyChannels(Map<String, Object> channelMap) {
         channelMap.forEach((key, value) -> {
             String prefix = ChannelConfigKey.CHANNEL_LIST.getKey() + "." + key;
-            List<UServer> servers = getConfig().<String>getCollection(prefix + ".servers",
-                            schemaDefaults.<String>list("servers", List.of())).stream()
+            List<UServer> servers = getConfig().getCollection(prefix + ".servers",
+                            schemaDefaults.list("servers", List.of())).stream()
                     .map(serverService::getServer)
                     .filter(Optional::isPresent)
                     .map(Optional::get)
@@ -201,7 +210,9 @@ public class ChannelServiceImpl implements ChannelService, Initializable {
         });
     }
 
-    /** New: server → channels (channel metadata still comes from channels.channel-list). */
+    /**
+     * New: server → channels (channel metadata still comes from channels.channel-list).
+     */
     private void loadServerCentricChannels(Map<String, Object> channelMap) {
         for (String key : channelMap.keySet()) {
             String prefix = ChannelConfigKey.CHANNEL_LIST.getKey() + "." + key;

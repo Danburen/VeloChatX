@@ -26,10 +26,10 @@ import java.util.Optional;
  * String proxy = serverService.getProxyDisplay();
  * }</pre>
  *
- * @since 2.1.0
  * @author Danburen
  * @see UServer
  * @see ServerConfigKey
+ * @since 2.1.0
  */
 public interface ServerService extends SchemaProvider, ConfigurableService<ServerConfigKey>,
         EventListener<KernelConfigUpdateEvent>, PlaceholdersContributor {
@@ -95,20 +95,10 @@ public interface ServerService extends SchemaProvider, ConfigurableService<Serve
     /**
      * Get a server or create by name and inner proxy server
      *
-     * @param name  {@link  UServer#getName()} target server name
-     * @return      {@link UServer} instance
+     * @param name {@link  UServer#getName()} target server name
+     * @return {@link UServer} instance
      */
     UServer getOrCreate(String name);
-
-    /** Binding state of a backend relative to the plugin's server declaration. */
-    enum BindingState {
-        /** Declared (legacy {@code server-display.display} or new {@code server.list}) and registered by Velocity. */
-        BOUND,
-        /** Registered by Velocity but not declared in config. */
-        UNBOUND,
-        /** Declared in config but not registered by Velocity. */
-        PHANTOM
-    }
 
     /**
      * Get the binding state of a server.
@@ -134,4 +124,22 @@ public interface ServerService extends SchemaProvider, ConfigurableService<Serve
      * @return {@code true} when legacy bindings are in use
      */
     boolean hasLegacyBindings();
+
+    /**
+     * Binding state of a backend relative to the plugin's server declaration.
+     */
+    enum BindingState {
+        /**
+         * Declared (legacy {@code server-display.display} or new {@code server.list}) and registered by Velocity.
+         */
+        BOUND,
+        /**
+         * Registered by Velocity but not declared in config.
+         */
+        UNBOUND,
+        /**
+         * Declared in config but not registered by Velocity.
+         */
+        PHANTOM
+    }
 }

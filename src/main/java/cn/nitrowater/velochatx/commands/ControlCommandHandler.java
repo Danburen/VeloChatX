@@ -1,5 +1,10 @@
 package cn.nitrowater.velochatx.commands;
 
+import cn.nitrowater.velochatx.domain.player.PlayerService;
+import cn.nitrowater.velochatx.domain.remote.RemoteClient;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
+import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
+import cn.nitrowater.velochatx.domain.shared.*;
 import cn.nitrowater.waterapi.domain.command.CommandManager;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
@@ -7,22 +12,10 @@ import cn.nitrowater.waterapi.domain.spi.CommandHandler;
 import cn.nitrowater.waterapi.domain.spi.CommandNode;
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
 import cn.nitrowater.waterapi.plugin.PluginContext;
-import cn.nitrowater.velochatx.domain.player.PlayerService;
-import cn.nitrowater.velochatx.domain.remote.RemoteClient;
-import cn.nitrowater.velochatx.domain.shared.BindingDiagnostics;
-import cn.nitrowater.velochatx.domain.shared.CommandHelper;
-import cn.nitrowater.velochatx.domain.shared.ServiceFactory;
-import cn.nitrowater.velochatx.domain.shared.StatusSnapshot;
-import cn.nitrowater.velochatx.domain.shared.VeloChatXOperations;
-import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
-import cn.nitrowater.velochatx.domain.shared.VeloChatXCustomMessage;
-import cn.nitrowater.velochatx.domain.shared.VeloChatXPermissions;
 
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
-import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
 
 /**
  * Main control command handler for VeloChatX.
@@ -30,22 +23,22 @@ import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
  * Handles: /velochatx (aliases: /vcx, /chatx, /vc)
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class ControlCommandHandler implements CommandHandler {
-
-    private final ServiceFactory serviceFactory;
-    private final CommandHelper helper;
 
     private static final List<String> BLOCK_ACTIONS = List.of("block", "unblock");
     private static final List<String> CONFIG_FILES = List.of("config", "message", "broadcast", "remote");
     private static final List<String> CONFIG_ACTIONS = List.of("reload", "update", "diff", "migrate");
     private static final List<String> REMOTE_ACTIONS = List.of("set", "status", "connect", "disconnect");
-    /** Valid config targets for the third token: a managed file name or {@code all}. */
+    /**
+     * Valid config targets for the third token: a managed file name or {@code all}.
+     */
     private static final List<String> CONFIG_TARGETS =
             Stream.concat(CONFIG_FILES.stream(), Stream.of("all")).toList();
-
+    private final ServiceFactory serviceFactory;
+    private final CommandHelper helper;
     /**
      * The command tree — the single source of truth for dispatch, help and completion.
      * Built once in the constructor and shared with registration via {@link #buildTree()}.
@@ -58,7 +51,9 @@ public class ControlCommandHandler implements CommandHandler {
         this.root = buildRoot();
     }
 
-    /** Declare one subcommand node: tier + the permissions derived from it (see {@link VeloChatXPermissions#nodesFor}). */
+    /**
+     * Declare one subcommand node: tier + the permissions derived from it (see {@link VeloChatXPermissions#nodesFor}).
+     */
     private CommandNode child(String name, CommandNode.Access access, boolean playerOnly) {
         return CommandNode.builder(name)
                 .access(access)
@@ -337,7 +332,9 @@ public class ControlCommandHandler implements CommandHandler {
         }
     }
 
-    /** Subcommand names visible to the source (permission + source type filtered). */
+    /**
+     * Subcommand names visible to the source (permission + source type filtered).
+     */
     private List<String> availableCommandNames(CommandSource source) {
         List<String> names = root.getChildren().stream()
                 .filter(command -> command.isVisible(source))

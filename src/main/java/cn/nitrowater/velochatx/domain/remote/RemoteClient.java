@@ -1,22 +1,5 @@
 package cn.nitrowater.velochatx.domain.remote;
 
-import com.google.gson.JsonObject;
-import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
-import cn.nitrowater.waterapi.domain.logger.LoggerService;
-
-import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.function.Function;
-import java.util.function.Supplier;
 import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.remote.queue.RemoteResultOutbox;
@@ -25,6 +8,19 @@ import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
 import cn.nitrowater.velochatx.domain.remote.transport.RemoteTransport;
 import cn.nitrowater.velochatx.domain.remote.transport.SseConnection;
 import cn.nitrowater.velochatx.domain.remote.transport.SseReader;
+import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
+import cn.nitrowater.waterapi.domain.logger.LoggerService;
+import com.google.gson.JsonObject;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.*;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Orchestrates heartbeat, viewer-gated status, the command SSE stream and the result outbox.
@@ -36,12 +32,26 @@ import cn.nitrowater.velochatx.domain.remote.transport.SseReader;
  */
 public final class RemoteClient {
 
-    /** The server validates diagnostic version fields with {@code @Size(max = 64)}. */
+    /**
+     * The server validates diagnostic version fields with {@code @Size(max = 64)}.
+     */
     private static final int MAX_VERSION_LENGTH = 64;
 
     private static final long LOOP_TICK_MS = 1_000L;
     private static final long MAX_SSE_BACKOFF_MS = 30_000L;
-
+    /**
+     * Highest-value scalar fields, kept in order when a status payload must be shrunk.
+     */
+    private static final List<String> STATUS_PRIORITY_SCALARS = List.of(
+            "onlinePlayers", "online", "servers", "serverOnline", "offlineServers",
+            "declaredServers", "registeredServers", "unboundServers",
+            "channels", "broadcasts", "bindingIssues", "bindingWarnings",
+            "protocolVersion", "pluginVersion");
+    /**
+     * Composite/enriched status fields appended only while the UTF-8 budget still allows.
+     */
+    private static final List<String> STATUS_OPTIONAL_FIELDS = List.of(
+            "capabilities", "lastCommandResult", "recentCommandResults");
     private final RemoteCredentialService credentials;
     private final RemoteTransport transport;
     private final RemoteResultOutbox outbox;
@@ -49,25 +59,29 @@ public final class RemoteClient {
     private final LoggerService logger;
     private final Supplier<JsonObject> statusSupplier;
     private final RemoteStateMachine state = new RemoteStateMachine();
-
     private final String bootId = UUID.randomUUID().toString();
     private final long startTime = System.currentTimeMillis();
     private final String pluginVersion;
     private final String proxyVersion;
     private final Function<VeloChatXSystemMessage, String> messageRenderer;
     private final RemoteAuditLog auditLog;
-    /** Test-only payload cap override; <= 0 uses the protocol default. */
+    /**
+     * Test-only payload cap override; <= 0 uses the protocol default.
+     */
     private final int payloadLimitOverride;
     private ExecutorService worker;
     private ExecutorService rpcPool;
-
     private volatile Thread sseThread;
     private volatile SseConnection activeSse;
     private volatile boolean reconnectRequested;
     private volatile boolean running;
-    /** A site-wide shutdown is reported once per connection attempt, not once per request path. */
+    /**
+     * A site-wide shutdown is reported once per connection attempt, not once per request path.
+     */
     private volatile boolean siteDisabledNotified;
-    /** A transport outage warns once when it starts instead of on every retry tick. */
+    /**
+     * A transport outage warns once when it starts instead of on every retry tick.
+     */
     private volatile boolean transportDegraded;
 
     public RemoteClient(RemoteCredentialService credentials, RemoteTransport transport,
@@ -86,33 +100,9 @@ public final class RemoteClient {
                 messageRenderer, -1, null, null, auditLog);
     }
 
-    /** Create the background executors. Idempotent; injected test executors are kept. */
-    public void init() {
-        if (worker == null) {
-            worker = workerExecutor();
-        }
-        if (rpcPool == null) {
-            rpcPool = rpcExecutor();
-        }
-    }
-
-    private static ExecutorService workerExecutor() {
-        return Executors.newSingleThreadExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "velochatx-remote-worker");
-            thread.setDaemon(true);
-            return thread;
-        });
-    }
-
-    private static ExecutorService rpcExecutor() {
-        return Executors.newCachedThreadPool(runnable -> {
-            Thread thread = new Thread(runnable, "velochatx-remote-rpc");
-            thread.setDaemon(true);
-            return thread;
-        });
-    }
-
-    /** Constructor for tests: inject executors and drive the lifecycle methods directly. */
+    /**
+     * Constructor for tests: inject executors and drive the lifecycle methods directly.
+     */
     RemoteClient(RemoteCredentialService credentials, RemoteTransport transport,
                  RemoteResultOutbox outbox, RpcRegistry rpc, LoggerService logger,
                  Supplier<JsonObject> statusSupplier, String pluginVersion, String proxyVersion,
@@ -143,7 +133,25 @@ public final class RemoteClient {
         this.rpcPool = rpcPool;
     }
 
-    /** Trim to the server's 64-char limit; never emit an empty or oversized diagnostic field. */
+    private static ExecutorService workerExecutor() {
+        return Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "velochatx-remote-worker");
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    private static ExecutorService rpcExecutor() {
+        return Executors.newCachedThreadPool(runnable -> {
+            Thread thread = new Thread(runnable, "velochatx-remote-rpc");
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    /**
+     * Trim to the server's 64-char limit; never emit an empty or oversized diagnostic field.
+     */
     public static String clampVersion(String value) {
         if (value == null || value.isBlank()) {
             return "unknown";
@@ -152,20 +160,100 @@ public final class RemoteClient {
         return trimmed.length() > MAX_VERSION_LENGTH ? trimmed.substring(0, MAX_VERSION_LENGTH) : trimmed;
     }
 
+    /**
+     * Shrink a status payload to N's UTF-8 limit, keeping high-value scalars before metadata.
+     */
+    static JsonObject fit(JsonObject source, int limit) {
+        if (source == null) {
+            return RemoteJson.object();
+        }
+        if (size(source) <= limit) {
+            return source;
+        }
+        JsonObject compact = RemoteJson.object();
+        for (String key : STATUS_PRIORITY_SCALARS) {
+            var value = source.get(key);
+            if (value != null && value.isJsonPrimitive()) {
+                compact.add(key, value);
+            }
+        }
+        if (size(compact) > limit) {
+            JsonObject minimal = RemoteJson.object();
+            var players = source.get("onlinePlayers");
+            if (players != null && players.isJsonPrimitive()) {
+                minimal.add("onlinePlayers", players);
+            }
+            return minimal;
+        }
+        for (String key : STATUS_OPTIONAL_FIELDS) {
+            var value = source.get(key);
+            if (value == null) {
+                continue;
+            }
+            JsonObject candidate = compact.deepCopy();
+            candidate.add(key, value);
+            if (size(candidate) <= limit) {
+                compact = candidate;
+            }
+        }
+        return compact;
+    }
+
+    private static int size(JsonObject data) {
+        return RemoteJson.write(data).getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    private static void closeQuietly(SseConnection connection) {
+        if (connection == null) {
+            return;
+        }
+        try {
+            connection.close();
+        } catch (IOException ignored) {
+            // socket is already gone
+        }
+    }
+
+    /**
+     * 5xx and offline/upstream failures are transient: retry with backoff, never give up.
+     */
+    private static boolean isTransient(RemoteApiException error) {
+        String code = error.code() == null ? "" : error.code();
+        return error.status() >= 500 || RemoteCodes.OFFLINE.equals(code) || code.startsWith("http_5");
+    }
+
+    /**
+     * Create the background executors. Idempotent; injected test executors are kept.
+     */
+    public void init() {
+        if (worker == null) {
+            worker = workerExecutor();
+        }
+        if (rpcPool == null) {
+            rpcPool = rpcExecutor();
+        }
+    }
+
     public boolean isRunning() {
         return running;
     }
 
-    /** Test hook: drive the lifecycle methods directly without background threads. */
+    /**
+     * Test hook: drive the lifecycle methods directly without background threads.
+     */
     void forceRunning(boolean value) {
         running = value;
     }
+
+    // ---------- worker loop ----------
 
     public RemoteStateMachine state() {
         return state;
     }
 
-    /** Start (or resume after {@code disconnect}) when config and credential allow it. */
+    /**
+     * Start (or resume after {@code disconnect}) when config and credential allow it.
+     */
     public void start() {
         if (running) {
             if (state.isHalted()) {
@@ -236,7 +324,9 @@ public final class RemoteClient {
         }
     }
 
-    /** Stop outbound traffic without shutting the executors down; {@link #start()} can resume. */
+    /**
+     * Stop outbound traffic without shutting the executors down; {@link #start()} can resume.
+     */
     public void pause() {
         if (!running) {
             return;
@@ -252,7 +342,9 @@ public final class RemoteClient {
         logger.info("Remote monitoring disconnected.");
     }
 
-    /** Final shutdown: stop loops, flush the outbox, then release executors. */
+    /**
+     * Final shutdown: stop loops, flush the outbox, then release executors.
+     */
     public void stop() {
         pause();
         flushOutbox();
@@ -263,8 +355,6 @@ public final class RemoteClient {
             rpcPool.shutdownNow();
         }
     }
-
-    // ---------- worker loop ----------
 
     private void workLoop() {
         while (running && !Thread.currentThread().isInterrupted()) {
@@ -284,7 +374,11 @@ public final class RemoteClient {
         }
     }
 
-    /** One bounded heartbeat. The worker loop calls it on each tick; tests call it directly. */
+    // ---------- SSE ----------
+
+    /**
+     * One bounded heartbeat. The worker loop calls it on each tick; tests call it directly.
+     */
     public void heartbeatOnce() {
         long now = System.currentTimeMillis();
         if (!running || !credentials.hasKey() || !state.heartbeatDue(now)) {
@@ -328,7 +422,9 @@ public final class RemoteClient {
         }
     }
 
-    /** One status report; the viewers gate lives in {@link RemoteStateMachine#statusDue(long)}. */
+    /**
+     * One status report; the viewers gate lives in {@link RemoteStateMachine#statusDue(long)}.
+     */
     public void reportStatusOnce() {
         long now = System.currentTimeMillis();
         if (!running || !credentials.hasKey() || !state.statusDue(now)) {
@@ -357,60 +453,6 @@ public final class RemoteClient {
             state.statusSent(System.currentTimeMillis());
         }
     }
-
-    /** Highest-value scalar fields, kept in order when a status payload must be shrunk. */
-    private static final List<String> STATUS_PRIORITY_SCALARS = List.of(
-            "onlinePlayers", "online", "servers", "serverOnline", "offlineServers",
-            "declaredServers", "registeredServers", "unboundServers",
-            "channels", "broadcasts", "bindingIssues", "bindingWarnings",
-            "protocolVersion", "pluginVersion");
-
-    /** Composite/enriched status fields appended only while the UTF-8 budget still allows. */
-    private static final List<String> STATUS_OPTIONAL_FIELDS = List.of(
-            "capabilities", "lastCommandResult", "recentCommandResults");
-
-    /** Shrink a status payload to N's UTF-8 limit, keeping high-value scalars before metadata. */
-    static JsonObject fit(JsonObject source, int limit) {
-        if (source == null) {
-            return RemoteJson.object();
-        }
-        if (size(source) <= limit) {
-            return source;
-        }
-        JsonObject compact = RemoteJson.object();
-        for (String key : STATUS_PRIORITY_SCALARS) {
-            var value = source.get(key);
-            if (value != null && value.isJsonPrimitive()) {
-                compact.add(key, value);
-            }
-        }
-        if (size(compact) > limit) {
-            JsonObject minimal = RemoteJson.object();
-            var players = source.get("onlinePlayers");
-            if (players != null && players.isJsonPrimitive()) {
-                minimal.add("onlinePlayers", players);
-            }
-            return minimal;
-        }
-        for (String key : STATUS_OPTIONAL_FIELDS) {
-            var value = source.get(key);
-            if (value == null) {
-                continue;
-            }
-            JsonObject candidate = compact.deepCopy();
-            candidate.add(key, value);
-            if (size(candidate) <= limit) {
-                compact = candidate;
-            }
-        }
-        return compact;
-    }
-
-    private static int size(JsonObject data) {
-        return RemoteJson.write(data).getBytes(StandardCharsets.UTF_8).length;
-    }
-
-    // ---------- SSE ----------
 
     private void sseLoop() {
         long backoff = 0L;
@@ -474,24 +516,15 @@ public final class RemoteClient {
         }
     }
 
+    // ---------- commands / results ----------
+
     private void closeActiveSse() {
         closeQuietly(activeSse);
     }
 
-    private static void closeQuietly(SseConnection connection) {
-        if (connection == null) {
-            return;
-        }
-        try {
-            connection.close();
-        } catch (IOException ignored) {
-            // socket is already gone
-        }
-    }
-
-    // ---------- commands / results ----------
-
-    /** Execute an explicit RPC command idempotently, audit it, persist the result, then upload it. */
+    /**
+     * Execute an explicit RPC command idempotently, audit it, persist the result, then upload it.
+     */
     public void handleCommand(RemoteDto.CommandFrame frame) {
         if (frame == null || frame.commandId().isEmpty()) {
             return;
@@ -541,7 +574,11 @@ public final class RemoteClient {
         flushOutbox();
     }
 
-    /** Upload acknowledged outbox rows; failures stay queued for the next tick. */
+    // ---------- error mapping ----------
+
+    /**
+     * Upload acknowledged outbox rows; failures stay queued for the next tick.
+     */
     public void flushOutbox() {
         List<RemoteResultOutbox.QueuedResult> batch;
         try {
@@ -577,8 +614,6 @@ public final class RemoteClient {
             }
         }
     }
-
-    // ---------- error mapping ----------
 
     private void handleError(RemoteApiException error, boolean fromSse) {
         String code = error.code() == null ? "" : error.code();
@@ -643,12 +678,6 @@ public final class RemoteClient {
                 }
             }
         }
-    }
-
-    /** 5xx and offline/upstream failures are transient: retry with backoff, never give up. */
-    private static boolean isTransient(RemoteApiException error) {
-        String code = error.code() == null ? "" : error.code();
-        return error.status() >= 500 || RemoteCodes.OFFLINE.equals(code) || code.startsWith("http_5");
     }
 
     /**

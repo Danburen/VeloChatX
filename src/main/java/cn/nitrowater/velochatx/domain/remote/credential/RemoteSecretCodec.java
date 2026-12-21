@@ -49,7 +49,9 @@ public final class RemoteSecretCodec {
         this.key = new SecretKeySpec(raw, "AES");
     }
 
-    /** Constructor for tests (or degraded startup) with an in-memory keystore byte array. */
+    /**
+     * Constructor for tests (or degraded startup) with an in-memory keystore byte array.
+     */
     public RemoteSecretCodec(byte[] rawKey) throws GeneralSecurityException {
         if (rawKey == null || rawKey.length != 32) {
             throw new GeneralSecurityException("Invalid remote keystore length");
@@ -57,7 +59,9 @@ public final class RemoteSecretCodec {
         this.key = new SecretKeySpec(rawKey.clone(), "AES");
     }
 
-    /** @return {@code [12-byte IV][ciphertext + tag]} */
+    /**
+     * @return {@code [12-byte IV][ciphertext + tag]}
+     */
     public byte[] encrypt(String plaintext) throws GeneralSecurityException {
         byte[] iv = new byte[IV_BYTES];
         RANDOM.nextBytes(iv);

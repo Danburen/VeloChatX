@@ -1,11 +1,13 @@
 package cn.nitrowater.velochatx.domain.remote.rpc;
 
+import cn.nitrowater.velochatx.domain.remote.RemoteJson;
 import com.google.gson.JsonObject;
 
 import java.nio.charset.StandardCharsets;
-import cn.nitrowater.velochatx.domain.remote.RemoteJson;
 
-/** Result of one explicit RPC call. Fields mirror N's {@code InstanceCommandResultReq}. */
+/**
+ * Result of one explicit RPC call. Fields mirror N's {@code InstanceCommandResultReq}.
+ */
 public record RpcOutcome(String result, JsonObject data, String error) {
 
     private static final int MAX_ERROR_BYTES = 512;

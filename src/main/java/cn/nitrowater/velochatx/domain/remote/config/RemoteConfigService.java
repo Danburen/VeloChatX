@@ -14,7 +14,9 @@ import lombok.Getter;
 import java.io.IOException;
 import java.util.HashMap;
 
-/** Owns {@code remote.yml}, managed by the kernel like {@code broadcast.yml}. */
+/**
+ * Owns {@code remote.yml}, managed by the kernel like {@code broadcast.yml}.
+ */
 public final class RemoteConfigService implements ConfigService, Initializable {
 
     private static final String BASE_NAME = "remote";
@@ -30,6 +32,10 @@ public final class RemoteConfigService implements ConfigService, Initializable {
         this.configLoader = configLoader;
         this.localeConfig = localeConfig;
         this.loggerService = loggerService;
+    }
+
+    private static Config emptyConfig() {
+        return new Config(new FileConfigData(new HashMap<>()));
     }
 
     @Override
@@ -70,9 +76,5 @@ public final class RemoteConfigService implements ConfigService, Initializable {
             loggerService.warning("Remote config is unavailable, using defaults: " + e.getMessage());
             return emptyConfig();
         }
-    }
-
-    private static Config emptyConfig() {
-        return new Config(new FileConfigData(new HashMap<>()));
     }
 }

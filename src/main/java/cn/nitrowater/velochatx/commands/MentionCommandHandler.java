@@ -1,17 +1,13 @@
 package cn.nitrowater.velochatx.commands;
 
 import cn.nitrowater.velochatx.domain.chat.ChatConfigKey;
-import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
+import cn.nitrowater.velochatx.domain.player.PlayerService;
+import cn.nitrowater.velochatx.domain.shared.*;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 import cn.nitrowater.waterapi.domain.spi.CommandHandler;
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
-import cn.nitrowater.velochatx.domain.player.PlayerService;
-import cn.nitrowater.velochatx.domain.shared.CommandHelper;
-import cn.nitrowater.velochatx.domain.shared.ServiceFactory;
-import cn.nitrowater.velochatx.domain.shared.VeloChatXCustomMessage;
-import cn.nitrowater.velochatx.domain.shared.VeloChatXPermissions;
 
 import java.util.List;
 import java.util.Optional;
@@ -23,8 +19,8 @@ import java.util.Optional;
  * Mentions another player with title and sound notification (silent block).
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class MentionCommandHandler implements CommandHandler {
 

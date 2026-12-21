@@ -28,9 +28,9 @@ public class PlayerServiceImpl implements PlayerService {
     private final Map<UUID, PlayerAttribution> attributions = new ConcurrentHashMap<>();
 
     public PlayerServiceImpl(PermissionService permissionService,
-                            PlayerMapper playerMapper,
-                            PlayerStatusMapper statusMapper,
-                            PlayerBlockedMapper blockedMapper) {
+                             PlayerMapper playerMapper,
+                             PlayerStatusMapper statusMapper,
+                             PlayerBlockedMapper blockedMapper) {
         this.permissionService = permissionService;
         this.playerMapper = playerMapper;
         this.statusMapper = statusMapper;

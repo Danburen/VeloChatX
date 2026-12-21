@@ -8,8 +8,8 @@ import cn.nitrowater.waterapi.domain.shared.common.MessageTemplate;
  * These messages are built-in and not recommended for user customization.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public enum VeloChatXSystemMessage implements MessageTemplate {
     // First launch

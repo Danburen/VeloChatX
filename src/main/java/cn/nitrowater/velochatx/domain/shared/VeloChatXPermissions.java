@@ -19,19 +19,28 @@ import java.util.List;
  * admin group node, so grants stay fine-grained without breaking existing setups that only
  * know {@code velochatx.player} / {@code velochatx.admin}.</p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public final class VeloChatXPermissions {
 
-    /** The permission tree root every VeloChatX node is built from. */
+    /**
+     * The permission tree root every VeloChatX node is built from.
+     */
     private static final PermissionBuilder ROOT = PermissionBuilder.base("velochatx");
 
-    /** Administrative commands (config / reload / status / show-channel-info / placeholder). */
+    /**
+     * Administrative commands (config / reload / status / show-channel-info / placeholder).
+     */
     public static final String ADMIN = ROOT.node("admin").build();
 
-    /** Player-facing commands (on / off / block / unblock / list / mention / vcmsg). */
+    /**
+     * Player-facing commands (on / off / block / unblock / list / mention / vcmsg).
+     */
     public static final String PLAYER = ROOT.node("player").build();
+
+    private VeloChatXPermissions() {
+    }
 
     /**
      * Accepted nodes for a player-facing subcommand (any-of):
@@ -70,8 +79,5 @@ public final class VeloChatXPermissions {
             case ADMIN -> adminNodes(command);
             case PLAYER -> playerNodes(command);
         };
-    }
-
-    private VeloChatXPermissions() {
     }
 }

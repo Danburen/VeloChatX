@@ -8,8 +8,8 @@ import java.sql.SQLException;
 /**
  * Initial migration: Create player-related tables.
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class V001__CreatePlayerTables extends AbstractMigration {
 

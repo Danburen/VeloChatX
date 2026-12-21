@@ -36,27 +36,37 @@ public final class VeloChatXOperations {
         this.reloadAction = reloadAction;
     }
 
-    /** Current declared/registered servers, channels and broadcast counts. */
+    /**
+     * Current declared/registered servers, channels and broadcast counts.
+     */
     public StatusSnapshot statusSnapshot() {
         return diagnostics.snapshot();
     }
 
-    /** Current server/channel binding problems. */
+    /**
+     * Current server/channel binding problems.
+     */
     public List<BindingDiagnostics.Issue> bindingIssues() {
         return diagnostics.analyzeBindings();
     }
 
-    /** All loaded channels. */
+    /**
+     * All loaded channels.
+     */
     public List<Channel> allChannels() {
         return channels.getAllChannels();
     }
 
-    /** Number of players currently connected to the proxy. */
+    /**
+     * Number of players currently connected to the proxy.
+     */
     public int onlinePlayerCount() {
         return proxy.getAllOnlinePlayers().size();
     }
 
-    /** Login names of online players, capped at {@code limit}. */
+    /**
+     * Login names of online players, capped at {@code limit}.
+     */
     public List<String> onlinePlayerNames(int limit) {
         if (limit <= 0) {
             return List.of();
@@ -67,7 +77,9 @@ public final class VeloChatXOperations {
                 .toList();
     }
 
-    /** Broadcast a non-empty message to every online player. */
+    /**
+     * Broadcast a non-empty message to every online player.
+     */
     public void broadcastToAll(String message) {
         if (message == null || message.isBlank()) {
             throw new IllegalArgumentException("broadcast requires a non-empty message");
@@ -75,7 +87,9 @@ public final class VeloChatXOperations {
         actions.broadcastToAll(message);
     }
 
-    /** Reload every configuration source managed by the kernel and reschedule tasks. */
+    /**
+     * Reload every configuration source managed by the kernel and reschedule tasks.
+     */
     public void reloadAll() {
         reloadAction.run();
     }

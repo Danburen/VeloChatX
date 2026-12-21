@@ -11,8 +11,8 @@ import java.util.UUID;
 /**
  * Mapper for the player_blocked junction table.
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class PlayerBlockedMapper extends BaseMapper<PlayerBlocked, String> {
 

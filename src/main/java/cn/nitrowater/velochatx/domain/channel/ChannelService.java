@@ -24,11 +24,11 @@ import java.util.Optional;
  * boolean global = channelService.getConfig().get(ChannelConfigKey.GLOBAL);
  * }</pre>
  *
- * @since 2.1.0
  * @author Danburen
  * @see Channel
  * @see UServer
  * @see ChannelConfigKey
+ * @since 2.1.0
  */
 public interface ChannelService extends SchemaProvider, ConfigurableService<ChannelConfigKey>,
         EventListener<KernelConfigUpdateEvent>, PlaceholdersContributor {

@@ -27,15 +27,6 @@ public enum RemoteCapability {
         this.requiresConfirmation = requiresConfirmation;
     }
 
-    public String method() {
-        return method;
-    }
-
-    /** Whether the user should explicitly confirm this operation before it is sent. */
-    public boolean requiresConfirmation() {
-        return requiresConfirmation;
-    }
-
     public static Optional<RemoteCapability> fromMethod(String method) {
         if (method == null) {
             return Optional.empty();
@@ -52,5 +43,16 @@ public enum RemoteCapability {
         return Arrays.stream(values())
                 .map(RemoteCapability::method)
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    public String method() {
+        return method;
+    }
+
+    /**
+     * Whether the user should explicitly confirm this operation before it is sent.
+     */
+    public boolean requiresConfirmation() {
+        return requiresConfirmation;
     }
 }

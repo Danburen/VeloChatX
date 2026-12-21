@@ -4,13 +4,18 @@ package cn.nitrowater.velochatx.domain.remote;
  * Wire paths of N's instance API. The prefix lives in code (not in config) so a path change ships
  * with a plugin version instead of requiring every server owner to edit their config.
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public final class RemotePaths {
 
-    /** Prefix shared by heartbeat, status, command stream and result upload. */
+    /**
+     * Prefix shared by heartbeat, status, command stream and result upload.
+     */
     public static final String INSTANCE_API = "/api/public/instance";
+
+    private RemotePaths() {
+    }
 
     /**
      * Resolve the configured {@code remote.endpoint} into the API base. Both a site root
@@ -29,8 +34,5 @@ public final class RemotePaths {
             return value;
         }
         return value.isEmpty() ? "" : value + INSTANCE_API;
-    }
-
-    private RemotePaths() {
     }
 }

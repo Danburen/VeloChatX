@@ -1,14 +1,14 @@
 package cn.nitrowater.velochatx.domain.remote.queue;
 
-import com.google.gson.JsonObject;
+import cn.nitrowater.velochatx.domain.remote.RemoteDto;
+import cn.nitrowater.velochatx.domain.remote.RemoteJson;
 import cn.nitrowater.waterapi.domain.infra.io.database.BaseMapper;
 import cn.nitrowater.waterapi.domain.infra.io.database.Database;
+import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import cn.nitrowater.velochatx.domain.remote.RemoteDto;
-import cn.nitrowater.velochatx.domain.remote.RemoteJson;
 
 /**
  * Durable outbox for command results. Rows are written before any network attempt so a plugin
@@ -21,6 +21,17 @@ public final class RemoteEventQueue extends BaseMapper<RemoteDto.CommandResultRe
 
     public RemoteEventQueue(Database database) {
         super(database);
+    }
+
+    private static QueuedResult parse(long id, String payload) {
+        JsonObject json = RemoteJson.parseObject(payload);
+        return new QueuedResult(id, new RemoteDto.CommandResultReq(
+                RemoteJson.string(json, "commandId", ""),
+                RemoteJson.string(json, "result", "ERROR"),
+                json.has("data") && json.get("data").isJsonObject()
+                        ? json.getAsJsonObject("data") : RemoteJson.object(),
+                json.has("error") && !json.get("error").isJsonNull()
+                        ? RemoteJson.string(json, "error", null) : null));
     }
 
     @Override
@@ -53,7 +64,9 @@ public final class RemoteEventQueue extends BaseMapper<RemoteDto.CommandResultRe
         return executeUpdateWithCount("DELETE FROM remote_event_queue WHERE id = ?", new Object[]{id});
     }
 
-    /** @return the oldest batch (caller deletes acknowledged ids) */
+    /**
+     * @return the oldest batch (caller deletes acknowledged ids)
+     */
     @Override
     public List<QueuedResult> drain() {
         return executeQuery("SELECT id, payload FROM remote_event_queue ORDER BY id ASC LIMIT " + DRAIN_BATCH,
@@ -76,7 +89,9 @@ public final class RemoteEventQueue extends BaseMapper<RemoteDto.CommandResultRe
                 rs -> rs.next() ? rs.getInt(1) : 0);
     }
 
-    /** Keep the outbox bounded; oldest rows are dropped first. */
+    /**
+     * Keep the outbox bounded; oldest rows are dropped first.
+     */
     @Override
     public void trim(int limit) {
         List<Long> ids = executeQuery("SELECT id FROM remote_event_queue ORDER BY id ASC", new Object[0],
@@ -91,16 +106,5 @@ public final class RemoteEventQueue extends BaseMapper<RemoteDto.CommandResultRe
         for (int i = 0; i < excess; i++) {
             delete(ids.get(i));
         }
-    }
-
-    private static QueuedResult parse(long id, String payload) {
-        JsonObject json = RemoteJson.parseObject(payload);
-        return new QueuedResult(id, new RemoteDto.CommandResultReq(
-                RemoteJson.string(json, "commandId", ""),
-                RemoteJson.string(json, "result", "ERROR"),
-                json.has("data") && json.get("data").isJsonObject()
-                        ? json.getAsJsonObject("data") : RemoteJson.object(),
-                json.has("error") && !json.get("error").isJsonNull()
-                        ? RemoteJson.string(json, "error", null) : null));
     }
 }

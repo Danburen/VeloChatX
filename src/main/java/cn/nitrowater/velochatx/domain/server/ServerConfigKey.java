@@ -12,15 +12,21 @@ import java.util.Map;
  * {@code server} section (legacy {@code server-display.*} keys are dual-read).
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public enum ServerConfigKey implements ConfigKey {
-    /** Legacy display toggle ({@code server-display.enable}). Still read first when present. */
+    /**
+     * Legacy display toggle ({@code server-display.enable}). Still read first when present.
+     */
     LEGACY_DISPLAY_ENABLED("server-display.enable", false),
-    /** Whether server display name feature is enabled ({@code server.display-enable}). */
+    /**
+     * Whether server display name feature is enabled ({@code server.display-enable}).
+     */
     DISPLAY_ENABLED("server.display-enable", false),
-    /** Legacy proxy server display name ({@code server-display.proxy}). Still read first when present. */
+    /**
+     * Legacy proxy server display name ({@code server-display.proxy}). Still read first when present.
+     */
     PROXY_DISPLAY("server-display.proxy", "[§5Proxy Server§r]"),
     DISPLAY_SERVER_DISPLAY("server-display.display", Map.<String, String>of()),
     /**
@@ -43,16 +49,6 @@ public enum ServerConfigKey implements ConfigKey {
         this.defaultValue = defaultValue;
     }
 
-    @Override
-    public String getKey() {
-        return key;
-    }
-
-    @Override
-    public Object getDefaultValue() {
-        return defaultValue;
-    }
-
     /**
      * Effective display-toggle value: legacy {@code server-display.enable} wins while present,
      * otherwise {@code server.display-enable}, otherwise the enum default ({@code false}).
@@ -65,5 +61,15 @@ public enum ServerConfigKey implements ConfigKey {
                 LEGACY_DISPLAY_ENABLED.getKey(),
                 DISPLAY_ENABLED.getKey(),
                 (Boolean) DISPLAY_ENABLED.getDefaultValue()));
+    }
+
+    @Override
+    public String getKey() {
+        return key;
+    }
+
+    @Override
+    public Object getDefaultValue() {
+        return defaultValue;
     }
 }

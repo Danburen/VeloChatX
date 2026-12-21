@@ -7,7 +7,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
 
-/** Persistence for the singleton remote credential row (id = 1). */
+/**
+ * Persistence for the singleton remote credential row (id = 1).
+ */
 public final class RemoteCredentialRepository extends BaseMapper<RemoteCredential, Integer>
         implements RemoteCredentialStore {
 
@@ -17,6 +19,41 @@ public final class RemoteCredentialRepository extends BaseMapper<RemoteCredentia
 
     public RemoteCredentialRepository(Database database) {
         super(database);
+    }
+
+    private static Object[] values(RemoteCredential credential) {
+        return new Object[]{credential.id(), credential.keyId(), credential.keyLast4(),
+                credential.keyHash(), credential.secretEnc(), credential.instanceId(),
+                credential.displayName(), credential.scopes(), credential.status(),
+                credential.createdAt(), credential.rotatedAt()};
+    }
+
+    /**
+     * {@link #values(RemoteCredential)} without the leading id, plus the WHERE id parameter.
+     */
+    private static Object[] updateValues(RemoteCredential credential) {
+        return new Object[]{credential.keyId(), credential.keyLast4(), credential.keyHash(),
+                credential.secretEnc(), credential.instanceId(), credential.displayName(),
+                credential.scopes(), credential.status(), credential.createdAt(),
+                credential.rotatedAt(), credential.id()};
+    }
+
+    private static RemoteCredential map(ResultSet rs) throws SQLException {
+        long rotated = rs.getLong("rotated_at");
+        boolean rotatedNull = rs.wasNull();
+        return new RemoteCredential(
+                rs.getInt("id"),
+                rs.getString("key_id"),
+                rs.getString("key_last4"),
+                rs.getString("key_hash"),
+                rs.getBytes("secret_enc"),
+                rs.getString("instance_id"),
+                rs.getString("display_name"),
+                rs.getString("scopes"),
+                rs.getString("status"),
+                rs.getLong("created_at"),
+                rotatedNull ? null : rotated
+        );
     }
 
     public Optional<RemoteCredential> find() {
@@ -50,22 +87,9 @@ public final class RemoteCredentialRepository extends BaseMapper<RemoteCredentia
         return executeUpdateWithCount("DELETE FROM remote_credential WHERE id = ?", new Object[]{id});
     }
 
-    private static Object[] values(RemoteCredential credential) {
-        return new Object[]{credential.id(), credential.keyId(), credential.keyLast4(),
-                credential.keyHash(), credential.secretEnc(), credential.instanceId(),
-                credential.displayName(), credential.scopes(), credential.status(),
-                credential.createdAt(), credential.rotatedAt()};
-    }
-
-    /** {@link #values(RemoteCredential)} without the leading id, plus the WHERE id parameter. */
-    private static Object[] updateValues(RemoteCredential credential) {
-        return new Object[]{credential.keyId(), credential.keyLast4(), credential.keyHash(),
-                credential.secretEnc(), credential.instanceId(), credential.displayName(),
-                credential.scopes(), credential.status(), credential.createdAt(),
-                credential.rotatedAt(), credential.id()};
-    }
-
-    /** Insert or replace the singleton row. */
+    /**
+     * Insert or replace the singleton row.
+     */
     public void save(RemoteCredential credential) {
         if (update(credential) == 0) {
             insert(credential);
@@ -90,23 +114,5 @@ public final class RemoteCredentialRepository extends BaseMapper<RemoteCredentia
     public void updateStatus(int id, String status) {
         executeUpdate("UPDATE remote_credential SET status = ? WHERE id = ?",
                 new Object[]{status, id});
-    }
-
-    private static RemoteCredential map(ResultSet rs) throws SQLException {
-        long rotated = rs.getLong("rotated_at");
-        boolean rotatedNull = rs.wasNull();
-        return new RemoteCredential(
-                rs.getInt("id"),
-                rs.getString("key_id"),
-                rs.getString("key_last4"),
-                rs.getString("key_hash"),
-                rs.getBytes("secret_enc"),
-                rs.getString("instance_id"),
-                rs.getString("display_name"),
-                rs.getString("scopes"),
-                rs.getString("status"),
-                rs.getLong("created_at"),
-                rotatedNull ? null : rotated
-        );
     }
 }

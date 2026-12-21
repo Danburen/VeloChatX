@@ -1,8 +1,8 @@
 package cn.nitrowater.velochatx.domain.broadcast;
 
-import lombok.Getter;
 import cn.nitrowater.velochatx.domain.channel.Channel;
 import cn.nitrowater.waterapi.domain.model.UServer;
+import lombok.Getter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,10 +16,10 @@ import java.util.stream.Stream;
  * It is used by {@link BroadcastService} to manage scheduled broadcasts.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
  * @see BroadcastService
  * @see BroadcastConfigKey
+ * @since 2.1.0
  */
 @Getter
 public final class BroadcastModel {

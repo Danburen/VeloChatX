@@ -8,8 +8,8 @@ import cn.nitrowater.waterapi.domain.shared.common.MessageTemplate;
  * These messages are visible to players and can be customized by server admins.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public enum VeloChatXCustomMessage implements MessageTemplate {
     // Player action messages
@@ -34,7 +34,8 @@ public enum VeloChatXCustomMessage implements MessageTemplate {
     ONLY_IN_GAME("only-in-game-message"),
     NO_PERMISSION("no-permission-message"),
     INCORRECT_COMMAND_ARGUMENTS("incorrect-command-arguments-message"),
-    MESSAGE_LOCALE_CANT_LOAD("cant-load-message"),;
+    MESSAGE_LOCALE_CANT_LOAD("cant-load-message"),
+    ;
 
     private final String key;
 

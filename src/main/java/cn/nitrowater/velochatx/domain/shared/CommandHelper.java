@@ -1,5 +1,6 @@
 package cn.nitrowater.velochatx.domain.shared;
 
+import cn.nitrowater.waterapi.common.ChatColor;
 import cn.nitrowater.waterapi.domain.message.MessageService;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.model.UServer;
@@ -8,7 +9,6 @@ import cn.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderService;
 import cn.nitrowater.waterapi.domain.shared.common.MessageTemplate;
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
-import cn.nitrowater.waterapi.common.ChatColor;
 import cn.nitrowater.waterapi.utils.Colors;
 
 import java.util.IllegalFormatException;
@@ -23,8 +23,8 @@ import java.util.Optional;
  * message sending, and player lookup.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class CommandHelper {
 

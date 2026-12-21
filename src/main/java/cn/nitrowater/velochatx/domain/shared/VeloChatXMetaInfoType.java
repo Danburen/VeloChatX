@@ -13,13 +13,19 @@ import java.util.List;
  */
 public enum VeloChatXMetaInfoType implements MetaInfoType {
 
-    /** Channel names this server belongs to */
+    /**
+     * Channel names this server belongs to
+     */
     CHANNELS("channels", List.class),
 
-    /** Whether welcome message is enabled for this server */
+    /**
+     * Whether welcome message is enabled for this server
+     */
     WELCOME_ENABLED("welcome_enabled", Boolean.class),
 
-    /** Welcome message template for this server */
+    /**
+     * Welcome message template for this server
+     */
     WELCOME_MESSAGE("welcome_message", String.class);
 
     private final String key;

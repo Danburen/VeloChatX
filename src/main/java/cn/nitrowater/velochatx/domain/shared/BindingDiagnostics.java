@@ -10,11 +10,7 @@ import cn.nitrowater.waterapi.domain.logger.LoggerService;
 import cn.nitrowater.waterapi.domain.model.UServer;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Read-only consistency check between three sources of truth that must agree:
@@ -33,66 +29,10 @@ import java.util.Set;
  * <p>The analyzer is stateless and never throws; the class is the single source shared by the
  * startup self-check and {@code /velochatx status}.</p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public final class BindingDiagnostics {
-
-    /**
-     * The kind of binding problem, so callers can group, filter or localize issues.
-     */
-    public enum Kind {
-        /** Velocity has the backend registered but no declaration covers it. */
-        UNBOUND_SERVER,
-        /** A declaration refers to a server that Velocity does not have. */
-        PHANTOM_SERVER,
-        /** A channel references a server that Velocity does not have. */
-        CHANNEL_UNKNOWN_SERVER,
-        /** A channel ended up with no valid server after validation. */
-        CHANNEL_EMPTY,
-        /** A registered backend belongs to no channel while {@code channels.global} is false. */
-        SERVER_WITHOUT_CHANNEL
-    }
-
-    /** How much the issue matters: {@code WARNING} really breaks cross-server chat. */
-    public enum Severity {
-        INFO,
-        WARNING
-    }
-
-    /**
-     * A single binding problem, carrying structured arguments for localization.
-     *
-     * @param kind     the problem category
-     * @param severity how much it matters
-     * @param args     arguments for the localized template (see {@link #template()})
-     */
-    public record Issue(Kind kind, Severity severity, Object[] args) {
-
-        /** The i18n template this issue renders through. */
-        public VeloChatXSystemMessage template() {
-            return switch (kind) {
-                case UNBOUND_SERVER -> VeloChatXSystemMessage.BINDING_UNBOUND_SERVER;
-                case PHANTOM_SERVER -> VeloChatXSystemMessage.BINDING_PHANTOM_SERVER;
-                case CHANNEL_UNKNOWN_SERVER -> VeloChatXSystemMessage.BINDING_CHANNEL_UNKNOWN_SERVER;
-// Fold dropped server ids into the empty-channel warning instead of separate INFO entries.
-                case CHANNEL_EMPTY -> args != null && args.length >= 2
-                        && args[1] != null && !args[1].toString().isBlank()
-                        ? VeloChatXSystemMessage.BINDING_CHANNEL_EMPTY_DROPPED
-                        : VeloChatXSystemMessage.BINDING_CHANNEL_EMPTY;
-                case SERVER_WITHOUT_CHANNEL -> VeloChatXSystemMessage.BINDING_SERVER_WITHOUT_CHANNEL;
-            };
-        }
-    }
-
-    /**
-     * Renders a template in some locale. Supplied by the caller so this class stays free of any
-     * message-service dependency (and is easy to test).
-     */
-    @FunctionalInterface
-    public interface Renderer {
-        String render(VeloChatXSystemMessage template, Object... args);
-    }
 
     private BindingDiagnostics() {
     }
@@ -260,6 +200,76 @@ public final class BindingDiagnostics {
 // legacyBindings=false when a pending migration already prints an upgrade note.
         if (legacyBindings) {
             logger.warning(r.render(VeloChatXSystemMessage.BINDING_LEGACY_HINT));
+        }
+    }
+
+    /**
+     * The kind of binding problem, so callers can group, filter or localize issues.
+     */
+    public enum Kind {
+        /**
+         * Velocity has the backend registered but no declaration covers it.
+         */
+        UNBOUND_SERVER,
+        /**
+         * A declaration refers to a server that Velocity does not have.
+         */
+        PHANTOM_SERVER,
+        /**
+         * A channel references a server that Velocity does not have.
+         */
+        CHANNEL_UNKNOWN_SERVER,
+        /**
+         * A channel ended up with no valid server after validation.
+         */
+        CHANNEL_EMPTY,
+        /**
+         * A registered backend belongs to no channel while {@code channels.global} is false.
+         */
+        SERVER_WITHOUT_CHANNEL
+    }
+
+    /**
+     * How much the issue matters: {@code WARNING} really breaks cross-server chat.
+     */
+    public enum Severity {
+        INFO,
+        WARNING
+    }
+
+    /**
+     * Renders a template in some locale. Supplied by the caller so this class stays free of any
+     * message-service dependency (and is easy to test).
+     */
+    @FunctionalInterface
+    public interface Renderer {
+        String render(VeloChatXSystemMessage template, Object... args);
+    }
+
+    /**
+     * A single binding problem, carrying structured arguments for localization.
+     *
+     * @param kind     the problem category
+     * @param severity how much it matters
+     * @param args     arguments for the localized template (see {@link #template()})
+     */
+    public record Issue(Kind kind, Severity severity, Object[] args) {
+
+        /**
+         * The i18n template this issue renders through.
+         */
+        public VeloChatXSystemMessage template() {
+            return switch (kind) {
+                case UNBOUND_SERVER -> VeloChatXSystemMessage.BINDING_UNBOUND_SERVER;
+                case PHANTOM_SERVER -> VeloChatXSystemMessage.BINDING_PHANTOM_SERVER;
+                case CHANNEL_UNKNOWN_SERVER -> VeloChatXSystemMessage.BINDING_CHANNEL_UNKNOWN_SERVER;
+// Fold dropped server ids into the empty-channel warning instead of separate INFO entries.
+                case CHANNEL_EMPTY -> args != null && args.length >= 2
+                        && args[1] != null && !args[1].toString().isBlank()
+                        ? VeloChatXSystemMessage.BINDING_CHANNEL_EMPTY_DROPPED
+                        : VeloChatXSystemMessage.BINDING_CHANNEL_EMPTY;
+                case SERVER_WITHOUT_CHANNEL -> VeloChatXSystemMessage.BINDING_SERVER_WITHOUT_CHANNEL;
+            };
         }
     }
 }

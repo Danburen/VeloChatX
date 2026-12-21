@@ -11,8 +11,8 @@ import cn.nitrowater.velochatx.domain.event.player.PlayerPostConnectEvent;
 import cn.nitrowater.velochatx.domain.player.PlayerAttribution;
 import cn.nitrowater.velochatx.domain.player.PlayerService;
 import cn.nitrowater.velochatx.domain.server.ServerService;
-import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXCustomMessage;
+import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
 import cn.nitrowater.velochatx.domain.tablist.TabListService;
 import cn.nitrowater.velochatx.domain.tablist.TabListUpdateTask;
 import cn.nitrowater.waterapi.domain.event.player.PlayerChatEvent;
@@ -75,11 +75,11 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
         String message = event.getMessage();
         PlayerAttribution sourceAttrs = playerService.getOrCreateAttrs(uuid);
         // source player chat offline
-        if(sourceAttrs.isChatOffLine()){
+        if (sourceAttrs.isChatOffLine()) {
             return;
         }
         String finalMessage = chatService.formatMessage(message, player);
-        if(chatService.getBooleanConfig(ChatConfigKey.BAN_WORDS_ENABLED)) {
+        if (chatService.getBooleanConfig(ChatConfigKey.BAN_WORDS_ENABLED)) {
             if (chatService.hasBannedWords(message)) {
 // Resolve locale live: the cached UPlayer is created before the client sends settings.
                 String banWordsMessage = player.getEffectiveLocale()
@@ -107,10 +107,10 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
                 return;
             }
         }
-        if(chatService.getBooleanConfig(ChatConfigKey.LOG_CHAT_ENABLED)) {
+        if (chatService.getBooleanConfig(ChatConfigKey.LOG_CHAT_ENABLED)) {
             messageLoggerService.getLoggerService().info(finalMessage);
         }
-        if(chatService.getBooleanConfig(ChatConfigKey.CROSSING_CHAT_ENABLED)) {
+        if (chatService.getBooleanConfig(ChatConfigKey.CROSSING_CHAT_ENABLED)) {
             String sourceServerName = player.getCurrentServer()
                     .map(UServer::getName)
                     .orElse("unknown");
@@ -121,15 +121,15 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
                 String playerServerName = innerPlayer.getCurrentServer()
                         .map(UServer::getName)
                         .orElse("unknown");
-                if(attrs.isChatOffLine()) return;
+                if (attrs.isChatOffLine()) return;
                 // blocked list - silent block
-                if(attrs.isBlocked(uuid)) return;
+                if (attrs.isBlocked(uuid)) return;
                 // filter same server
-                if(playerServerName.equals(sourceServerName)) return;
+                if (playerServerName.equals(sourceServerName)) return;
                 // same channel communicate
-                if(channelService.canCommunicate(playerServerName,sourceServerName)) {
+                if (channelService.canCommunicate(playerServerName, sourceServerName)) {
                     sendFormatted(innerPlayer, finalMessage);
-                };
+                }
             });
         }
     }
@@ -260,7 +260,7 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
         broadcastService.broadcastProxyJoin(player);
         // Send welcome message
         if (broadcastService.getBooleanConfig(BroadcastConfigKey.WELCOME_ENABLED)) {
-            if (isFirstJoin || ! broadcastService.getBooleanConfig(BroadcastConfigKey.WELCOME_ONLY_FIRST_JOIN)) {
+            if (isFirstJoin || !broadcastService.getBooleanConfig(BroadcastConfigKey.WELCOME_ONLY_FIRST_JOIN)) {
                 String welcomeMessage = messageLoggerService
                         .getPlaceholderService()
                         .resolve(

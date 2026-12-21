@@ -1,8 +1,8 @@
 package cn.nitrowater.velochatx.domain.event.player;
 
-import lombok.Getter;
 import cn.nitrowater.waterapi.domain.event.GameEvent;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
+import lombok.Getter;
 
 /**
  * Player post-connect event.

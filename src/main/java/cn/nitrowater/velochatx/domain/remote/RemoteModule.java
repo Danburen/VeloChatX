@@ -43,8 +43,8 @@ import java.util.function.Function;
  * initialized.
  * </p>
  *
- * @since 2.1.1
  * @author Danburen
+ * @since 2.1.1
  */
 public final class RemoteModule implements Initializable, Startable, AutoCloseable {
 
@@ -165,17 +165,23 @@ public final class RemoteModule implements Initializable, Startable, AutoCloseab
         }
     }
 
-    /** @return the credential service, or {@code null} before {@link #init()} */
+    /**
+     * @return the credential service, or {@code null} before {@link #init()}
+     */
     public RemoteCredentialService credentialService() {
         return credentialService;
     }
 
-    /** @return the remote client, or {@code null} before {@link #init()} */
+    /**
+     * @return the remote client, or {@code null} before {@link #init()}
+     */
     public RemoteClient client() {
         return client;
     }
 
-    /** @return the remote config service, or {@code null} before {@link #init()} */
+    /**
+     * @return the remote config service, or {@code null} before {@link #init()}
+     */
     public RemoteConfigService configService() {
         return remoteConfigService;
     }

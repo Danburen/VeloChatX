@@ -1,11 +1,11 @@
 package cn.nitrowater.velochatx.domain.shared;
 
-import cn.nitrowater.waterapi.domain.config.audit.ConfigNote;
 import cn.nitrowater.velochatx.domain.broadcast.BroadcastConfigKey;
 import cn.nitrowater.velochatx.domain.broadcast.BroadcastService;
 import cn.nitrowater.velochatx.domain.channel.ChannelService;
 import cn.nitrowater.velochatx.domain.server.ServerService;
 import cn.nitrowater.waterapi.domain.config.application.ConfigManager;
+import cn.nitrowater.waterapi.domain.config.audit.ConfigNote;
 import cn.nitrowater.waterapi.domain.kernel.Kernel;
 import cn.nitrowater.waterapi.domain.logger.LoggerService;
 import cn.nitrowater.waterapi.domain.message.MessageService;
@@ -26,12 +26,14 @@ import java.util.List;
  * numbers stay in {@link StatusSnapshot}. This class only orchestrates logging and localization.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public final class DiagnosticsService {
 
-    /** Inline the channel name list only while it still fits comfortably on one line. */
+    /**
+     * Inline the channel name list only while it still fits comfortably on one line.
+     */
     private static final int MAX_INLINE_CHANNEL_NAMES_LENGTH = 48;
 
     private final ServerService serverService;
@@ -68,7 +70,9 @@ public final class DiagnosticsService {
         return BindingDiagnostics.analyze(serverService, channelService);
     }
 
-    /** Print the one-time setup guide when {@code config.yml} did not exist at startup. */
+    /**
+     * Print the one-time setup guide when {@code config.yml} did not exist at startup.
+     */
     public void reportFirstLaunchGuide(boolean firstLaunch) {
         if (!firstLaunch) {
             return;
@@ -127,7 +131,9 @@ public final class DiagnosticsService {
         }
     }
 
-    /** Report binding problems; skipped on the very first launch so the setup guide stands alone. */
+    /**
+     * Report binding problems; skipped on the very first launch so the setup guide stands alone.
+     */
     public void reportBindingProblems(boolean silent) {
         if (silent) {
             return;
@@ -135,7 +141,9 @@ public final class DiagnosticsService {
         reportBindingProblems();
     }
 
-    /** Report server/channel binding problems at WARNING level, with migration hints when relevant. */
+    /**
+     * Report server/channel binding problems at WARNING level, with migration hints when relevant.
+     */
     public void reportBindingProblems() {
         boolean legacy = serverService.hasLegacyBindings();
         boolean migrationCarriesHint = false;

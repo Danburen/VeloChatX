@@ -22,8 +22,8 @@ import java.util.Map;
  * switches ({@code config-migration-version}, {@code broadcast-enable}, {@code ban-list})
  * are cleaned up.
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public final class ServerBindingConfigMigration implements ConfigMigration {
 

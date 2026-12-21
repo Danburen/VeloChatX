@@ -1,13 +1,5 @@
 package cn.nitrowater.velochatx;
 
-import cn.nitrowater.waterapi.domain.spi.*;
-import com.google.inject.Inject;
-import com.velocitypowered.api.event.Subscribe;
-import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
-import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
-import com.velocitypowered.api.plugin.Plugin;
-import com.velocitypowered.api.plugin.annotation.DataDirectory;
-import com.velocitypowered.api.proxy.ProxyServer;
 import cn.nitrowater.velochatx.commands.ControlCommandHandler;
 import cn.nitrowater.velochatx.commands.MentionCommandHandler;
 import cn.nitrowater.velochatx.commands.MsgCommandHandler;
@@ -16,17 +8,20 @@ import cn.nitrowater.velochatx.domain.shared.ServiceFactory;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXPermissions;
 import cn.nitrowater.velochatx.events.PlayerEventManager;
 import cn.nitrowater.waterapi.domain.command.CommandManager;
-import cn.nitrowater.waterapi.domain.infra.velocity.adapter.SafePermissionService;
-import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityColoredMessageSender;
-import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityCommandRegistrar;
-import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityPlayerPlatformStrategy;
-import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityTabListProvider;
-import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityWProxyServerModel;
+import cn.nitrowater.waterapi.domain.infra.velocity.adapter.*;
 import cn.nitrowater.waterapi.domain.kernel.Kernel;
 import cn.nitrowater.waterapi.domain.model.UPlayerRegistry;
 import cn.nitrowater.waterapi.domain.model.WProxyServer;
 import cn.nitrowater.waterapi.domain.shared.common.KernelMessage;
+import cn.nitrowater.waterapi.domain.spi.*;
 import cn.nitrowater.waterapi.plugin.WaterPlugin;
+import com.google.inject.Inject;
+import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
+import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
+import com.velocitypowered.api.plugin.Plugin;
+import com.velocitypowered.api.plugin.annotation.DataDirectory;
+import com.velocitypowered.api.proxy.ProxyServer;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,8 +34,8 @@ import java.util.List;
  * mentions, and chat formatting.
  * </p>
  *
- * @since 2.0.0
  * @author Danburen
+ * @since 2.0.0
  */
 @Plugin(
         id = "velochatx",
@@ -50,9 +45,9 @@ import java.util.List;
 public class VeloChatX extends WaterPlugin {
 
     private final Metrics.Factory metricsFactory;
-    private ServiceFactory serviceFactory;
     private final ProxyServer proxyServer;
     private final Path dataDirectory;
+    private ServiceFactory serviceFactory;
 
     @Inject
     public VeloChatX(ProxyServer server, Metrics.Factory metricsFactory,

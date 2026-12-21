@@ -28,10 +28,10 @@ import java.util.Optional;
  * Optional<BroadcastModel> globalBct = broadcastService.getGlobalBroadcast();
  * }</pre>
  *
- * @since 2.1.0
  * @author Danburen
  * @see BroadcastConfigKey
  * @see BroadcastModel
+ * @since 2.1.0
  */
 public interface BroadcastService extends SchemaProvider, ConfigurableService<BroadcastConfigKey>, ConfigService,
         EventListener<KernelConfigUpdateEvent> {

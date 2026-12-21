@@ -1,5 +1,9 @@
 package cn.nitrowater.velochatx.domain.remote.rpc;
 
+import cn.nitrowater.velochatx.domain.remote.RemoteClient;
+import cn.nitrowater.velochatx.domain.remote.RemoteDefaults;
+import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
 import cn.nitrowater.velochatx.domain.shared.BindingDiagnostics;
 import cn.nitrowater.velochatx.domain.shared.StatusSnapshot;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXOperations;
@@ -17,10 +21,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
-import cn.nitrowater.velochatx.domain.remote.RemoteClient;
-import cn.nitrowater.velochatx.domain.remote.RemoteDefaults;
-import cn.nitrowater.velochatx.domain.remote.RemoteJson;
-import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
 
 /**
  * Implementations of the explicit RPC methods. Velocity API mutations are marshalled onto the
@@ -34,21 +34,15 @@ import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
  */
 public final class RemoteRpcServiceImpl implements RemoteRpcService {
 
-    @FunctionalInterface
-    private interface Action {
-        JsonObject execute(JsonObject params) throws Exception;
-    }
-
     private final VeloChatXOperations operations;
     private final SchedulerService scheduler;
     private final String pluginVersion;
     private final RemoteAuditLog auditLog;
     private final Map<RemoteCapability, Action> actions;
-
     public RemoteRpcServiceImpl(VeloChatXOperations operations,
-                            SchedulerService scheduler,
-                            String pluginVersion,
-                            RemoteAuditLog auditLog) {
+                                SchedulerService scheduler,
+                                String pluginVersion,
+                                RemoteAuditLog auditLog) {
         this.operations = operations;
         this.scheduler = scheduler;
         this.pluginVersion = RemoteClient.clampVersion(pluginVersion);
@@ -88,7 +82,28 @@ public final class RemoteRpcServiceImpl implements RemoteRpcService {
         this.actions = Map.copyOf(map);
     }
 
-    /** Shared by the periodic status report and the {@code status} RPC. */
+    private static int clampPage(long value) {
+        if (value < 1L) {
+            return 1;
+        }
+        return value > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) value;
+    }
+
+    private static int clampPageSize(long value) {
+        if (value < 1L) {
+            return RemoteDefaults.AUDIT_PAGE_SIZE_DEFAULT;
+        }
+        return value > RemoteDefaults.AUDIT_PAGE_SIZE_MAX
+                ? RemoteDefaults.AUDIT_PAGE_SIZE_MAX : (int) value;
+    }
+
+    private static int size(JsonObject data) {
+        return RemoteJson.write(data).getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    /**
+     * Shared by the periodic status report and the {@code status} RPC.
+     */
     @Override
     public Supplier<JsonObject> statusSupplier() {
         return this::statusSummary;
@@ -172,25 +187,6 @@ public final class RemoteRpcServiceImpl implements RemoteRpcService {
         return data;
     }
 
-    private static int clampPage(long value) {
-        if (value < 1L) {
-            return 1;
-        }
-        return value > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) value;
-    }
-
-    private static int clampPageSize(long value) {
-        if (value < 1L) {
-            return RemoteDefaults.AUDIT_PAGE_SIZE_DEFAULT;
-        }
-        return value > RemoteDefaults.AUDIT_PAGE_SIZE_MAX
-                ? RemoteDefaults.AUDIT_PAGE_SIZE_MAX : (int) value;
-    }
-
-    private static int size(JsonObject data) {
-        return RemoteJson.write(data).getBytes(StandardCharsets.UTF_8).length;
-    }
-
     @Override
     public JsonObject execute(String method, JsonObject params) throws Exception {
         RemoteCapability capability = RemoteCapability.fromMethod(method)
@@ -222,5 +218,10 @@ public final class RemoteRpcServiceImpl implements RemoteRpcService {
             }
             throw e;
         }
+    }
+
+    @FunctionalInterface
+    private interface Action {
+        JsonObject execute(JsonObject params) throws Exception;
     }
 }

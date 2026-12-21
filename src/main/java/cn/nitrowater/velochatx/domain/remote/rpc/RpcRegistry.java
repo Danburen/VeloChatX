@@ -1,7 +1,7 @@
 package cn.nitrowater.velochatx.domain.remote.rpc;
 
-import com.google.gson.JsonObject;
 import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+import com.google.gson.JsonObject;
 
 /**
  * Explicit RPC dispatcher. Supported methods come from {@link RemoteCapability}; there is
@@ -9,11 +9,6 @@ import cn.nitrowater.velochatx.domain.remote.RemoteJson;
  * unknown {@code method} is answered with {@code ERROR} and never executed.
  */
 public final class RpcRegistry {
-
-    @FunctionalInterface
-    public interface Handler {
-        JsonObject execute(String method, JsonObject params) throws Exception;
-    }
 
     private final Handler handler;
 
@@ -32,5 +27,10 @@ public final class RpcRegistry {
             return RpcOutcome.error(message == null || message.isBlank()
                     ? e.getClass().getSimpleName() : message);
         }
+    }
+
+    @FunctionalInterface
+    public interface Handler {
+        JsonObject execute(String method, JsonObject params) throws Exception;
     }
 }

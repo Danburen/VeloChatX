@@ -6,11 +6,7 @@ import cn.nitrowater.velochatx.domain.channel.ChannelService;
 import cn.nitrowater.velochatx.domain.server.ServerService;
 import cn.nitrowater.waterapi.domain.model.UServer;
 
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Immutable snapshot of what the plugin currently has loaded: declared servers (and how many
@@ -21,18 +17,24 @@ import java.util.Set;
  * same numbers. "online/offline" = declared ∩ Velocity-registered, NOT process liveness.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public final class StatusSnapshot {
 
     private final List<String> onlineServers;
     private final List<String> offlineServers;
-    /** Every backend Velocity has registered (i.e. the real {@code velocity.toml [servers]} ids). */
+    /**
+     * Every backend Velocity has registered (i.e. the real {@code velocity.toml [servers]} ids).
+     */
     private final List<String> registeredServers;
-    /** Registered backends that are NOT declared under {@code server-display.display} / {@code server.list}. */
+    /**
+     * Registered backends that are NOT declared under {@code server-display.display} / {@code server.list}.
+     */
     private final List<String> unboundServers;
-    /** Per-server binding state: declared+registered = BOUND, registered-only = UNBOUND, declared-only = PHANTOM. */
+    /**
+     * Per-server binding state: declared+registered = BOUND, registered-only = UNBOUND, declared-only = PHANTOM.
+     */
     private final Map<String, String> bindingStates;
     private final List<String> channelNames;
     private final int broadcastLocaleCount;
@@ -111,47 +113,65 @@ public final class StatusSnapshot {
                 channels, localeCount, globalMessages, localeMessages);
     }
 
-    /** Number of servers declared in the config (legacy {@code server-display.display} / {@code server.list}). */
+    /**
+     * Number of servers declared in the config (legacy {@code server-display.display} / {@code server.list}).
+     */
     public int getServerBound() {
         return onlineServers.size() + offlineServers.size();
     }
 
-    /** Number of declared servers that Velocity has registered (NOT process liveness). */
+    /**
+     * Number of declared servers that Velocity has registered (NOT process liveness).
+     */
     public int getServerOnline() {
         return onlineServers.size();
     }
 
-    /** Number of declared servers missing from Velocity {@code [servers]} (phantoms). */
+    /**
+     * Number of declared servers missing from Velocity {@code [servers]} (phantoms).
+     */
     public int getServerOffline() {
         return offlineServers.size();
     }
 
-    /** Declared servers that Velocity registered, in declaration order. */
+    /**
+     * Declared servers that Velocity registered, in declaration order.
+     */
     public List<String> getOnlineServers() {
         return onlineServers;
     }
 
-    /** Declared servers Velocity does not know (config typos / not in velocity.toml). */
+    /**
+     * Declared servers Velocity does not know (config typos / not in velocity.toml).
+     */
     public List<String> getOfflineServers() {
         return offlineServers;
     }
 
-    /** Every backend Velocity has registered (the real {@code velocity.toml [servers]} ids). */
+    /**
+     * Every backend Velocity has registered (the real {@code velocity.toml [servers]} ids).
+     */
     public List<String> getRegisteredServers() {
         return registeredServers;
     }
 
-    /** Registered backends that are absent from the declaration. */
+    /**
+     * Registered backends that are absent from the declaration.
+     */
     public List<String> getUnboundServers() {
         return unboundServers;
     }
 
-    /** Per-server binding state (BOUND / UNBOUND / PHANTOM), in declared-then-registered order. */
+    /**
+     * Per-server binding state (BOUND / UNBOUND / PHANTOM), in declared-then-registered order.
+     */
     public Map<String, String> getBindingStates() {
         return Map.copyOf(bindingStates);
     }
 
-    /** Number of loaded channels. */
+    /**
+     * Number of loaded channels.
+     */
     public int getChannelCount() {
         return channelNames.size();
     }
@@ -160,7 +180,9 @@ public final class StatusSnapshot {
         return channelNames;
     }
 
-    /** Number of locale (local) broadcast entries. */
+    /**
+     * Number of locale (local) broadcast entries.
+     */
     public int getBroadcastLocaleCount() {
         return broadcastLocaleCount;
     }
@@ -173,7 +195,9 @@ public final class StatusSnapshot {
         return broadcastLocaleMessages;
     }
 
-    /** Total broadcast messages across the global and locale broadcasts. */
+    /**
+     * Total broadcast messages across the global and locale broadcasts.
+     */
     public int getBroadcastMessageTotal() {
         return broadcastGlobalMessages + broadcastLocaleMessages;
     }

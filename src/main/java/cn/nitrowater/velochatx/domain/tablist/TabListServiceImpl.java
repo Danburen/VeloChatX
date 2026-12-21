@@ -1,7 +1,5 @@
 package cn.nitrowater.velochatx.domain.tablist;
 
-import lombok.Getter;
-import net.kyori.adventure.text.Component;
 import cn.nitrowater.velochatx.domain.shared.Startable;
 import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
 import cn.nitrowater.waterapi.domain.logger.LoggerService;
@@ -15,6 +13,8 @@ import cn.nitrowater.waterapi.domain.shared.service.SchedulerService;
 import cn.nitrowater.waterapi.domain.spi.TabListProvider;
 import cn.nitrowater.waterapi.utils.MessageParser;
 import cn.nitrowater.waterapi.utils.StringUtil;
+import lombok.Getter;
+import net.kyori.adventure.text.Component;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -42,19 +42,18 @@ import java.util.concurrent.TimeUnit;
  * to avoid redundant updates.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class TabListServiceImpl implements TabListService, Startable {
 
-    private volatile Config config;
     private final WProxyServer wProxyServer;
     private final PlaceholderService placeholderService;
     private final TabListProvider tabListProvider;
     private final SchedulerService scheduler;
     private final LoggerService loggerService;
-
     private final Queue<TabListUpdateTask> updateQueue = new ConcurrentLinkedQueue<>();
+    private volatile Config config;
     private volatile SchedulerService.TaskHandle consumerHandle;
     private volatile SchedulerService.TaskHandle fullRefreshHandle;
     private volatile SchedulerService.TaskHandle ratioHandle;
@@ -83,13 +82,25 @@ public class TabListServiceImpl implements TabListService, Startable {
         this.loggerService = loggerService;
     }
 
-    /** Start the tab-list update consumer. */
+    /**
+     * Whether two ADD/REMOVE tasks target the same (player, target) pair.
+     */
+    private static boolean samePair(TabListUpdateTask a, TabListUpdateTask b) {
+        return a.getPlayerUuid().equals(b.getPlayerUuid())
+                && Objects.equals(a.getTargetPlayerUuid(), b.getTargetPlayerUuid());
+    }
+
+    /**
+     * Start the tab-list update consumer.
+     */
     @Override
     public void start() {
         startConsumer();
     }
 
-    /** Stop the tab-list update consumer; {@link #start()} can resume it. */
+    /**
+     * Stop the tab-list update consumer; {@link #start()} can resume it.
+     */
     @Override
     public void stop() {
         stopConsumer();
@@ -184,24 +195,25 @@ public class TabListServiceImpl implements TabListService, Startable {
             loggerService.warning("Tab list full refresh failed, skipped this round: " + e);
         }
     }
+
     @Override
     public void queueUpdate(TabListUpdateTask task) {
         // offsetting the opposite operation and retaining only the final state
         UUID playerUuid = task.getPlayerUuid();
         if (task.getType() == TabListUpdateTask.UpdateType.REMOVE) {
             updateQueue.removeIf(t ->
-                samePair(t, task) &&
-                t.getType() == TabListUpdateTask.UpdateType.ADD
+                    samePair(t, task) &&
+                            t.getType() == TabListUpdateTask.UpdateType.ADD
             );
         } else if (task.getType() == TabListUpdateTask.UpdateType.ADD) {
             updateQueue.removeIf(t ->
-                samePair(t, task) &&
-                t.getType() == TabListUpdateTask.UpdateType.REMOVE
+                    samePair(t, task) &&
+                            t.getType() == TabListUpdateTask.UpdateType.REMOVE
             );
         } else {
             updateQueue.removeIf(t ->
-                t.getPlayerUuid().equals(playerUuid) &&
-                t.getType() == task.getType()
+                    t.getPlayerUuid().equals(playerUuid) &&
+                            t.getType() == task.getType()
             );
         }
         updateQueue.offer(task);
@@ -210,14 +222,6 @@ public class TabListServiceImpl implements TabListService, Startable {
         if (interval == 0) {
             processUpdates();
         }
-    }
-
-    /**
-     * Whether two ADD/REMOVE tasks target the same (player, target) pair.
-     */
-    private static boolean samePair(TabListUpdateTask a, TabListUpdateTask b) {
-        return a.getPlayerUuid().equals(b.getPlayerUuid())
-                && Objects.equals(a.getTargetPlayerUuid(), b.getTargetPlayerUuid());
     }
 
     private void startConsumer() {

@@ -11,9 +11,9 @@ import java.util.UUID;
 /**
  * Service interface for managing player data and attributes.
  *
- * @since 2.1.0
  * @author Danburen
  * @see PlayerServiceImpl
+ * @since 2.1.0
  */
 public interface PlayerService extends Service, PlaceholdersContributor {
 

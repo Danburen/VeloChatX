@@ -13,8 +13,8 @@ import java.util.UUID;
  * Handles CRUD operations for {@link PlayerStatus} entities.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class PlayerStatusMapper extends BaseMapper<PlayerStatus, String> {
 

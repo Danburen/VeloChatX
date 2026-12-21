@@ -11,12 +11,13 @@ import java.util.HashMap;
  * {@code channels} section.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public enum ChannelConfigKey implements ConfigKey {
     GLOBAL("channels.global", true),
-    CHANNEL_LIST("channels.channel-list", new HashMap<String, Object>()),;
+    CHANNEL_LIST("channels.channel-list", new HashMap<String, Object>()),
+    ;
 
     private final String key;
     private final Object defaultValue;

@@ -1,8 +1,8 @@
 package cn.nitrowater.velochatx.domain.channel;
 
-import lombok.Getter;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.model.UServer;
+import lombok.Getter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,9 +16,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * the same channel(s) (unless global broadcast is enabled).
  * </p>
  *
- * @since 2.0.0
  * @author Danburen
  * @see ChannelService
+ * @since 2.0.0
  */
 @Getter
 public final class Channel {

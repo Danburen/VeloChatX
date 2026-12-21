@@ -12,7 +12,9 @@ import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 import cn.nitrowater.waterapi.utils.StringUtil;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Implementation of {@link ChatService}.
@@ -20,15 +22,14 @@ import java.util.*;
  * This service handles chat formatting and ban words filtering.
  * </p>
  *
- * @since 2.1.0
  * @author Danburen
+ * @since 2.1.0
  */
 public class ChatServiceImpl implements ChatService, Initializable {
 
-    private volatile Config config;
     private final PlaceholderService placeholderService;
     private final MessageLoggerService messageLoggerService;
-
+    private volatile Config config;
     // Volatile: written on config-reload threads, read on chat event threads.
     private volatile String chatFormat = "{server}{player}: {message}";
 
@@ -44,7 +45,9 @@ public class ChatServiceImpl implements ChatService, Initializable {
         this.messageLoggerService = messageLoggerService;
     }
 
-    /** Read the chat format and apply the configured log color mode. */
+    /**
+     * Read the chat format and apply the configured log color mode.
+     */
     @Override
     public void init() {
         refreshChatFormat();
