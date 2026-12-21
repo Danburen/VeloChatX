@@ -142,6 +142,10 @@ public class ControlCommandHandler implements CommandHandler {
                     helper.sendInfo(source,
                             helper.getMessage(VeloChatXSystemMessage.MIGRATE_COMMAND_FORMAT, source));
                 }
+                if (template == VeloChatXSystemMessage.BAN_COMMAND_FORMAT) {
+                    helper.sendInfo(source,
+                            helper.getMessage(VeloChatXSystemMessage.BAN_LIST_COMMAND_FORMAT, source));
+                }
             }
         }
         return true;

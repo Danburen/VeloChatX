@@ -37,7 +37,16 @@ list-command-format-message: "§6/velochatx list [block]§r - §4显示你所屏
 placeholder-command-format-message: "§6/velochatx placeholder \"<带占位符的文本>\"§r - §4解析并显示文本中的占位符（整段作为模板，可含多个占位符）§r"
 status-command-format-message: "§6/velochatx status§r - §4显示运行统计信息§r"
 ban-command-format-message: "§6/velochatx ban <玩家名字> [时长]§r - §4禁止某位玩家在跨服聊天发言（省略时长则永久；单位 s/m/h/d/w/mo/y）§r"
+ban-list-command-format-message: "§6/velochatx ban list§r - §4列出被禁止跨服聊天的玩家§r"
+ban-list-title-message: "§6以下玩家已被禁止跨服聊天（%s）：§7玩家 | 剩余时间（- 表示永久）§r"
+ban-list-entry-message: "§7%s§r | %s"
+ban-list-empty-message: "§6当前没有被禁止跨服聊天的玩家。§r"
+ban-success-message: "玩家 %s 已被禁止跨服聊天 %s。"
+ban-permanent-success-message: "玩家 %s 已被永久禁止跨服聊天。"
+ban-invalid-duration-message: "无效的封禁时长：%s。请使用秒数或单位 s/m/h/d/w/mo/y（例如 100、30m、1d12h）。"
 unban-command-format-message: "§6/velochatx unban <玩家名字>§r - §4解除某位玩家的跨服聊天封禁§r"
+unban-success-message: "玩家 %s 已被解除跨服聊天封禁。"
+unban-not-banned-message: "玩家 %s 未被禁止跨服聊天。"
 migrate-command-format-message: "§6/velochatx config migration [name|all] [--dry-run]§r - §4把旧版配置键（如服务器绑定）迁移到当前结构§r"
 
 # 服务器/频道绑定诊断（只用 §0-f/§r 颜色码：启动期 logger 的 §→ANSI 只识别这些）

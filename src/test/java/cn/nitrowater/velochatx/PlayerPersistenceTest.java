@@ -1,6 +1,7 @@
 package cn.nitrowater.velochatx;
 
 import org.junit.jupiter.api.Test;
+import cn.nitrowater.velochatx.domain.player.infra.PlayerBan;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerBanMapper;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerBlockedMapper;
 import cn.nitrowater.velochatx.domain.player.infra.PlayerMapper;
@@ -100,6 +101,13 @@ class PlayerPersistenceTest {
             assertTrue(banMapper.findById(bob.toString()).isEmpty());
             assertEquals(1, banMapper.delete(alice.toString()));
             assertTrue(banMapper.findById(alice.toString()).isEmpty());
+            // Active ban listing: permanent first, then soonest expiry; expired rows are skipped.
+            banMapper.save(alice, 3_000L);
+            banMapper.save(bob, null);
+            assertEquals(List.of(bob.toString(), alice.toString()),
+                    banMapper.findActive(2_000L).stream().map(PlayerBan::getUuid).toList());
+            assertEquals(List.of(bob.toString()),
+                    banMapper.findActive(3_000L).stream().map(PlayerBan::getUuid).toList());
         } finally {
             db.close();
         }

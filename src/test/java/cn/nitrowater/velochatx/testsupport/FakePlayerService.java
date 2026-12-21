@@ -1,5 +1,6 @@
 package cn.nitrowater.velochatx.testsupport;
 
+import cn.nitrowater.velochatx.domain.player.BanEntry;
 import cn.nitrowater.velochatx.domain.player.BanStatus;
 import cn.nitrowater.velochatx.domain.player.PlayerAttribution;
 import cn.nitrowater.velochatx.domain.player.PlayerService;
@@ -109,6 +110,15 @@ public final class FakePlayerService implements PlayerService {
     @Override
     public Optional<BanStatus> getBanStatus(UUID uuid) {
         return Optional.ofNullable(bans.get(uuid));
+    }
+
+    @Override
+    public List<BanEntry> listActiveBans() {
+        return List.copyOf(bans.entrySet().stream()
+                .map(entry -> new BanEntry(entry.getKey(),
+                        names.getOrDefault(entry.getKey(), entry.getKey().toString()),
+                        entry.getValue()))
+                .toList());
     }
 
     @Override

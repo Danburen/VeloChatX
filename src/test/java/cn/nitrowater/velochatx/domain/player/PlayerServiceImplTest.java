@@ -316,6 +316,45 @@ class PlayerServiceImplTest {
     }
 
     @Test
+    void listActiveBansReturnsNamesInDisplayOrderAndSkipsExpired() {
+        UUID alice = UUID.randomUUID();
+        UUID bob = UUID.randomUUID();
+        UUID carol = UUID.randomUUID();
+        playerMapper.insertPlayerRecord(alice, "Alice");
+        playerMapper.insertPlayerRecord(bob, "Bob");
+        playerMapper.insertPlayerRecord(carol, "Carol");
+        MutableClock clock = new MutableClock(1_000L);
+        PlayerServiceImpl timed = new PlayerServiceImpl(new FakePermissionService(), playerMapper,
+                statusMapper, blockedMapper, banMapper, clock);
+
+        timed.banPlayer(alice, Duration.ofSeconds(30));
+        timed.banPlayerPermanently(bob);
+        timed.banPlayer(carol, Duration.ofSeconds(10));
+        clock.advance(Duration.ofSeconds(10));
+
+        List<BanEntry> entries = timed.listActiveBans();
+        assertEquals(2, entries.size());
+        assertEquals(bob, entries.get(0).uuid());
+        assertEquals("Bob", entries.get(0).playerName());
+        assertTrue(entries.get(0).status().permanent());
+        assertEquals(alice, entries.get(1).uuid());
+        assertEquals("Alice", entries.get(1).playerName());
+        assertEquals(Duration.ofSeconds(20), entries.get(1).status().remaining());
+    }
+
+    @Test
+    void listActiveBansDegradesToEmptyWhenDatabaseIsClosed() {
+        UUID alice = UUID.randomUUID();
+        playerMapper.insertPlayerRecord(alice, "Alice");
+        service.banPlayerPermanently(alice);
+
+        db.close();
+        db = null;
+
+        assertTrue(service.listActiveBans().isEmpty());
+    }
+
+    @Test
     void banCleanupWatchdogDeletesOnlyExpiredTimedBans() {
         UUID alice = UUID.randomUUID();
         UUID bob = UUID.randomUUID();

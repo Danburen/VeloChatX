@@ -37,7 +37,16 @@ list-command-format-message: "§6/velochatx list [block]§r - §4Show the player
 placeholder-command-format-message: "§6/velochatx placeholder \"<text with placeholders>\"§r - §4Resolve and show placeholders in the text (the whole string is the template)§r"
 status-command-format-message: "§6/velochatx status§r - §4Show runtime status§r"
 ban-command-format-message: "§6/velochatx ban <PlayerName> [Duration]§r - §4Ban a player from cross-server chat (omitted duration = permanent; units s/m/h/d/w/mo/y)§r"
+ban-list-command-format-message: "§6/velochatx ban list§r - §4List players banned from cross-server chat§r"
+ban-list-title-message: "§6Players banned from cross-server chat (%s): §7Player | Remaining time (- = permanent)§r"
+ban-list-entry-message: "§7%s§r | %s"
+ban-list-empty-message: "§6No players are currently banned from cross-server chat.§r"
+ban-success-message: "Player %s has been banned from cross-server chat for %s."
+ban-permanent-success-message: "Player %s has been permanently banned from cross-server chat."
+ban-invalid-duration-message: "Invalid ban duration: %s. Use seconds or units s/m/h/d/w/mo/y (e.g. 100, 30m, 1d12h)."
 unban-command-format-message: "§6/velochatx unban <PlayerName>§r - §4Remove a player's cross-server chat ban§r"
+unban-success-message: "Player %s has been unbanned from cross-server chat."
+unban-not-banned-message: "Player %s is not banned from cross-server chat."
 migrate-command-format-message: "§6/velochatx config migration [name|all] [--dry-run]§r - §4Migrate legacy config keys (e.g. server bindings) to the current schema§r"
 
 # Server/channel binding diagnostics (§0-f/§r only: the startup logger ANSI converter matches just those)

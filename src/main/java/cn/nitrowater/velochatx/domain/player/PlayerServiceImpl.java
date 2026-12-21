@@ -16,6 +16,8 @@ import cn.nitrowater.waterapi.utils.Colors;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -233,6 +235,29 @@ public class PlayerServiceImpl implements PlayerService, Startable {
             return Optional.of(BanStatus.timed(Duration.ofMillis(remainingMillis)));
         } catch (DatabaseException e) {
             return Optional.empty();
+        }
+    }
+
+    @Override
+    public List<BanEntry> listActiveBans() {
+        try {
+            long now = clock.millis();
+            List<PlayerBan> bans = banMapper.findActive(now);
+            List<BanEntry> entries = new ArrayList<>(bans.size());
+            for (PlayerBan ban : bans) {
+                UUID uuid = UUID.fromString(ban.getUuid());
+                String name = playerMapper.getPlayerName(uuid);
+                if (name == null || name.isBlank()) {
+                    name = uuid.toString();
+                }
+                BanStatus status = ban.getExpiresAt() == null
+                        ? BanStatus.permanentBan()
+                        : BanStatus.timed(Duration.ofMillis(ban.getExpiresAt() - now));
+                entries.add(new BanEntry(uuid, name, status));
+            }
+            return entries;
+        } catch (DatabaseException | IllegalArgumentException e) {
+            return List.of();
         }
     }
 

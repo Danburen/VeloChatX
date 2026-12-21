@@ -6,6 +6,7 @@ import cn.nitrowater.waterapi.domain.shared.service.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -120,6 +121,14 @@ public interface PlayerService extends Service, PlaceholdersContributor {
      * @return active ban status, or empty when not banned
      */
     Optional<BanStatus> getBanStatus(UUID uuid);
+
+    /**
+     * List active cross-server chat bans, including offline players. Expired timed bans are
+     * omitted. Database failures degrade to an empty list.
+     *
+     * @return active bans, permanent first then soonest expiration
+     */
+    List<BanEntry> listActiveBans();
 
     // === Block operations ===
 

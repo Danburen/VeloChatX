@@ -3,6 +3,8 @@ package cn.nitrowater.velochatx.domain.player.infra;
 import cn.nitrowater.waterapi.domain.infra.io.database.BaseMapper;
 import cn.nitrowater.waterapi.domain.infra.io.database.Database;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -73,5 +75,30 @@ public class PlayerBanMapper extends BaseMapper<PlayerBan, String> {
     public int deleteExpired(long nowMillis) {
         String sql = "DELETE FROM player_ban WHERE expires_at IS NOT NULL AND expires_at <= ?";
         return executeUpdateWithCount(sql, new Object[]{nowMillis});
+    }
+
+    /**
+     * List active bans (non-expired timed bans and permanent bans), with permanent bans
+     * first and timed bans ordered by soonest expiration.
+     *
+     * @param nowMillis current time in epoch milliseconds
+     * @return active ban rows in display order
+     */
+    public List<PlayerBan> findActive(long nowMillis) {
+        String sql = "SELECT uuid, expires_at FROM player_ban "
+                + "WHERE expires_at IS NULL OR expires_at > ? "
+                + "ORDER BY CASE WHEN expires_at IS NULL THEN 0 ELSE 1 END, expires_at ASC";
+        return executeQuery(sql, new Object[]{nowMillis}, rs -> {
+            List<PlayerBan> bans = new ArrayList<>();
+            while (rs.next()) {
+                long expiresAt = rs.getLong("expires_at");
+                Long value = rs.wasNull() ? null : expiresAt;
+                bans.add(PlayerBan.builder()
+                        .uuid(rs.getString("uuid"))
+                        .expiresAt(value)
+                        .build());
+            }
+            return bans;
+        });
     }
 }

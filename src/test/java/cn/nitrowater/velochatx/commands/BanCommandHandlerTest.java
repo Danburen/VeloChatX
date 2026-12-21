@@ -79,6 +79,10 @@ class BanCommandHandlerTest {
                 .put("no-self-action-message", "Self")
                 .put("incorrect-command-arguments-message", "Args")
                 .put("ban-command-format-message", "Usage ban")
+                .put("ban-list-command-format-message", "Usage ban list")
+                .put("ban-list-title-message", "Bans (%s) | Player | Remaining time (- = permanent)")
+                .put("ban-list-entry-message", "%s | %s")
+                .put("ban-list-empty-message", "No bans")
                 .put("unban-command-format-message", "Usage unban");
         CommandHelper helper = new CommandHelper(
                 messages, new PlaceholderServiceImpl(), proxy, Locale.ENGLISH);
@@ -173,6 +177,34 @@ class BanCommandHandlerTest {
     }
 
     @Test
+    void banListShowsPermanentFirstThenTimedWithoutIdsOrExpiredRows() {
+        seedPlayers();
+        FakeCommandSource console = FakeCommandSource.console();
+
+        assertTrue(handler.execute(console, new String[]{"ban", "list"}));
+        assertEquals(List.of("No bans"), console.messages);
+
+        console.messages.clear();
+        playerService.banPlayer(TestPlayers.uuidOf("Alice"), java.time.Duration.ofMinutes(10));
+        playerService.banPlayerPermanently(TestPlayers.uuidOf("Bob"));
+        assertTrue(handler.execute(console, new String[]{"ban", "LIST"}));
+
+        assertEquals("Bans (2) | Player | Remaining time (- = permanent)", console.messages.get(0));
+        assertEquals("Bob | -", console.messages.get(1));
+        assertTrue(console.messages.get(2).matches("Alice \\| .+"),
+                "unexpected timed ban line: " + console.messages.get(2));
+    }
+
+    @Test
+    void banListRejectsExtraArguments() {
+        seedPlayers();
+        FakeCommandSource console = FakeCommandSource.console();
+
+        assertFalse(handler.execute(console, new String[]{"ban", "list", "extra"}));
+        assertEquals(List.of("§cArgs§r", "Usage ban list"), console.messages);
+    }
+
+    @Test
     void unbanValidatesArgumentsAndUnknownPlayers() {
         seedPlayers();
         FakeCommandSource console = FakeCommandSource.console();
@@ -190,11 +222,14 @@ class BanCommandHandlerTest {
         seedPlayers();
         FakeCommandSource console = FakeCommandSource.console();
 
-        assertEquals(List.of("Alice", "Bob"), handler.tabComplete(console, new String[]{"ban", ""}));
+        assertEquals(List.of("list", "Alice", "Bob"),
+                handler.tabComplete(console, new String[]{"ban", ""}));
+        assertEquals(List.of("list"), handler.tabComplete(console, new String[]{"ban", "l"}));
         assertEquals(List.of("Alice"), handler.tabComplete(console, new String[]{"ban", "a"}));
         assertEquals(List.of("Alice", "Bob"), handler.tabComplete(console, new String[]{"unban", ""}));
         assertEquals(List.of("1m", "1h", "1d", "1mo", "1y"),
                 handler.tabComplete(console, new String[]{"ban", "Alice", "1"}));
+        assertTrue(handler.tabComplete(console, new String[]{"ban", "list", ""}).isEmpty());
         assertTrue(handler.tabComplete(console, new String[]{"ban", "Alice", "", "extra"}).isEmpty());
         assertTrue(handler.tabComplete(console, new String[]{"unban", "Alice", ""}).isEmpty());
     }
