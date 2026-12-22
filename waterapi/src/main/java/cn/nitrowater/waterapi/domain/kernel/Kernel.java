@@ -191,6 +191,9 @@ public class Kernel implements KernelEventHandler {
     @Override
     public void handleKernelConfigUpdate() {
         this.kernelConfig = new Config(this.pluginConfigService.getConfigData());
+        if (loggerService != null) {
+            loggerService.setDebugMode(pluginConfigService.getConfigData().getBoolean("debug", false));
+        }
         this.publish(new KernelConfigUpdateEvent(this.kernelConfig));
     }
 

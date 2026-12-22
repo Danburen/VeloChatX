@@ -1,41 +1,38 @@
 package cn.nitrowater.velochatx.domain.remote;
 
-import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
-import cn.nitrowater.velochatx.domain.remote.config.RemoteConfigService;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialRepository;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialServiceImpl;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteSecretCodec;
 import cn.nitrowater.velochatx.domain.remote.queue.RemoteEventQueue;
-import cn.nitrowater.velochatx.domain.remote.rpc.RemoteRpcService;
-import cn.nitrowater.velochatx.domain.remote.rpc.RemoteRpcServiceImpl;
+import cn.nitrowater.velochatx.domain.remote.rpc.RemoteStatusService;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
 import cn.nitrowater.velochatx.domain.remote.transport.JdkRemoteTransport;
 import cn.nitrowater.velochatx.domain.shared.Initializable;
 import cn.nitrowater.velochatx.domain.shared.Startable;
-import cn.nitrowater.velochatx.domain.shared.VeloChatXOperations;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
 import cn.nitrowater.waterapi.domain.infra.io.database.Database;
-import cn.nitrowater.waterapi.domain.kernel.ConfigLoader;
-import cn.nitrowater.waterapi.domain.kernel.Kernel;
-import cn.nitrowater.waterapi.domain.kernel.LocaleConfig;
+import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
 import cn.nitrowater.waterapi.domain.logger.LoggerService;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
-import cn.nitrowater.waterapi.domain.shared.service.SchedulerService;
+import cn.nitrowater.waterapi.domain.shared.service.EventListener;
 
 import java.io.File;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.function.Function;
+import java.util.function.IntSupplier;
 
 /**
- * Composition unit for remote monitoring.
+ * Composition unit for the remote platform entry.
  * <p>
- * Owns the wiring of {@code remote.yml}, the AES-GCM credential codec and repository,
- * the persistent result outbox, the audit log, the capability-based RPC surface, the
- * HTTP/SSE transport, and the {@link RemoteClient}. Keeping this here means the plugin
- * composition root only has to call {@code init()/start()/stop()/close()} on one module
- * instead of knowing every remote collaborator.
+ * Owns the wiring of {@code config.yml}'s {@code remote} section, the AES-GCM credential codec
+ * and repository, the persistent result outbox, the HTTP/SSE command channel, and the
+ * {@link RemoteClient}. Remote registers the instance with NitroWater (identity and heartbeat)
+ * and exposes only a minimal read-only {@code status} snapshot (online player count and
+ * versions). Keeping this here means the plugin composition root only has to call
+ * {@code init()/start()/stop()/close()} on one module instead of knowing every remote
+ * collaborator.
  * </p>
  * <p>
  * The constructor only captures dependencies. All component creation and resource
@@ -46,84 +43,82 @@ import java.util.function.Function;
  * @author Danburen
  * @since 2.1.1
  */
-public final class RemoteModule implements Initializable, Startable, AutoCloseable {
+public final class RemoteModule implements Initializable, Startable, AutoCloseable,
+        EventListener<KernelConfigUpdateEvent> {
 
-    private final Kernel kernel;
     private final Database database;
     private final File dataFolder;
     private final Config mainConfig;
-    private final ConfigLoader configLoader;
-    private final LocaleConfig localeConfig;
-    private final SchedulerService scheduler;
     private final LoggerService loggerService;
-    private final VeloChatXOperations operations;
+    private final IntSupplier onlinePlayerCount;
     private final Function<VeloChatXSystemMessage, String> messageRenderer;
     private final String pluginVersion;
     private final String proxyVersion;
 
-    private RemoteConfigService remoteConfigService;
-    private RemoteCredentialService credentialService;
-    private RemoteAuditLog auditLog;
+    private RemoteCredentialServiceImpl credentialService;
     private RemoteClient client;
 
-    public RemoteModule(Kernel kernel,
-                        Database database,
+    public RemoteModule(Database database,
                         File dataFolder,
                         Config mainConfig,
-                        ConfigLoader configLoader,
-                        LocaleConfig localeConfig,
-                        SchedulerService scheduler,
                         LoggerService loggerService,
-                        VeloChatXOperations operations,
+                        IntSupplier onlinePlayerCount,
                         Function<VeloChatXSystemMessage, String> messageRenderer,
                         String pluginVersion,
                         String proxyVersion) {
-        this.kernel = kernel;
         this.database = database;
         this.dataFolder = dataFolder;
         this.mainConfig = mainConfig;
-        this.configLoader = configLoader;
-        this.localeConfig = localeConfig;
-        this.scheduler = scheduler;
         this.loggerService = loggerService;
-        this.operations = operations;
+        this.onlinePlayerCount = onlinePlayerCount;
         this.messageRenderer = messageRenderer;
         this.pluginVersion = pluginVersion;
         this.proxyVersion = proxyVersion;
     }
 
+    /**
+     * Test seam with already-initialized collaborators; production wiring goes through
+     * {@link #RemoteModule(Database, File, Config, LoggerService, IntSupplier, Function, String, String)}
+     * and {@link #init()}.
+     */
+    RemoteModule(Database database,
+                 File dataFolder,
+                 Config mainConfig,
+                 LoggerService loggerService,
+                 IntSupplier onlinePlayerCount,
+                 Function<VeloChatXSystemMessage, String> messageRenderer,
+                 String pluginVersion,
+                 String proxyVersion,
+                 RemoteCredentialServiceImpl credentialService,
+                 RemoteClient client) {
+        this(database, dataFolder, mainConfig, loggerService, onlinePlayerCount,
+                messageRenderer, pluginVersion, proxyVersion);
+        this.credentialService = credentialService;
+        this.client = client;
+    }
+
     @Override
     public void init() {
-        // remote.yml must be loaded before credentials read endpoint/enabled options.
-        this.remoteConfigService = new RemoteConfigService(configLoader, localeConfig, loggerService);
-        this.remoteConfigService.init();
-        kernel.registerConfigServices(remoteConfigService);
-
         RemoteSecretCodec secretCodec = createSecretCodec();
         RemoteCredentialServiceImpl credentials = new RemoteCredentialServiceImpl(
-                mainConfig, remoteConfigService, new RemoteCredentialRepository(database), secretCodec);
+                mainConfig, new RemoteCredentialRepository(database), secretCodec);
         credentials.init();
         this.credentialService = credentials;
 
-        this.auditLog = new RemoteAuditLog(database);
-        this.auditLog.init();
-
-        RemoteRpcService rpcService = new RemoteRpcServiceImpl(
-                operations, scheduler, pluginVersion, auditLog);
-        RpcRegistry rpcRegistry = new RpcRegistry(rpcService);
+        // Read-only status for the NitroWater instance card; future AI config adds more capabilities.
+        RpcRegistry rpcRegistry = new RpcRegistry(new RemoteStatusService(
+                onlinePlayerCount, pluginVersion, proxyVersion));
 
         this.client = new RemoteClient(
                 credentialService,
-                new JdkRemoteTransport(credentialService.endpoint(),
+                new JdkRemoteTransport(credentialService::endpoint,
                         credentialService::apiKey, credentialService.tlsVerify()),
                 new RemoteEventQueue(database),
                 rpcRegistry,
                 loggerService,
-                rpcService.statusSupplier(),
                 pluginVersion,
                 proxyVersion,
-                messageRenderer,
-                auditLog);
+                messageRenderer);
         this.client.init();
     }
 
@@ -140,6 +135,36 @@ public final class RemoteModule implements Initializable, Startable, AutoCloseab
             } catch (GeneralSecurityException impossible) {
                 throw new IllegalStateException("AES unavailable", impossible);
             }
+        }
+    }
+
+    @Override
+    public void onEvent(KernelConfigUpdateEvent event) {
+        if (credentialService == null || event == null) {
+            return;
+        }
+        boolean wasEnabled = credentialService.enabled();
+        String previousEndpoint = credentialService.endpoint();
+        credentialService.updateConfig(event.getConfig());
+        if (client == null) {
+            return;
+        }
+        boolean enabled = credentialService.enabled();
+        if (!enabled) {
+            if (client.isRunning()) {
+                client.pause();
+            }
+            return;
+        }
+        if (!wasEnabled) {
+            client.start();
+            return;
+        }
+        // Endpoint changes only reconnect when the client was running; a manual disconnect
+        // must not be undone by an unrelated config reload.
+        if (!previousEndpoint.equals(credentialService.endpoint()) && client.isRunning()) {
+            client.pause();
+            client.start();
         }
     }
 
@@ -177,12 +202,5 @@ public final class RemoteModule implements Initializable, Startable, AutoCloseab
      */
     public RemoteClient client() {
         return client;
-    }
-
-    /**
-     * @return the remote config service, or {@code null} before {@link #init()}
-     */
-    public RemoteConfigService configService() {
-        return remoteConfigService;
     }
 }

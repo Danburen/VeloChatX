@@ -1,4 +1,4 @@
-package cn.nitrowater.velochatx.domain.shared;
+package cn.nitrowater.velochatx.migration;
 
 import cn.nitrowater.waterapi.domain.config.migration.ConfigMigration;
 import cn.nitrowater.waterapi.domain.shared.common.SemVer;
@@ -42,7 +42,7 @@ public final class ServerBindingConfigMigration implements ConfigMigration {
         if (data == null) {
             return;
         }
-// Drop pre-SemVer int bookkeeping; progress now lives in config-version.
+        // Drop pre-SemVer int bookkeeping; progress now lives in config-version.
         data.remove("config-migration-version");
         // 2.0.1 switches removed from shipped config with no runtime readers.
         data.remove("broadcast-enable");

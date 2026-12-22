@@ -1,7 +1,7 @@
 package cn.nitrowater.velochatx;
 
 import org.junit.jupiter.api.Test;
-import cn.nitrowater.velochatx.domain.broadcast.BroadcastEntryConfigMigration;
+import cn.nitrowater.velochatx.migration.BroadcastEntryConfigMigration;
 import cn.nitrowater.waterapi.domain.shared.common.SemVer;
 
 import java.util.LinkedHashMap;

@@ -1,20 +1,14 @@
 package cn.nitrowater.velochatx.domain.remote;
 
 import com.google.gson.JsonObject;
-import cn.nitrowater.velochatx.mapper.migration.V001__CreatePlayerTables;
-import cn.nitrowater.velochatx.mapper.migration.V003__CreateRemoteTables;
 import cn.nitrowater.waterapi.common.AnsiColor;
-import cn.nitrowater.waterapi.domain.infra.io.database.H2DataBase;
-import cn.nitrowater.waterapi.domain.infra.io.database.migration.MigrationManager;
 import cn.nitrowater.waterapi.domain.logger.LoggerService;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 import cn.nitrowater.waterapi.domain.shared.config.FileConfigData;
 
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.IOException;
 import java.io.StringReader;
-import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,9 +18,7 @@ import java.util.Optional;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.logging.Logger;
-import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredential;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialServiceImpl;
@@ -253,8 +245,8 @@ final class RemoteTestSupport {
 
     static RemoteCredentialService credentials(FakeStore store, Map<String, Object> overrides) throws Exception {
         Map<String, Object> values = new HashMap<>(Map.of(
-                "enable", true,
-                "endpoint", "https://example.test/api/public/instance"));
+                "remote.enable", true,
+                "remote.endpoint", "https://example.test/api/public/instance"));
         values.putAll(overrides);
         Config config = new Config(new FileConfigData(new HashMap<>(values)));
         RemoteCredentialServiceImpl service = new RemoteCredentialServiceImpl(
@@ -264,34 +256,10 @@ final class RemoteTestSupport {
     }
 
     static RemoteClient client(RemoteCredentialService credentials, RemoteTransport transport,
-                               RemoteResultOutbox outbox, RpcRegistry rpc, FakeLogger logger,
-                               Supplier<JsonObject> statusSupplier) {
-        return client(credentials, transport, outbox, rpc, logger, statusSupplier, -1);
-    }
-
-    static RemoteClient client(RemoteCredentialService credentials, RemoteTransport transport,
-                               RemoteResultOutbox outbox, RpcRegistry rpc, FakeLogger logger,
-                               Supplier<JsonObject> statusSupplier, int payloadLimitOverride) {
-        return client(credentials, transport, outbox, rpc, logger, statusSupplier, payloadLimitOverride, null);
-    }
-
-    static RemoteClient client(RemoteCredentialService credentials, RemoteTransport transport,
-                               RemoteResultOutbox outbox, RpcRegistry rpc, FakeLogger logger,
-                               Supplier<JsonObject> statusSupplier, int payloadLimitOverride,
-                               RemoteAuditLog auditLog) {
-        return new RemoteClient(credentials, transport, outbox, rpc, logger, statusSupplier,
-                "2.1.0", "3.4.0", template -> template.getKey(), payloadLimitOverride,
-                new DirectExecutor(), new DirectExecutor(), auditLog);
-    }
-
-    static H2DataBase auditDatabase() throws Exception {
-        File dbFile = File.createTempFile("velochatx-audit-test", ".db");
-        Files.deleteIfExists(dbFile.toPath());
-        H2DataBase db = new H2DataBase(dbFile);
-        new MigrationManager(db, List.of(
-                new V001__CreatePlayerTables(),
-                new V003__CreateRemoteTables())).migrate();
-        return db;
+                               RemoteResultOutbox outbox, RpcRegistry rpc, FakeLogger logger) {
+        return new RemoteClient(credentials, transport, outbox, rpc, logger,
+                "2.1.0", "3.4.0", template -> template.getKey(),
+                new DirectExecutor(), new DirectExecutor());
     }
 
     static JsonObject heartbeatData(int viewers, int interval) {

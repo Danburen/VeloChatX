@@ -2,12 +2,12 @@ package cn.nitrowater.velochatx;
 
 import cn.nitrowater.waterapi.domain.model.UServer;
 import org.junit.jupiter.api.Test;
-import cn.nitrowater.velochatx.domain.broadcast.BroadcastEntryConfigMigration;
 import cn.nitrowater.velochatx.domain.broadcast.BroadcastServiceImpl;
 import cn.nitrowater.velochatx.domain.channel.ChannelServiceImpl;
 import cn.nitrowater.velochatx.domain.server.ServerService.BindingState;
 import cn.nitrowater.velochatx.domain.server.ServerServiceImpl;
-import cn.nitrowater.velochatx.domain.shared.ServerBindingConfigMigration;
+import cn.nitrowater.velochatx.migration.BroadcastEntryConfigMigration;
+import cn.nitrowater.velochatx.migration.ServerBindingConfigMigration;
 import cn.nitrowater.velochatx.testsupport.FakeColoredMessageSender;
 import cn.nitrowater.velochatx.testsupport.FakeLoggerService;
 import cn.nitrowater.velochatx.testsupport.FakeSchedulerService;

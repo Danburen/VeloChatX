@@ -15,13 +15,13 @@ import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
 class RpcRegistryTest {
 
     @Test
-    void supportsExactlyTheFiveExplicitMethods() {
-        assertEquals(Set.of("status", "onlinePlayers", "queryAuditLog", "broadcast", "reload"),
-                RemoteCapability.methods());
-        for (String method : RemoteCapability.methods()) {
-            assertTrue(RemoteCapability.fromMethod(method).isPresent());
+    void exposesOnlyStatusUntilMoreCapabilitiesAreAdded() {
+        assertEquals(Set.of("status"), RemoteCapability.methods());
+        assertEquals(RemoteCapability.STATUS, RemoteCapability.fromMethod("status").orElseThrow());
+        for (String method : List.of("execute", "onlinePlayers", "broadcast", "reload", "queryAuditLog")) {
+            assertTrue(RemoteCapability.fromMethod(method).isEmpty(), method);
         }
-        assertTrue(RemoteCapability.fromMethod("execute").isEmpty());
+        assertTrue(RemoteCapability.fromMethod(null).isEmpty());
     }
 
     @Test
@@ -32,13 +32,31 @@ class RpcRegistryTest {
             return RemoteJson.object();
         });
 
-        RpcOutcome outcome = registry.dispatch("exec", RemoteJson.object());
-
-        assertEquals("ERROR", outcome.result());
-        assertTrue(outcome.error().contains("unknown method"));
+        for (String method : List.of("exec", "onlinePlayers", "broadcast", "reload")) {
+            RpcOutcome outcome = registry.dispatch(method, RemoteJson.object());
+            assertEquals("ERROR", outcome.result(), method);
+            assertTrue(outcome.error().contains("unknown method"), method);
+        }
         assertTrue(invoked.isEmpty());
         assertEquals("ERROR", registry.dispatch(null, null).result());
         assertTrue(invoked.isEmpty());
+    }
+
+    @Test
+    void statusReachesTheHandlerAndSuccessfulDataIsReturned() {
+        List<String> invoked = new ArrayList<>();
+        RpcRegistry registry = new RpcRegistry((method, params) -> {
+            invoked.add(method);
+            JsonObject data = RemoteJson.object();
+            data.addProperty("onlinePlayers", 3);
+            return data;
+        });
+
+        RpcOutcome outcome = registry.dispatch("status", RemoteJson.object());
+
+        assertEquals(List.of("status"), invoked);
+        assertEquals("OK", outcome.result());
+        assertEquals(3, outcome.data().get("onlinePlayers").getAsInt());
     }
 
     @Test
@@ -54,12 +72,14 @@ class RpcRegistryTest {
     }
 
     @Test
-    void outcomeResultsAreLimitedToOkErrorTimeout() {
+    void outcomeResultsAreLimitedToOkErrorTimeoutAndBounded() {
         JsonObject data = RemoteJson.object();
         data.addProperty("sent", true);
         assertEquals("OK", RpcOutcome.ok(data).result());
         assertEquals(data, RpcOutcome.ok(data).data());
         assertEquals("TIMEOUT", RpcOutcome.timeout().result());
         assertEquals("execution failed", RpcOutcome.error(null).error());
+        assertEquals(512, RpcOutcome.error("x".repeat(900)).error()
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
     }
 }

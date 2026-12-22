@@ -1,4 +1,4 @@
-package cn.nitrowater.velochatx.domain.broadcast;
+package cn.nitrowater.velochatx.migration;
 
 import cn.nitrowater.waterapi.domain.config.migration.ConfigMigration;
 import cn.nitrowater.waterapi.domain.shared.common.SemVer;

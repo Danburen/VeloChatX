@@ -36,7 +36,6 @@ class ConfigKeysTest {
         for (String lang : List.of("en", "zh")) {
             Map<String, Object> config = loadYaml("config/" + lang + ".yml");
             Map<String, Object> broadcast = loadYaml("broadcast/" + lang + ".yml");
-            Map<String, Object> remote = loadYaml("remote/" + lang + ".yml");
 
             for (ConfigKey key : ChatConfigKey.values()) {
                 assertKey(config, key, "config/" + lang + ".yml");
@@ -57,7 +56,7 @@ class ConfigKeysTest {
                 assertKey(broadcast, key, "broadcast/" + lang + ".yml");
             }
             for (ConfigKey key : RemoteConfigKey.values()) {
-                assertKey(remote, key, "remote/" + lang + ".yml");
+                assertKey(config, key, "config/" + lang + ".yml");
             }
         }
     }

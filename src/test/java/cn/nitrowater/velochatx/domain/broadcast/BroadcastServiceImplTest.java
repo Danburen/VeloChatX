@@ -340,6 +340,94 @@ class BroadcastServiceImplTest {
         assertTrue(scheduler.tasks.isEmpty());
     }
 
+    private static ConfigLoader loader(Config[] current) {
+        return new ConfigLoader() {
+            @Override
+            public ConfigData load(ConfigData origin, String baseName, SourceType sourceType) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public ConfigData load(String baseName, SourceType sourceType) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public ConfigData load(String baseName, SourceType sourceType, java.util.Locale locale) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public ConfigData loadAll(SourceType sourceType, String... baseNames) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public ConfigData loadOrCreate(String baseName, List<String> languageChain) {
+                return current[0].getConfigData();
+            }
+        };
+    }
+
+    @Test
+    void reloadReschedulesTimedBroadcastWithTheNewInterval() {
+        Config[] current = { globalOnly(
+                "interval", 10L, "global.message-list", List.of("M")) };
+        BroadcastServiceImpl service = new BroadcastServiceImpl(
+                loader(current), new LocaleConfig("en", List.of("en")),
+                serverService, channelService, proxy, placeholders,
+                new PlayerActionService(sender, placeholders), scheduler, logger);
+        service.init();
+        service.start();
+        assertEquals(1, scheduler.tasks.size());
+        FakeSchedulerService.Task first = scheduler.lastTask();
+        assertEquals(10, first.period());
+
+        current[0] = globalOnly("interval", 25L, "global.message-list", List.of("M"));
+        service.reload();
+
+        assertEquals(2, scheduler.tasks.size());
+        assertTrue(first.isCancelled());
+        assertEquals(25, scheduler.lastTask().period());
+    }
+
+    @Test
+    void reloadStartsTheTimerWhenBroadcastBecomesEnabled() {
+        Config[] current = { TestConfigs.config(
+                "global.enable", false,
+                "locale.enable", false,
+                "interval", 10L) };
+        BroadcastServiceImpl service = new BroadcastServiceImpl(
+                loader(current), new LocaleConfig("en", List.of("en")),
+                serverService, channelService, proxy, placeholders,
+                new PlayerActionService(sender, placeholders), scheduler, logger);
+        service.init();
+        service.start();
+        assertTrue(scheduler.tasks.isEmpty());
+
+        current[0] = globalOnly("interval", 7L, "global.message-list", List.of("M"));
+        service.reload();
+
+        assertEquals(1, scheduler.tasks.size());
+        assertEquals(7, scheduler.lastTask().period());
+    }
+
+    @Test
+    void reloadBeforeStartOnlyUpdatesConfigWithoutScheduling() {
+        Config[] current = { globalOnly("interval", 10L, "global.message-list", List.of("M")) };
+        BroadcastServiceImpl service = new BroadcastServiceImpl(
+                loader(current), new LocaleConfig("en", List.of("en")),
+                serverService, channelService, proxy, placeholders,
+                new PlayerActionService(sender, placeholders), scheduler, logger);
+        service.init();
+
+        current[0] = globalOnly("interval", 15L, "global.message-list", List.of("M2"));
+        service.reload();
+
+        assertTrue(scheduler.tasks.isEmpty());
+        assertEquals(List.of("M2"), service.getMessages("lobby"));
+    }
+
     @Test
     void missingConfigLoaderFallsBackToDefaults() {
         BroadcastServiceImpl service = new BroadcastServiceImpl(
@@ -381,6 +469,7 @@ class BroadcastServiceImplTest {
                 throw new IOException("boom");
             }
         };
+
 
         BroadcastServiceImpl service = new BroadcastServiceImpl(
                 failing, new LocaleConfig("en", List.of("en")),

@@ -26,14 +26,19 @@ public final class JdkRemoteTransport implements RemoteTransport {
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 30_000;
 
-    private final String base;
+    private final Supplier<String> endpointSupplier;
     private final Supplier<String> keySupplier;
     private final SSLSocketFactory socketFactory;
 
-    public JdkRemoteTransport(String endpoint, Supplier<String> keySupplier, boolean tlsVerify) {
-        this.base = RemotePaths.apiBase(endpoint);
+    public JdkRemoteTransport(Supplier<String> endpointSupplier, Supplier<String> keySupplier, boolean tlsVerify) {
+        this.endpointSupplier = endpointSupplier;
         this.keySupplier = keySupplier;
         this.socketFactory = tlsVerify ? null : insecureSocketFactory();
+    }
+
+    private String base() {
+        String endpoint = endpointSupplier.get();
+        return RemotePaths.apiBase(endpoint == null ? "" : endpoint);
     }
 
     private static RemoteApiException failure(HttpURLConnection connection, int status) throws IOException {
@@ -111,7 +116,7 @@ public final class JdkRemoteTransport implements RemoteTransport {
 
     @Override
     public JsonObject post(String path, Object body) throws IOException, RemoteApiException {
-        HttpURLConnection connection = open(base + path, "POST");
+        HttpURLConnection connection = open(base() + path, "POST");
         connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
         connection.setDoOutput(true);
         byte[] payload = RemoteJson.write(body).getBytes(StandardCharsets.UTF_8);
@@ -126,7 +131,7 @@ public final class JdkRemoteTransport implements RemoteTransport {
     public SseConnection openSse(String instanceId, String lastEventId)
             throws IOException, RemoteApiException {
         String query = "?instanceId=" + URLEncoder.encode(instanceId, StandardCharsets.UTF_8);
-        HttpURLConnection connection = open(base + "/commands/stream" + query, "GET");
+        HttpURLConnection connection = open(base() + "/commands/stream" + query, "GET");
         connection.setRequestProperty("Accept", "text/event-stream");
         if (lastEventId != null && !lastEventId.isEmpty()) {
             connection.setRequestProperty("Last-Event-ID", lastEventId);
@@ -142,7 +147,7 @@ public final class JdkRemoteTransport implements RemoteTransport {
     }
 
     private HttpURLConnection open(String url, String method) throws IOException {
-        if (base.isEmpty()) {
+        if (base().isEmpty()) {
             throw new IOException("remote.endpoint is not configured");
         }
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();

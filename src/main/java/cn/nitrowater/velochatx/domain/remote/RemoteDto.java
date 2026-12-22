@@ -14,9 +14,6 @@ public final class RemoteDto {
                                String pluginVersion, String proxyVersion) {
     }
 
-    public record StatusReq(int v, String instanceId, long seq, long timestamp, JsonObject data) {
-    }
-
     /**
      * Bare SSE {@code command} frame (not wrapped in ApiResponse).
      */

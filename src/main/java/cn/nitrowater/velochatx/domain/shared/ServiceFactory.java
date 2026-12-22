@@ -1,6 +1,5 @@
 package cn.nitrowater.velochatx.domain.shared;
 
-import cn.nitrowater.velochatx.domain.broadcast.BroadcastEntryConfigMigration;
 import cn.nitrowater.velochatx.domain.broadcast.BroadcastServiceImpl;
 import cn.nitrowater.velochatx.domain.channel.ChannelServiceImpl;
 import cn.nitrowater.velochatx.domain.chat.ChatServiceImpl;
@@ -18,6 +17,8 @@ import cn.nitrowater.velochatx.domain.tablist.TabListServiceImpl;
 import cn.nitrowater.velochatx.mapper.migration.V001__CreatePlayerTables;
 import cn.nitrowater.velochatx.mapper.migration.V002__CreateIgnoreRejectTables;
 import cn.nitrowater.velochatx.mapper.migration.V003__CreateRemoteTables;
+import cn.nitrowater.velochatx.migration.BroadcastEntryConfigMigration;
+import cn.nitrowater.velochatx.migration.ServerBindingConfigMigration;
 import cn.nitrowater.waterapi.domain.infra.io.database.Database;
 import cn.nitrowater.waterapi.domain.infra.io.database.H2DataBase;
 import cn.nitrowater.waterapi.domain.infra.io.database.migration.MigrationManager;
@@ -169,29 +170,21 @@ public class ServiceFactory {
                 kernel
         );
 
-        this.operations = new VeloChatXOperations(
-                diagnosticsService, channelService, wProxyServer, actionService, () -> {
-            try {
-                reloadAll();
-            } catch (java.io.IOException e) {
-                loggerService.warning("Remote reload failed: " + e.getMessage());
-            }
-        });
+        this.operations = new VeloChatXOperations(diagnosticsService, channelService);
         String pluginVersion = kernel.getPluginContext().getMeta().getVersion();
         com.velocitypowered.api.proxy.ProxyServer nativeProxy = wProxyServer.toNative();
-        String proxyVersion = String.valueOf(nativeProxy.getVersion());
+        var nativeVersion = nativeProxy.getVersion();
+        String proxyVersion = formatProxyVersion(
+                nativeVersion == null ? null : nativeVersion.getName(),
+                nativeVersion == null ? null : nativeVersion.getVersion());
 
-// RemoteModule wires its own internals: config, credentials, outbox, audit, RPC, transport, client.
+// RemoteModule wires its own internals: credentials, outbox, command channel, transport, client.
         this.remoteModule = new RemoteModule(
-                kernel,
                 database,
                 dataFolder,
                 mainConfig,
-                yamlConfigLoader,
-                localeConfig,
-                scheduler,
                 loggerService,
-                operations,
+                () -> wProxyServer.getAllOnlinePlayers().size(),
                 template -> kernel.getMessageService().getMessage(template, kernel.getLocale().getLanguage()),
                 pluginVersion,
                 proxyVersion
@@ -205,7 +198,7 @@ public class ServiceFactory {
 
         kernel.registerListeners(
                 KernelConfigUpdateEvent.class,
-                serverService, chatService, channelService, tabListService, broadcastService
+                serverService, chatService, channelService, tabListService, broadcastService, remoteModule
         );
 
         kernel.registerConfigServices(broadcastService);
@@ -297,6 +290,30 @@ public class ServiceFactory {
 
     public RemoteClient getRemoteClient() {
         return remoteModule.client();
+    }
+
+    /**
+     * Build a short, readable proxy version such as {@code Velocity 3.4.0} instead of the
+     * {@code ProxyVersion{...}} record {@code toString()}, which overruns the 64-char wire limit.
+     *
+     * @param name    proxy name (e.g. {@code Velocity}), may be {@code null}/blank
+     * @param version proxy version string, may be {@code null}/blank
+     * @return compact version label, never blank
+     */
+    static String formatProxyVersion(String name, String version) {
+        String trimmedName = name == null ? "" : name.trim();
+        String trimmedVersion = version == null ? "" : version.trim();
+        if (trimmedName.isEmpty()) {
+            return trimmedVersion.isEmpty() ? "unknown" : trimmedVersion;
+        }
+        if (trimmedVersion.isEmpty()) {
+            return trimmedName;
+        }
+        if (trimmedVersion.equalsIgnoreCase(trimmedName)
+                || trimmedVersion.regionMatches(true, 0, trimmedName + " ", 0, trimmedName.length() + 1)) {
+            return trimmedVersion;
+        }
+        return trimmedName + " " + trimmedVersion;
     }
 
     private Database initDatabase(String dataFolderPath, LoggerService loggerService) {

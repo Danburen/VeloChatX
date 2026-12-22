@@ -7,38 +7,15 @@ import static org.junit.jupiter.api.Assertions.*;
 class RemoteStateMachineTest {
 
     @Test
-    void viewersGateStatusButNotHeartbeat() {
-        RemoteStateMachine state = new RemoteStateMachine();
-        state.acceptHeartbeat(RemoteTestSupport.heartbeatData(0, 7_000), 5_000L);
-
-        assertTrue(state.heartbeatDue(System.currentTimeMillis()));
-        assertFalse(state.statusDue(System.currentTimeMillis()));
-        assertEquals(0, state.viewers());
-        assertEquals(7_000, state.reportIntervalMs());
-        assertEquals("IDLE", state.instanceState());
-
-        state.acceptHeartbeat(RemoteTestSupport.heartbeatData(2, 1_000), 5_000L);
-        assertTrue(state.statusDue(System.currentTimeMillis()));
-        assertEquals("ACTIVE", state.instanceState());
-        state.statusSent(System.currentTimeMillis());
-        assertFalse(state.statusDue(System.currentTimeMillis()));
-    }
-
-    @Test
-    void heartbeatAndStatusUseServerFloorIntervals() {
+    void heartbeatUsesServerFloorInterval() {
         RemoteStateMachine state = new RemoteStateMachine();
         state.heartbeatSent(1_000L, 1_000L); // N enforces a 5s minimum
         assertFalse(state.heartbeatDue(5_999L));
         assertTrue(state.heartbeatDue(6_000L));
-
-        state.acceptHeartbeat(RemoteTestSupport.heartbeatData(1, 500), 5_000L);
-        state.statusSent(1_000L); // N enforces a 1s minimum
-        assertFalse(state.statusDue(1_999L));
-        assertTrue(state.statusDue(2_000L));
     }
 
     @Test
-    void conflictsStopAfterThreeAttemptsAndHaltStopsAllTicks() {
+    void conflictsStopAfterThreeAttemptsAndHaltStopsHeartbeat() {
         RemoteStateMachine state = new RemoteStateMachine();
         assertEquals(1, state.noteConflict());
         assertEquals(2, state.noteConflict());
@@ -48,10 +25,27 @@ class RemoteStateMachineTest {
 
         state.halt("repeated instance conflicts (409)");
         assertFalse(state.heartbeatDue(System.currentTimeMillis()));
-        assertFalse(state.statusDue(System.currentTimeMillis()));
         state.resume();
         assertFalse(state.conflictLimitReached());
         assertTrue(state.heartbeatDue(System.currentTimeMillis()));
+    }
+
+    @Test
+    void conflictRetriesResetOnResumeAndClear() {
+        RemoteStateMachine state = new RemoteStateMachine();
+        assertEquals(1, state.noteConflictRetry());
+        assertEquals(2, state.noteConflictRetry());
+        state.resetConflictRetries();
+        assertEquals(1, state.noteConflictRetry());
+
+        state.requestHeartbeatNow();
+        state.heartbeatSent(10_000L, 30_000L);
+        assertFalse(state.heartbeatDue(10_001L));
+        state.resume();
+        assertTrue(state.heartbeatDue(10_001L));
+        assertEquals(1, state.noteConflictRetry());
+        state.clearConflict();
+        assertEquals(1, state.noteConflictRetry());
     }
 
     @Test

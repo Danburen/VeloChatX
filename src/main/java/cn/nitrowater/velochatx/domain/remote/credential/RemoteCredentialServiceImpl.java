@@ -2,7 +2,6 @@ package cn.nitrowater.velochatx.domain.remote.credential;
 
 import cn.nitrowater.velochatx.domain.remote.RemoteDefaults;
 import cn.nitrowater.velochatx.domain.remote.config.RemoteConfigKey;
-import cn.nitrowater.velochatx.domain.remote.config.RemoteConfigService;
 import cn.nitrowater.velochatx.domain.shared.Initializable;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 
@@ -13,7 +12,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 /**
  * Owns the remote API key and the plugin-generated instance UUID.
@@ -26,8 +24,7 @@ import java.util.function.Supplier;
  */
 public final class RemoteCredentialServiceImpl implements RemoteCredentialService, Initializable {
 
-    private final Config mainConfig;
-    private final Supplier<Config> remoteConfig;
+    private volatile Config config;
     private final RemoteCredentialStore repository;
     private final RemoteSecretCodec codec;
 
@@ -35,26 +32,22 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
     private volatile String environmentKey;
 
     /**
-     * Single-config constructor for tests.
+     * Production/test constructor: options ({@code remote.enable} / {@code remote.endpoint}) and
+     * the debug flag live in the main {@code config.yml}.
      */
     public RemoteCredentialServiceImpl(Config config, RemoteCredentialStore repository, RemoteSecretCodec codec) {
-        this(config, () -> config, repository, codec);
+        this.config = config;
+        this.repository = repository;
+        this.codec = codec;
     }
 
     /**
-     * Production constructor: options from {@code remote.yml}, debug flag from the main config.
+     * Swap in the reloaded main config so remote options follow {@code /velochatx config reload}.
      */
-    public RemoteCredentialServiceImpl(Config mainConfig, RemoteConfigService remoteConfig,
-                                       RemoteCredentialStore repository, RemoteSecretCodec codec) {
-        this(mainConfig, remoteConfig::getConfig, repository, codec);
-    }
-
-    private RemoteCredentialServiceImpl(Config mainConfig, Supplier<Config> remoteConfig,
-                                        RemoteCredentialStore repository, RemoteSecretCodec codec) {
-        this.mainConfig = mainConfig;
-        this.remoteConfig = remoteConfig;
-        this.repository = repository;
-        this.codec = codec;
+    public void updateConfig(Config config) {
+        if (config != null) {
+            this.config = config;
+        }
     }
 
     private static String last4(String key) {
@@ -108,13 +101,16 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
 
     @Override
     public boolean enabled() {
-        return remoteConfig.get().get(RemoteConfigKey.ENABLED);
+        return config.get(RemoteConfigKey.ENABLED);
     }
 
     @Override
     public String endpoint() {
-        String value = remoteConfig.get().get(RemoteConfigKey.ENDPOINT);
-        return value == null ? "" : value.trim();
+        String value = config.get(RemoteConfigKey.ENDPOINT);
+        if (value == null || value.isBlank()) {
+            return RemoteDefaults.DEFAULT_ENDPOINT;
+        }
+        return value.trim();
     }
 
     /**
@@ -122,7 +118,7 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
      */
     @Override
     public boolean tlsVerify() {
-        if (mainConfig == null || !Boolean.TRUE.equals(mainConfig.get("debug", false))) {
+        if (config == null || !Boolean.TRUE.equals(config.get("debug", false))) {
             return RemoteDefaults.TLS_VERIFY;
         }
         String override = System.getProperty(RemoteDefaults.TLS_VERIFY_PROPERTY);

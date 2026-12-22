@@ -1,7 +1,6 @@
 plugins {
     id 'java'
     id 'com.gradleup.shadow' version '8.3.3'
-    id 'com.github.shalousun.smart-doc' version '4.0.0'
 }
 
 java {
@@ -76,32 +75,10 @@ tasks.named('compileJava') {
     dependsOn tasks.named('validatePluginVersion')
 }
 
-smartdoc {
-    configFile = file('gradle/smart-doc.json')
-    // The RPC docs only reference JDK types; skip third-party source jars (less noise and faster).
-    exclude '.*'
-}
-
-tasks.named('javadocMarkdown') {
-    doLast {
-        // smart-doc writes with the JVM default charset on Windows; normalize the artifact to UTF-8.
-        def output = file('build/docs/remote-rpc/javadoc/remote-rpc-api.md')
-        if (output.exists()) {
-            def content = output.getText(java.nio.charset.Charset.defaultCharset().name())
-            output.setText(content, 'UTF-8')
-        }
-    }
-}
-
-tasks.named('jar') {
-    exclude 'cn/nitrowater/velochatx/domain/remote/doc/**'
-}
-
 shadowJar {
     archiveClassifier.set('')
     mergeServiceFiles()
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
-    exclude 'cn/nitrowater/velochatx/domain/remote/doc/**'
 }
 
-tasks.build.dependsOn tasks.shadowJar, tasks.named('javadocMarkdown')
+tasks.build.dependsOn tasks.shadowJar

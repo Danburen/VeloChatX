@@ -3,7 +3,6 @@ package cn.nitrowater.velochatx.commands;
 import cn.nitrowater.velochatx.domain.player.PlayerService;
 import cn.nitrowater.velochatx.domain.remote.RemoteClient;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
-import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
 import cn.nitrowater.velochatx.domain.shared.*;
 import cn.nitrowater.waterapi.domain.command.CommandManager;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
@@ -30,7 +29,7 @@ public class ControlCommandHandler implements CommandHandler {
 
     private static final List<String> BLOCK_ACTIONS = List.of("block", "unblock");
     private static final List<String> BAN_ACTIONS = List.of("ban", "unban");
-    private static final List<String> CONFIG_FILES = List.of("config", "message", "broadcast", "remote");
+    private static final List<String> CONFIG_FILES = List.of("config", "message", "broadcast");
     private static final List<String> CONFIG_ACTIONS = List.of("reload", "update", "diff", "migrate");
     private static final List<String> REMOTE_ACTIONS = List.of("set", "status", "connect", "disconnect");
     /**
@@ -238,15 +237,9 @@ public class ControlCommandHandler implements CommandHandler {
                         source, info.configured(), info.connectionState(), info.key(),
                         info.instanceId(), info.displayName()));
                 helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.REMOTE_STATUS_DETAIL_LINE,
-                        source, info.viewers(), info.reportIntervalMs(), info.queuedResults(),
+                        source, info.queuedResults(),
                         info.lastEventId().isEmpty() ? "-" : info.lastEventId(),
                         info.haltReason().isEmpty() ? "-" : info.haltReason()));
-                String rpcCapabilities = Arrays.stream(RemoteCapability.values())
-                        .map(capability -> capability.method()
-                                + (capability.requiresConfirmation() ? "(confirm)" : ""))
-                        .collect(Collectors.joining(", "));
-                helper.sendInfo(source, helper.getMessage(
-                        VeloChatXSystemMessage.REMOTE_STATUS_CAPABILITIES_LINE, source, rpcCapabilities));
                 return true;
             }
             case "connect" -> {

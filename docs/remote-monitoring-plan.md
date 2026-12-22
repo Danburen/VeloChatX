@@ -1,5 +1,13 @@
 # VeloChatX ↔ nitrowater 远程监控/控制方案（定稿）
 
+> **现状更新（2026-12）**：remote 已缩减为**NitroWater 平台入口 + 最小状态查询**——保留凭证/实例身份、
+> 心跳注册、SSE 命令通道与结果回传基础结构，RPC 仅暴露只读 `status`（`state`、`onlinePlayers`、
+> `pluginVersion`、`proxyVersion`）。周期状态上报（viewers/5s status）、`onlinePlayers`、`broadcast`、
+> `reload`、`queryAuditLog` 以及审计日志代码均已移除；V003 直接不再创建 `remote_audit_log`（V003
+> 尚未上线，无需额外清理迁移）。`remote` 配置已整合进 `config.yml`（`remote.enable` / `remote.endpoint`），
+> 独立 `remote.yml` 已移除；config-version 升至 2.1.1，旧配置执行 `config update` 即可补上 `remote` 段
+> （新增默认段无需额外 migration）。聊天历史查看与 AI 配置生成留待后续版本再设计。下文其余内容为原始设计记录。
+
 > 方案：**30s 心跳 + SSE 命令长连接（常驻） + 5s 状态上报（仅 viewers>0）**
 > 约束：VeloChatX（下称 V，Velocity 插件）不开入站端口；nitrowater（下称 N）除认证/注册元数据外不存业务数据；
 > 数据主场在 V；100+ 实例；可用空闲内存 ~1GB；带宽 2Mbps。

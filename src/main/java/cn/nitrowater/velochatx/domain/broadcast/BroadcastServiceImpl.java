@@ -77,6 +77,7 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
     private volatile Config broadcastConfig;
     private volatile BroadcastModel globalBroadcast;
     private volatile SchedulerService.TaskHandle broadcastTaskHandle;
+    private volatile boolean started;
 
     public BroadcastServiceImpl(ConfigLoader configLoader, LocaleConfig localeConfig, ServerService serverService,
                                 ChannelService channelService, WProxyServer wProxyServer,
@@ -114,6 +115,7 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
      */
     @Override
     public void start() {
+        started = true;
         startScheduler();
     }
 
@@ -122,6 +124,7 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
      */
     @Override
     public void stop() {
+        started = false;
         stopScheduler();
     }
 
@@ -146,11 +149,19 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
     }
 
     /**
-     * Re-read {@code broadcast.yml} from disk and refresh all broadcast models.
+     * Re-read {@code broadcast.yml} from disk, refresh all broadcast models and, when the
+     * service is running, reschedule the timed broadcast with the new interval / enable flags.
      */
     @Override
     public void reload() {
+        boolean reschedule = started;
+        if (reschedule) {
+            stopScheduler();
+        }
         updateConfig(loadBroadcastConfig());
+        if (reschedule) {
+            startScheduler();
+        }
     }
 
     /**

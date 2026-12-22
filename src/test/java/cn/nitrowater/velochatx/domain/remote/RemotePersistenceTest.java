@@ -11,12 +11,11 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import cn.nitrowater.velochatx.domain.remote.audit.RemoteAuditLog;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredential;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialRepository;
 import cn.nitrowater.velochatx.domain.remote.queue.RemoteEventQueue;
 
-/** H2 round-trip for V003: credential row, UUID persistence, outbox and audit log. */
+/** H2 round-trip for V003: credential row, UUID persistence and the result outbox. */
 class RemotePersistenceTest {
 
     @Test
@@ -83,27 +82,7 @@ class RemotePersistenceTest {
     }
 
     @Test
-    void auditLogPersistsAndReloadsRecentEntries() throws Exception {
-        H2DataBase db = freshDatabase();
-        try {
-            RemoteAuditLog log = new RemoteAuditLog(db);
-            log.init();
-            log.record(new RemoteAuditLog.Entry("cmd-1", "reload", "OK", "", 1_000L));
-            log.record(new RemoteAuditLog.Entry("cmd-2", "status", "ERROR", "boom", 2_000L));
-
-            RemoteAuditLog reloaded = new RemoteAuditLog(db);
-            reloaded.init();
-            assertEquals(2, reloaded.recent().size());
-            assertEquals("cmd-1", reloaded.recent().get(0).commandId());
-            assertEquals("cmd-2", reloaded.last().orElseThrow().commandId());
-            assertEquals("boom", reloaded.last().orElseThrow().error());
-        } finally {
-            db.close();
-        }
-    }
-
-    @Test
-    void migrationIsIdempotent() throws Exception {
+    void migrationIsIdempotentAndDoesNotCreateAuditTable() throws Exception {
         H2DataBase db = freshDatabase();
         try {
             MigrationManager manager = new MigrationManager(db,
@@ -111,8 +90,7 @@ class RemotePersistenceTest {
                             new V003__CreateRemoteTables()));
             assertDoesNotThrow(manager::migrate);
             assertTrue(new RemoteCredentialRepository(db).find().isEmpty());
-            assertTrue(new RemoteAuditLog(db).recent().isEmpty());
-            // (no init() needed: an uninitialized cache is already empty)
+            assertFalse(tableExists(db, "remote_audit_log"));
         } finally {
             db.close();
         }
@@ -130,5 +108,16 @@ class RemotePersistenceTest {
                 List.of(new V001__CreatePlayerTables(),
                         new V003__CreateRemoteTables())).migrate();
         return db;
+    }
+
+    private static boolean tableExists(H2DataBase db, String table) throws Exception {
+        try (var conn = db.getConnection();
+             var stmt = conn.prepareStatement(
+                     "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = ?")) {
+            stmt.setString(1, table.toUpperCase(java.util.Locale.ROOT));
+            try (var rs = stmt.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
     }
 }

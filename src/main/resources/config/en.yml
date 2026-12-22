@@ -1,5 +1,5 @@
 # This version of the file, usually does not need to be changed, the update check uses it
-config-version: 2.1.0
+config-version: 2.1.1
 # Auto update / Auto download
 check-update:
   enable: true
@@ -133,3 +133,11 @@ ban-words:
   enable: true
   log-to-console: true
   words: "fuck,damn,shit,dog,junk,**"
+
+# NitroWater remote platform connection (experimental).
+# Enabling this feature means you agree to the Privacy Policy:
+# https://danburen.github.io/nitrowater-plugin-docs/velochatx/en/privacy.html
+# Open source: https://github.com/Danburen/VeloChatX | blank endpoint uses the built-in default.
+remote:
+  enable: false
+  endpoint: ""

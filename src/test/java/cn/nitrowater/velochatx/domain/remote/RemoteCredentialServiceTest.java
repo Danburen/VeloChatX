@@ -16,11 +16,29 @@ class RemoteCredentialServiceTest {
 
     private static RemoteCredentialService service(RemoteTestSupport.FakeStore store) throws Exception {
         Config config = new Config(new FileConfigData(new HashMap<>(
-                Map.of("enable", true, "endpoint", "https://example.test/api/public/instance"))));
+                Map.of("remote.enable", true, "remote.endpoint", "https://example.test/api/public/instance"))));
         RemoteCredentialServiceImpl service = new RemoteCredentialServiceImpl(
                 config, store, new RemoteSecretCodec(new byte[32]));
         service.init();
         return service;
+    }
+
+    @Test
+    void blankEndpointFallsBackToBuiltInDefault() throws Exception {
+        RemoteTestSupport.FakeStore store = new RemoteTestSupport.FakeStore();
+        Config blank = new Config(new FileConfigData(new HashMap<>(Map.of("remote.enable", true))));
+        RemoteCredentialServiceImpl service = new RemoteCredentialServiceImpl(
+                blank, store, new RemoteSecretCodec(new byte[32]));
+        service.init();
+
+        assertEquals(RemoteDefaults.DEFAULT_ENDPOINT, service.endpoint());
+
+        Config custom = new Config(new FileConfigData(new HashMap<>(
+                Map.of("remote.endpoint", "https://nitrowater.example"))));
+        RemoteCredentialServiceImpl customService = new RemoteCredentialServiceImpl(
+                custom, store, new RemoteSecretCodec(new byte[32]));
+        customService.init();
+        assertEquals("https://nitrowater.example", customService.endpoint());
     }
 
     @Test

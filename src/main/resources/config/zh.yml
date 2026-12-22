@@ -4,7 +4,7 @@
 # Available language zh,en
 
 # 此文件的版本，通常不需要改变，检测更新需要用到
-config-version: 2.1.0
+config-version: 2.1.1
 # 自动更新 / 自动下载
 check-update:
   enable: true
@@ -137,3 +137,11 @@ ban-words:
   enable: true
   log-to-console: true
   words: "操,干,日,狗,垃圾,傻逼"
+
+# NitroWater 远程平台连接（实验性功能）。
+# 启用此功能即表示您同意隐私协议：
+# https://docs.nitrowater.cn/plugin/velochatx/privacy.html
+# 源码开源：https://github.com/Danburen/VeloChatX | endpoint 留空使用内置默认地址。
+remote:
+  enable: false
+  endpoint: ""

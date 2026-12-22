@@ -6,25 +6,25 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Explicit remote RPC capabilities. There is no local permission tier: the capability list
- * tells the owner-facing dashboard which methods exist, and {@code requiresConfirmation} marks
- * state-changing system operations (such as config reload) that should be confirmed there before
- * sending. There is no generic command or reflection entry point.
+ * Explicit remote RPC capabilities.
+ * <p>
+ * Remote acts as the NitroWater platform entry. The only exposed method is the read-only
+ * {@code status} snapshot used by the instance card; future AI-assisted configuration will add
+ * explicit capabilities here rather than a generic command endpoint.
+ * </p>
  */
 public enum RemoteCapability {
 
-    STATUS("status", false),
-    ONLINE_PLAYERS("onlinePlayers", false),
-    QUERY_AUDIT_LOG("queryAuditLog", false),
-    BROADCAST("broadcast", false),
-    RELOAD("reload", true);
+    STATUS("status");
 
     private final String method;
-    private final boolean requiresConfirmation;
 
-    RemoteCapability(String method, boolean requiresConfirmation) {
+    RemoteCapability(String method) {
         this.method = method;
-        this.requiresConfirmation = requiresConfirmation;
+    }
+
+    public String method() {
+        return method;
     }
 
     public static Optional<RemoteCapability> fromMethod(String method) {
@@ -43,16 +43,5 @@ public enum RemoteCapability {
         return Arrays.stream(values())
                 .map(RemoteCapability::method)
                 .collect(Collectors.toUnmodifiableSet());
-    }
-
-    public String method() {
-        return method;
-    }
-
-    /**
-     * Whether the user should explicitly confirm this operation before it is sent.
-     */
-    public boolean requiresConfirmation() {
-        return requiresConfirmation;
     }
 }
