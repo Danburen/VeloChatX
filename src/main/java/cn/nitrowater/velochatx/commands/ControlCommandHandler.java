@@ -1,11 +1,7 @@
 package cn.nitrowater.velochatx.commands;
 
-import cn.nitrowater.velochatx.domain.player.PlayerService;
-import cn.nitrowater.velochatx.domain.remote.RemoteClient;
-import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.shared.*;
 import cn.nitrowater.waterapi.domain.command.CommandManager;
-import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
 import cn.nitrowater.waterapi.domain.spi.CommandHandler;
 import cn.nitrowater.waterapi.domain.spi.CommandNode;
@@ -27,11 +23,9 @@ import java.util.stream.Stream;
  */
 public class ControlCommandHandler implements CommandHandler {
 
-    private static final List<String> BLOCK_ACTIONS = List.of("block", "unblock");
     private static final List<String> BAN_ACTIONS = List.of("ban", "unban");
     private static final List<String> CONFIG_FILES = List.of("config", "message", "broadcast");
-    private static final List<String> CONFIG_ACTIONS = List.of("reload", "update", "diff", "migrate");
-    private static final List<String> REMOTE_ACTIONS = List.of("set", "status", "connect", "disconnect");
+    private static final List<String> CONFIG_ACTIONS = List.of("reload", "update", "diff", "migration");
     /**
      * Valid config targets for the third token: a managed file name or {@code all}.
      */
@@ -40,6 +34,9 @@ public class ControlCommandHandler implements CommandHandler {
     private final ServiceFactory serviceFactory;
     private final CommandHelper helper;
     private final BanCommandHandler banCommandHandler;
+    private final RemoteCommandHandler remoteCommandHandler;
+    private final StatusCommandHandler statusCommandHandler;
+    private final PlayerCommandHandler playerCommandHandler;
     /**
      * The command tree — the single source of truth for dispatch, help and completion.
      * Built once in the constructor and shared with registration via {@link #buildTree()}.
@@ -49,7 +46,16 @@ public class ControlCommandHandler implements CommandHandler {
     public ControlCommandHandler(ServiceFactory serviceFactory) {
         this.serviceFactory = serviceFactory;
         this.helper = serviceFactory.getCommandHelper();
-        this.banCommandHandler = new BanCommandHandler(serviceFactory.getPlayerService(), helper);
+        this.banCommandHandler = new BanCommandHandler(
+                serviceFactory.getPlayerService(), helper,
+                serviceFactory.getPlayerActionService(),
+                serviceFactory.getKernel().getMessageService());
+        this.remoteCommandHandler = new RemoteCommandHandler(
+                serviceFactory.getRemoteClient(),
+                serviceFactory.getRemoteCredentialService(),
+                helper);
+        this.statusCommandHandler = new StatusCommandHandler(serviceFactory.getOperations(), helper);
+        this.playerCommandHandler = new PlayerCommandHandler(serviceFactory);
         this.root = buildRoot();
     }
 
@@ -67,9 +73,9 @@ public class ControlCommandHandler implements CommandHandler {
 
     /**
      * The full subcommand declaration (tree = table: dispatch, help and completion all read
-     * it). Each command accepts its own {@code velochatx.player.<cmd>} /
-     * {@code velochatx.admin.<cmd>} node, the group node, and (for player commands)
-     * {@code velochatx.admin}.
+     * it). Each command accepts its own {@code velochatx.player.<cmd>} / {@code
+     * velochatx.admin.<cmd>} node, the group node, and (for player commands) {@code
+     * velochatx.admin}.
      */
     private CommandNode buildRoot() {
 // Bare `/velochatx` prints help; pass `this` (not `this::execute`) to keep tab completion.
@@ -88,6 +94,7 @@ public class ControlCommandHandler implements CommandHandler {
         root.child(child("block", CommandNode.Access.PLAYER, true));
         root.child(child("unblock", CommandNode.Access.PLAYER, true));
         root.child(child("list", CommandNode.Access.PLAYER, true));
+        root.child(child("me", CommandNode.Access.PLAYER, true));
         return root.build();
     }
 
@@ -114,6 +121,14 @@ public class ControlCommandHandler implements CommandHandler {
     private boolean handleHelp(CommandSource source) {
         helper.sendInfo(source, pluginIdentity());
 
+        // These are registered as standalone commands rather than children of /velochatx.
+        if (source.hasAnyPermission(VeloChatXPermissions.playerNodes("mention"))) {
+            helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.MENTION_COMMAND_FORMAT, source));
+        }
+        if (source.hasAnyPermission(VeloChatXPermissions.playerNodes("vcmsg"))) {
+            helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.MSG_COMMAND_FORMAT, source));
+        }
+
         Set<VeloChatXSystemMessage> printed = new LinkedHashSet<>();
         // Same visibility filter as completion: only what this source may actually run.
         for (String name : availableCommandNames(source)) {
@@ -131,6 +146,7 @@ public class ControlCommandHandler implements CommandHandler {
                 case "off" -> VeloChatXSystemMessage.OFF_COMMAND_FORMAT;
                 case "block", "unblock" -> VeloChatXSystemMessage.CONTROL_COMMAND_FORMAT;
                 case "list" -> VeloChatXSystemMessage.LIST_COMMAND_FORMAT;
+                case "me" -> VeloChatXSystemMessage.ME_COMMAND_FORMAT;
                 default -> null;
             };
             // block/unblock share one format: print each format only once
@@ -148,192 +164,6 @@ public class ControlCommandHandler implements CommandHandler {
             }
         }
         return true;
-    }
-
-    /**
-     * Report a one-shot runtime status summary: how many servers are declared (and how many of
-     * them Velocity has registered), how many channels are loaded and how many broadcast messages
-     * exist. The numbers come from the same {@link StatusSnapshot} the debug-level startup
-     * self-check uses.
-     */
-    private boolean handleStatus(CommandSource source) {
-        VeloChatXOperations operations = serviceFactory.getOperations();
-        StatusSnapshot snapshot = operations.statusSnapshot();
-
-        helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.STATUS_COMMAND_TITLE, source));
-// "Online" means registered in Velocity (not liveness); registeredCount includes UNBOUND ids.
-        helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.STATUS_SERVER_LINE, source,
-                snapshot.getServerBound(), snapshot.getServerOnline(), snapshot.getServerOffline(),
-                snapshot.getRegisteredServers().size()));
-        helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.STATUS_CHANNEL_LINE, source,
-                snapshot.getChannelCount()));
-        helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.STATUS_BROADCAST_LINE, source,
-                snapshot.getBroadcastMessageTotal(),
-                snapshot.getBroadcastGlobalMessages(),
-                snapshot.getBroadcastLocaleMessages()));
-// Binding states: BOUND (declared+registered), UNBOUND (registered only), PHANTOM (declared only).
-        Map<String, String> states = snapshot.getBindingStates();
-        helper.sendInfo(source, helper.getMessage(
-                VeloChatXSystemMessage.STATUS_BINDING_TITLE, source, states.size()));
-        states.forEach((name, state) -> helper.sendInfo(source, helper.getMessage(
-                VeloChatXSystemMessage.STATUS_BINDING_ENTRY, source, name, switch (state) {
-                    case "BOUND" -> "§a" + state;
-                    case "UNBOUND" -> "§e" + state;
-                    case "PHANTOM" -> "§c" + state;
-                    default -> state;
-                })));
-        List<BindingDiagnostics.Issue> issues = operations.bindingIssues();
-        long warnings = issues.stream()
-                .filter(issue -> issue.severity() == BindingDiagnostics.Severity.WARNING)
-                .count();
-        if (issues.isEmpty()) {
-            helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.BINDING_CHECK_OK, source));
-        } else {
-            helper.sendInfo(source, helper.getMessage(
-                    VeloChatXSystemMessage.STATUS_BINDING_ISSUES, source, issues.size(), warnings));
-            for (BindingDiagnostics.Issue issue : issues) {
-                helper.sendInfo(source, helper.getMessage(issue.template(), source, issue.args()));
-            }
-        }
-        return true;
-    }
-
-    /**
-     * {@code /velochatx remote <set|status|connect|disconnect>}. The api key is accepted as an
-     * argument but never echoed: status and logs only show {@code nw_****<last4>}.
-     */
-    private boolean handleRemote(CommandSource source, String[] args) {
-        RemoteClient client = serviceFactory.getRemoteClient();
-        RemoteCredentialService credentials = serviceFactory.getRemoteCredentialService();
-        if (args.length < 2) {
-            helper.sendInfo(source, helper.getMessage(
-                    VeloChatXSystemMessage.REMOTE_COMMAND_FORMAT, source));
-            return true;
-        }
-        switch (args[1].toLowerCase(Locale.ROOT)) {
-            case "set" -> {
-                if (args.length != 3) {
-                    helper.sendError(source, VeloChatXCustomMessage.INCORRECT_COMMAND_ARGUMENTS);
-                    helper.sendInfo(source, helper.getMessage(
-                            VeloChatXSystemMessage.REMOTE_COMMAND_FORMAT, source));
-                    return false;
-                }
-                try {
-                    credentials.setKey(args[2]);
-                } catch (IllegalArgumentException e) {
-                    helper.sendError(source, VeloChatXSystemMessage.REMOTE_SET_FAILURE);
-                    return false;
-                }
-                helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.REMOTE_SET_SUCCESS,
-                        source, credentials.instanceId().orElse("<none>")));
-                client.start();
-                return true;
-            }
-            case "status" -> {
-                RemoteClient.RemoteStatusInfo info = client.statusInfo();
-                helper.sendInfo(source, helper.getMessage(
-                        VeloChatXSystemMessage.REMOTE_STATUS_TITLE, source));
-                helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.REMOTE_STATUS_LINE,
-                        source, info.configured(), info.connectionState(), info.key(),
-                        info.instanceId(), info.displayName()));
-                helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.REMOTE_STATUS_DETAIL_LINE,
-                        source, info.queuedResults(),
-                        info.lastEventId().isEmpty() ? "-" : info.lastEventId(),
-                        info.haltReason().isEmpty() ? "-" : info.haltReason()));
-                return true;
-            }
-            case "connect" -> {
-                if (!credentials.enabled() || !credentials.hasKey()) {
-                    helper.sendError(source, VeloChatXSystemMessage.REMOTE_DISABLED);
-                    return false;
-                }
-                client.start();
-                helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.REMOTE_CONNECTED, source));
-                return true;
-            }
-            case "disconnect" -> {
-                client.pause();
-                helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.REMOTE_DISCONNECTED, source));
-                return true;
-            }
-            default -> {
-                helper.sendError(source, VeloChatXCustomMessage.UNKNOWN_COMMAND);
-                helper.sendInfo(source, helper.getMessage(
-                        VeloChatXSystemMessage.REMOTE_COMMAND_FORMAT, source));
-                return false;
-            }
-        }
-    }
-
-    private boolean handlePlayerCommand(CommandSource source, String subCommand, String[] args) {
-        Optional<UPlayer> optPlayer = helper.toUPlayer(source);
-        if (optPlayer.isEmpty()) {
-            return false;
-        }
-
-        UPlayer player = optPlayer.get();
-        PlayerService playerService = serviceFactory.getPlayerService();
-
-        switch (subCommand) {
-            case "on" -> {
-                playerService.setChatOffline(player.getUuid(), false);
-                helper.sendSuccess(source, VeloChatXCustomMessage.ENABLE_VC_CHAT);
-                return true;
-            }
-            case "off" -> {
-                playerService.setChatOffline(player.getUuid(), true);
-                helper.sendInfo(source, "§4" + helper.getMessage(VeloChatXCustomMessage.DISABLE_VC_CHAT, source));
-                return true;
-            }
-            case "list" -> {
-                // /velochatx list [block]; bare `list` defaults to `block`
-                if (args.length > 2 || (args.length == 2 && !args[1].equalsIgnoreCase("block"))) {
-                    helper.sendError(source, VeloChatXCustomMessage.INCORRECT_COMMAND_ARGUMENTS);
-                    helper.sendInfo(source, helper.getMessage(VeloChatXSystemMessage.LIST_COMMAND_FORMAT, source));
-                    return false;
-                }
-                var attrs = playerService.getOrCreateAttrs(player.getUuid());
-                if (attrs.getBlockedPlayers().isEmpty()) {
-                    helper.sendInfo(source, helper.getMessage(VeloChatXCustomMessage.EMPTY_LIST_SHOW, source));
-                    return true;
-                }
-                helper.sendSuccess(source, VeloChatXCustomMessage.REJECT_LIST_SHOW);
-                attrs.getBlockedPlayers().forEach(uuid -> {
-                    String name = serviceFactory.getWProxyServer().getPlayer(uuid)
-                            .map(UPlayer::getLoginName)
-                            .orElseGet(() -> playerService.getPlayerName(uuid).orElse("Unknown"));
-                    helper.sendInfo(source, "§6*§r " + name);
-                });
-                return true;
-            }
-            case "block", "unblock" -> {
-                if (!helper.checkArgs(source, args, 2, 2)
-                        || !helper.checkNotSelf(source, args[1])) {
-                    return false;
-                }
-                Optional<UPlayer> optTarget = helper.getPlayer(args[1]);
-                if (optTarget.isEmpty()) {
-                    helper.sendError(source, VeloChatXCustomMessage.FAIL_FIND_PLAYER);
-                    return false;
-                }
-                UPlayer target = optTarget.get();
-                PlaceholderContext targetContext = helper.contextOf(target);
-                if (subCommand.equals("block")) {
-                    playerService.blockPlayer(player.getUuid(), target.getUuid());
-                    helper.sendInfo(source, serviceFactory.getKernel().getPlaceholderService()
-                            .resolve(helper.getMessage(VeloChatXCustomMessage.HAS_BLOCK, source), targetContext));
-                } else {
-                    playerService.unblockPlayer(player.getUuid(), target.getUuid());
-                    helper.sendInfo(source, serviceFactory.getKernel().getPlaceholderService()
-                            .resolve(helper.getMessage(VeloChatXCustomMessage.HAS_UNBLOCK, source), targetContext));
-                }
-                return true;
-            }
-            default -> {
-                helper.sendError(source, VeloChatXCustomMessage.UNKNOWN_COMMAND);
-                return false;
-            }
-        }
     }
 
     /**
@@ -401,7 +231,7 @@ public class ControlCommandHandler implements CommandHandler {
             return false;
         }
         if (command.getAccess() == CommandNode.Access.PLAYER) {
-            return handlePlayerCommand(source, subCommand, args);
+            return playerCommandHandler.execute(source, args);
         }
         // Administrative subcommands; `placeholder`'s player-only gate already ran above.
         switch (subCommand) {
@@ -416,10 +246,10 @@ public class ControlCommandHandler implements CommandHandler {
                 return true;
             }
             case "status" -> {
-                return handleStatus(source);
+                return statusCommandHandler.execute(source, args);
             }
             case "remote" -> {
-                return handleRemote(source, args);
+                return remoteCommandHandler.execute(source, args);
             }
             case "ban", "unban" -> {
                 return banCommandHandler.execute(source, args);
@@ -479,7 +309,7 @@ public class ControlCommandHandler implements CommandHandler {
         CommandNode remoteNode = root.getChild("remote");
         if (args.length == 2 && subCommand.equals("remote")
                 && remoteNode != null && source.hasAnyPermission(remoteNode.getPermissions())) {
-            return REMOTE_ACTIONS;
+            return remoteCommandHandler.tabComplete(source, args);
         }
         // /<cmd> ban <player> [duration] | unban <player>
         if (BAN_ACTIONS.contains(subCommand)) {
@@ -488,18 +318,13 @@ public class ControlCommandHandler implements CommandHandler {
                 return banCommandHandler.tabComplete(source, args);
             }
         }
-
-        CommandNode blockNode = BLOCK_ACTIONS.contains(subCommand) ? root.getChild(subCommand) : null;
-        if (args.length == 2 && blockNode != null
-                && source.isPlayer() && source.hasAnyPermission(blockNode.getPermissions())) {
-            return helper.getPlayerNamesExcluding(source);
+        // Player subcommands: block/unblock player names, list -> block.
+        CommandNode playerNode = root.getChild(subCommand);
+        if (args.length == 2 && playerNode != null
+                && playerNode.getAccess() == CommandNode.Access.PLAYER
+                && playerNode.isVisible(source)) {
+            return playerCommandHandler.tabComplete(source, args);
         }
-
-        // /<cmd> list <action> — only `block` exists for now
-        if (args.length == 2 && subCommand.equals("list")) {
-            return List.of("block");
-        }
-
         return List.of();
     }
 }

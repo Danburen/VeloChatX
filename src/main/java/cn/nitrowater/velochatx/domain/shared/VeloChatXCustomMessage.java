@@ -24,6 +24,7 @@ public enum VeloChatXCustomMessage implements MessageTemplate {
     BAN_WORDS("ban-words-message"),
     BANNED("banned-message"),
     BANNED_PERMANENT("banned-permanent-message"),
+    UNBANNED("unbanned-message"),
     REJECT_LIST_SHOW("reject-list-show-message"),
     EMPTY_LIST_SHOW("empty-list-show-message"),
     ENABLE_VC_CHAT("enable-vc-chat-message"),

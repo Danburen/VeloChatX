@@ -30,7 +30,7 @@ class VeloChatXPermissionsTest {
     @Test
     void adminNodesAcceptOwnCommandThenGroup() {
         for (String command : List.of("config", "reload", "show-channel-info",
-                "status", "placeholder", "ban", "unban")) {
+                "status", "placeholder", "remote", "ban", "unban")) {
             assertEquals(
                     List.of("velochatx.admin." + command, "velochatx.admin"),
                     VeloChatXPermissions.adminNodes(command),
@@ -40,7 +40,7 @@ class VeloChatXPermissionsTest {
 
     @Test
     void playerNodesAcceptOwnCommandThenPlayerThenAdmin() {
-        for (String command : List.of("on", "off", "block", "unblock", "list",
+        for (String command : List.of("on", "off", "block", "unblock", "list", "me",
                 "mention", "vcmsg")) {
             assertEquals(
                     List.of("velochatx.player." + command, "velochatx.player", "velochatx.admin"),

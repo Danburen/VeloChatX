@@ -467,9 +467,10 @@ class VCXEventHandlerTest {
         VCXEventHandler handler = handler();
 
         handler.onChat(new PlayerChatEvent(alice, "hi", "lobby"));
+        handler.onChat(new PlayerChatEvent(alice, "still here", "lobby"));
 
-        assertEquals(List.of("Banned for 5m"), sender.playerMessageTexts(alice));
-        assertEquals(WColor.RED, sender.playerMessages.get(0).color());
+        assertTrue(sender.playerMessageTexts(alice).isEmpty(),
+                "banned chat attempts must be blocked silently");
         assertTrue(sender.playerMessageTexts(bob).isEmpty());
 
         sender.playerMessages.clear();
@@ -479,16 +480,24 @@ class VCXEventHandlerTest {
     }
 
     @Test
-    void permanentBanNoticeIsLocalizedForTheSender() {
+    void permanentBanNoticeIsLocalizedOnceOnLoginAndChatStaysSilent() {
         build(mainConfig("crossing-chat-enable", true, "log-text.enable", false), baseBroadcast());
         messageService.put("zh", "banned-permanent-message", "禁止跨服闲聊");
         UPlayer alice = TestPlayers.online(proxy, "Alice", "lobby", Locale.CHINESE);
         playerService.banPlayerPermanently(alice.getUuid());
+        VCXEventHandler handler = handler();
 
-        handler().onChat(new PlayerChatEvent(alice, "hi", "lobby"));
+        handler.onLogin(new PlayerLoginEvent(alice));
 
-        assertEquals(List.of("禁止跨服闲聊"), sender.playerMessageTexts(alice));
+        assertEquals("禁止跨服闲聊", sender.playerMessageTexts(alice).get(0));
         assertEquals(WColor.RED, sender.playerMessages.get(0).color());
+
+        sender.playerMessages.clear();
+        handler.onChat(new PlayerChatEvent(alice, "hi", "lobby"));
+        handler.onChat(new PlayerChatEvent(alice, "hi again", "lobby"));
+
+        assertTrue(sender.playerMessageTexts(alice).isEmpty(),
+                "chat attempts after login must not repeat the ban notice");
     }
 
     @Test

@@ -2,14 +2,20 @@ package cn.nitrowater.velochatx.commands;
 
 import cn.nitrowater.velochatx.domain.player.BanDuration;
 import cn.nitrowater.velochatx.domain.player.BanEntry;
+import cn.nitrowater.velochatx.domain.player.BanStatus;
 import cn.nitrowater.velochatx.domain.player.PlayerService;
 import cn.nitrowater.velochatx.domain.shared.CommandHelper;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXCustomMessage;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
+import cn.nitrowater.waterapi.domain.message.MessageService;
+import cn.nitrowater.waterapi.domain.model.UPlayer;
+import cn.nitrowater.waterapi.domain.shared.common.WColor;
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
+import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.IllegalFormatException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -30,10 +36,15 @@ public class BanCommandHandler {
 
     private final PlayerService playerService;
     private final CommandHelper helper;
+    private final PlayerActionService actionService;
+    private final MessageService messageService;
 
-    public BanCommandHandler(PlayerService playerService, CommandHelper helper) {
+    public BanCommandHandler(PlayerService playerService, CommandHelper helper,
+                             PlayerActionService actionService, MessageService messageService) {
         this.playerService = playerService;
         this.helper = helper;
+        this.actionService = actionService;
+        this.messageService = messageService;
     }
 
     /**
@@ -81,16 +92,63 @@ public class BanCommandHandler {
             helper.sendError(source, VeloChatXCustomMessage.FAIL_FIND_PLAYER, targetName);
             return false;
         }
-        String displayName = playerService.getPlayerName(targetUuid.get()).orElse(targetName);
-        if (duration == null) {
-            playerService.banPlayerPermanently(targetUuid.get());
+        UUID uuid = targetUuid.get();
+        String displayName = playerService.getPlayerName(uuid).orElse(targetName);
+        Optional<BanStatus> existing = playerService.getBanStatus(uuid);
+        if (existing.isPresent() && existing.get().permanent()) {
+            // A temporary/stacking ban never downgrades an existing permanent ban.
             helper.sendSuccess(source, VeloChatXSystemMessage.BAN_PERMANENT_SUCCESS, displayName);
-        } else {
-            playerService.banPlayer(targetUuid.get(), duration);
-            helper.sendSuccess(source, VeloChatXSystemMessage.BAN_SUCCESS,
-                    displayName, BanDuration.format(duration));
+            return true;
         }
+        if (duration == null) {
+            playerService.banPlayerPermanently(uuid);
+            helper.sendSuccess(source, VeloChatXSystemMessage.BAN_PERMANENT_SUCCESS, displayName);
+            notifyTarget(displayName, null);
+            return true;
+        }
+        if (existing.isPresent()) {
+            Duration total = existing.get().remaining().plus(duration);
+            playerService.banPlayer(uuid, total);
+            helper.sendSuccess(source, VeloChatXSystemMessage.BAN_EXTENDED_SUCCESS, displayName,
+                    BanDuration.format(duration), BanDuration.format(total));
+            notifyTarget(displayName, total);
+            return true;
+        }
+        playerService.banPlayer(uuid, duration);
+        helper.sendSuccess(source, VeloChatXSystemMessage.BAN_SUCCESS,
+                displayName, BanDuration.format(duration));
+        notifyTarget(displayName, duration);
         return true;
+    }
+
+    /**
+     * Tell the target directly when they are online; offline players see the same
+     * {@code banned-message} / {@code banned-permanent-message} once on their next login.
+     * Chat attempts while banned are blocked silently.
+     */
+    private void notifyTarget(String displayName, Duration duration) {
+        if (actionService == null || messageService == null) {
+            return;
+        }
+        Optional<UPlayer> target = helper.getPlayer(displayName);
+        if (target.isEmpty()) {
+            return;
+        }
+        UPlayer player = target.get();
+        VeloChatXCustomMessage template = duration == null
+                ? VeloChatXCustomMessage.BANNED_PERMANENT
+                : VeloChatXCustomMessage.BANNED;
+        String message = player.getEffectiveLocale()
+                .map(locale -> messageService.getMessage(template.getKey(), locale.getLanguage()))
+                .orElseGet(() -> messageService.getMessage(template.getKey()));
+        if (duration != null) {
+            try {
+                message = String.format(message, BanDuration.format(duration));
+            } catch (IllegalFormatException ignored) {
+                // Keep the raw template if an admin customized it without %s.
+            }
+        }
+        actionService.sendMessage(player, message, WColor.RED);
     }
 
     private boolean listBans(CommandSource source, String[] args) {
@@ -132,7 +190,27 @@ public class BanCommandHandler {
             return false;
         }
         helper.sendSuccess(source, VeloChatXSystemMessage.UNBAN_SUCCESS, displayName);
+        notifyUnbanned(displayName);
         return true;
+    }
+
+    /**
+     * Tell the target directly when they are online that the ban has been lifted.
+     */
+    private void notifyUnbanned(String displayName) {
+        if (actionService == null || messageService == null) {
+            return;
+        }
+        Optional<UPlayer> target = helper.getPlayer(displayName);
+        if (target.isEmpty()) {
+            return;
+        }
+        UPlayer player = target.get();
+        String message = player.getEffectiveLocale()
+                .map(locale -> messageService.getMessage(
+                        VeloChatXCustomMessage.UNBANNED.getKey(), locale.getLanguage()))
+                .orElseGet(() -> messageService.getMessage(VeloChatXCustomMessage.UNBANNED.getKey()));
+        actionService.sendMessage(player, message, WColor.GREEN);
     }
 
     /**
@@ -150,7 +228,14 @@ public class BanCommandHandler {
         }
         if (args.length == 2 && "unban".equalsIgnoreCase(args[0])) {
             String prefix = args[1] == null ? "" : args[1].toLowerCase(Locale.ROOT);
-            return helper.getPlayerNamesExcluding(source).stream()
+            List<String> candidates = new ArrayList<>();
+            playerService.listActiveBans().forEach(entry -> candidates.add(entry.playerName()));
+            for (String name : helper.getPlayerNamesExcluding(source)) {
+                if (!candidates.contains(name)) {
+                    candidates.add(name);
+                }
+            }
+            return candidates.stream()
                     .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
                     .toList();
         }

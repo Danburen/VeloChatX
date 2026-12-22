@@ -82,9 +82,9 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
             return;
         }
         // Cross-server chat ban: banned players can still receive messages but cannot send them.
-        Optional<BanStatus> banStatus = playerService.getBanStatus(uuid);
-        if (banStatus.isPresent()) {
-            sendBanNotice(player, banStatus.get());
+        // The ban notice is sent once when banned (and once on login if offline); chat attempts
+        // are blocked silently so a banned player is not spammed on every message.
+        if (playerService.getBanStatus(uuid).isPresent()) {
             return;
         }
         String finalMessage = chatService.formatMessage(message, player);
@@ -290,6 +290,9 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
         UPlayer player = event.getPlayer();
         // storeOrUpdatePlayerBaseInfo returns true when the player ALREADY existed.
         boolean isFirstJoin = !playerService.storeOrUpdatePlayerBaseInfo(player);
+        // Banned players banned while offline get their one-time notice on login.
+        playerService.getBanStatus(player.getUuid())
+                .ifPresent(status -> sendBanNotice(player, status));
         // Broadcast proxy join (broadcast to all)
         broadcastService.broadcastProxyJoin(player);
         // Send welcome message
