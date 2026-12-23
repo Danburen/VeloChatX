@@ -1,13 +1,15 @@
 # VeloChatX
 
-<img src="https://danburen.github.io/nitrowater-plugin-docs/velochatx/logo.svg" width="480" height="480" alt="VeloChatX">
-
-![GitHub Release](https://img.shields.io/github/v/release/Danburen/VeloChatX?label=Latest%20Release)
-![GitHub License](https://img.shields.io/github/license/danburen/VeloChatX?label=License)
-![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/danburen/VeloChatX/total)
-![bStats Servers](https://img.shields.io/bstats/servers/23273)
-
-**[English README](https://github.com/Danburen/VeloChatX/blob/main/README.md)**
+<div align="center">
+  <img src="https://danburen.github.io/nitrowater-plugin-docs/velochatx/logo.svg" width="240" height="240" alt="VeloChatX">
+  <br>
+  <img src="https://img.shields.io/github/v/release/Danburen/VeloChatX?label=Latest%20Release" alt="GitHub Release">
+  <img src="https://img.shields.io/github/license/danburen/VeloChatX?label=License" alt="GitHub License">
+  <img src="https://img.shields.io/github/downloads/Danburen/VeloChatX/total" alt="GitHub Downloads (all assets, all releases)">
+  <img src="https://img.shields.io/bstats/servers/23273" alt="bStats Servers">
+  <br><br>
+  <a href="https://github.com/Danburen/VeloChatX/blob/main/README.md">English</a> | <strong>简体中文</strong>
+</div>
 
 ### 📖 文档
 
@@ -41,22 +43,26 @@ VeloChatX 是一款面向 Minecraft 代理服的现代跨服聊天插件，提�
 - **细粒度命令权限**：支持按权限过滤 Tab 补全。
 - **自动更新**：可选检查新版本。
 
-> [!NOTE]
-> 查看版本变更：
->
-> 📖 更新日志：[简体中文](https://github.com/Danburen/VeloChatX/tree/main/docs/common/zh/changelog) / [English](https://github.com/Danburen/VeloChatX/tree/main/docs/common/en/changelog)
->
-> 📖 升级指南：[简体中文](https://github.com/Danburen/VeloChatX/tree/main/docs/common/zh/upgrade) / [English](https://github.com/Danburen/VeloChatX/tree/main/docs/common/en/upgrade)
-
 ### 🚀 快速开始
 
 * 从最新 [Release](https://github.com/Danburen/VeloChatX/releases) 下载插件
-* 将 `VeloChatX` 文件放入 `Velocity`（或 `BungeeCord`）的插件文件夹
-* **启动**服务器，插件会自动生成配置文件
-* **停止**服务器并编辑配置文件
-* **重启**服务器即可开始使用
+* 将 `VeloChatX` 的 jar 放入 Velocity 或 BungeeCord 代理服的 `plugins/` 目录（同一个 jar 同时支持两者）
+* **启动**代理服，插件会自动生成配置文件
+* **停止**代理服并编辑配置文件
+* **重启**代理服即可开始使用
 
 *首次安装时，建议先阅读插件配置指南和我们的文档。*
+
+### 📖 更新日志
+> 查看 [简体中文](https://github.com/Danburen/VeloChatX/blob/main/changelog/README.zh-CN.md) / [English](https://github.com/Danburen/VeloChatX/blob/main/changelog/README.md)
+
+### 🔧 升级指南（2.1.0 起）
+> 1. 下载新版本 jar，替换 `plugins/VeloChatX/` 中的旧 jar（BungeeCord 请放入 BungeeCord 的 `plugins/` 目录）。
+> 2. 重启代理服一次；插件会自动执行数据库迁移并加载配置。
+> 3. 执行 `/velochatx config update`（默认更新全部配置）。它会补齐新版本新增的配置项和注释，并同步 `config-version`，同时保留已有的配置值和注释；发生改动的文件会自动备份到 `bak/`。
+> 4. 执行 `/velochatx config reload` 或直接重启代理服，使配置生效。
+>
+> *查看升级指南：[简体中文](https://github.com/Danburen/VeloChatX/blob/main/docs/upgrade/upgrade.zh-CN.md) / [English](https://github.com/Danburen/VeloChatX/blob/main/docs/upgrade/upgrade.md)*
 
 ### 🛠️ 如何构建
 
@@ -84,9 +90,9 @@ Windows：
 
 欢迎参与贡献！
 
-在提交 Issue 或 Pull Request 之前，请阅读 [CONTRIBUTING.md](../../CONTRIBUTING.md) 了解 Issue 模板、分支命名、提交信息规范和 Pull Request 要求。
+在提交 Issue 或 Pull Request 之前，请阅读 [CONTRIBUTING.md](contribution/CONTRIBUTING.md) 了解 Issue 模板、分支命名、提交信息规范和 Pull Request 要求。
 
-中文指南见 [CONTRIBUTING.zh-CN.md](../../CONTRIBUTING.zh-CN.md)。
+中文指南见 [CONTRIBUTING.zh-CN.md](contribution/CONTRIBUTING.zh-CN.md)。
 
 ### ❤️ 支持我们
 

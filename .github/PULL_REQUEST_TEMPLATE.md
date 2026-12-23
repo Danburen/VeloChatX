@@ -4,7 +4,7 @@
   - Bug fixes and new features require an existing Issue. Link it with `Fixes #123` (bug) or `Closes #123` (feature).
   - Reference relevant documentation and update both Chinese and English docs when behavior, configuration or platform capabilities change.
   - Local verification is required. Fill in the actual commands and results in the Verification table below; `compileJava`, `test` and `build` must pass.
-  - See docs/CONTRIBUTING.md for the full guidelines.
+  - See docs/contribution/CONTRIBUTING.md for the full guidelines.
 -->
 
 ## Summary

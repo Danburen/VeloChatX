@@ -1,13 +1,15 @@
 # VeloChatX
 
-<img src="https://danburen.github.io/nitrowater-plugin-docs/velochatx/logo.svg" width="480" height="480" alt="VeloChatX">
-
-![GitHub Release](https://img.shields.io/github/v/release/Danburen/VeloChatX?label=Latest%20Release)
-![GitHub License](https://img.shields.io/github/license/danburen/VeloChatX?label=License)
-![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/danburen/VeloChatX/total)
-![bStats Servers](https://img.shields.io/bstats/servers/23273)
-
-**[中文README](https://github.com/Danburen/VeloChatX/tree/main/docs/common/zh)**
+<div align="center">
+  <img src="https://danburen.github.io/nitrowater-plugin-docs/velochatx/logo.svg" width="240" height="240" alt="VeloChatX">
+  <br>
+  <img src="https://img.shields.io/github/v/release/Danburen/VeloChatX?label=Latest%20Release" alt="GitHub Release">
+  <img src="https://img.shields.io/github/license/danburen/VeloChatX?label=License" alt="GitHub License">
+  <img src="https://img.shields.io/github/downloads/danburen/VeloChatX/total" alt="GitHub Downloads (all assets, all releases)">
+  <img src="https://img.shields.io/bstats/servers/23273" alt="bStats Servers">
+  <br><br>
+  <strong>English</strong> | <a href="https://github.com/Danburen/VeloChatX/blob/main/docs/README.zh-CN.md">简体中文</a>
+</div>
 
 ### 📖 Document
 
@@ -39,21 +41,25 @@ See [Platform Support](https://danburen.github.io/nitrowater-plugin-docs/velocha
 - **Per-command permissions**: with permission-filtered tab completion.
 - **Auto update**: optional update checks.
 
-> [!NOTE]
-> See version changes:
-> 
-> 📖 Change Log: [简体中文](https://github.com/Danburen/VeloChatX/tree/main/docs/zh/changelog) / [English](https://github.com/Danburen/VeloChatX/tree/main/docs/en/changelog)
-> 
-> 🔧 To Upgrade : [简体中文](https://github.com/Danburen/VeloChatX/tree/main/docs/common/en/upgrade) / [English](https://github.com/Danburen/VeloChatX/tree/main/docs/common/zh/upgrade)
-
 ### 👉 Getting Start
 * Download the plugin from latest [Release](https://github.com/Danburen/VeloChatX/releases)
-* Put ```VeloChatX``` file to your ```Velocity``` plugin file
-* **Start** the server and the plugin will generate config files for you
-* **Stop** the server and configurate the configs file
-* **Restart** the server and enjoy.
+* Put the `VeloChatX` jar in the `plugins/` folder of your Velocity or BungeeCord proxy (the same jar supports both)
+* **Start** the proxy and the plugin will generate config files for you
+* **Stop** the proxy and edit the config files
+* **Restart** the proxy and enjoy.
 
 *We recommend you take a look at the plugin's configuration guide and our documentation, for your first installation.*
+
+### 📖 Changelog
+> See [简体中文](https://github.com/Danburen/VeloChatX/blob/main/changelog/README.zh-CN.md) / [English](https://github.com/Danburen/VeloChatX/blob/main/changelog/README.md)
+
+### 🔧 Upgrade (since 2.1.0)
+> 1. Download the new jar and replace the old jar in `plugins/VeloChatX/` (on BungeeCord, place it in BungeeCord's `plugins/` directory).
+> 2. Restart the proxy once; database migrations run automatically and the plugin loads its configuration.
+> 3. Run `/velochatx config update` (updates all config files by default). It fills in new config keys and comments and syncs `config-version` while preserving existing values and comments; changed files are automatically backed up to `bak/`.
+> 4. Run `/velochatx config reload` or restart the proxy to apply the updated configuration.
+>
+> *See Upgrade Guide: [简体中文](https://github.com/Danburen/VeloChatX/blob/main/docs/upgrade/upgrade.zh-CN.md) / [English](https://github.com/Danburen/VeloChatX/blob/main/docs/upgrade/upgrade.md)*
 
 ### 🧱 How to Build
 
@@ -77,9 +83,9 @@ The plugin jar will be in `build/libs/`.
 ### 🤝 Contributing
 Contributions are welcome! 
 
-Before opening an issue or pull request, please read [CONTRIBUTING.md](docs/CONTRIBUTING.md) for issue templates, branch naming, commit conventions, and pull request requirements. 
+Before opening an issue or pull request, please read [CONTRIBUTING.md](docs/contribution/CONTRIBUTING.md) for issue templates, branch naming, commit conventions, and pull request requirements. 
 
-中文指南见 [CONTRIBUTING.zh-CN.md](docs/CONTRIBUTING.zh-CN.md).
+中文指南见 [CONTRIBUTING.zh-CN.md](docs/contribution/CONTRIBUTING.zh-CN.md).
 
 ### ❤️ Support Us
 [![](https://pic1.afdiancdn.com/static/img/welcome/button-sponsorme.png)](https://afdian.com/a/WaterWood/plan)

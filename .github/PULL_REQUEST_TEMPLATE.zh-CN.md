@@ -4,7 +4,7 @@
   - 修复 Bug 和新增功能必须先有对应的 Issue，并使用 `Fixes #123`（Bug）或 `Closes #123`（新功能）关联。
   - 请参考并关联相关文档；如果改变了行为、配置或平台能力，请同步更新中英文文档。
   - 必须在本地验证，并在下方 Verification 表格中填写实际执行的命令和结果；`compileJava`、`test`、`build` 必须通过。
-  - 完整规范见 docs/CONTRIBUTING.zh-CN.md。
+  - 完整规范见 docs/contribution/CONTRIBUTING.zh-CN.md。
 -->
 
 ## 摘要
