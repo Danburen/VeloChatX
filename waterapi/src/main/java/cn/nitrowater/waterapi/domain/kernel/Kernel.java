@@ -28,7 +28,9 @@ import cn.nitrowater.waterapi.domain.kernel.application.BannerContextProvider;
 import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
 import cn.nitrowater.waterapi.domain.kernel.services.meta.ConfigDiffMeta;
 import cn.nitrowater.waterapi.domain.logger.JavaLoggerServiceImpl;
+import cn.nitrowater.waterapi.domain.logger.JulLoggerBackend;
 import cn.nitrowater.waterapi.domain.logger.LoggerService;
+import cn.nitrowater.waterapi.domain.spi.LoggerBackend;
 import cn.nitrowater.waterapi.domain.infra.io.Storage;
 import cn.nitrowater.waterapi.domain.logger.MessageLoggerService;
 import cn.nitrowater.waterapi.domain.logger.MessageLoggerServiceImpl;
@@ -72,6 +74,8 @@ public class Kernel implements KernelEventHandler {
     private final Plugin plugin;
     private final EventBus eventBus;
     private Config kernelConfig;
+    /** Explicit logger backend override, resolved before {@link #enable()}. */
+    private LoggerBackend loggerBackend;
     private ConfigLoader yamlConfigLoader;
     private ConfigLoader propertiesConfigLoader;
     private UpdateService updateService;
@@ -94,7 +98,7 @@ public class Kernel implements KernelEventHandler {
         loadPluginContext();
         if (isDisabled) return;
         placeholderService = new PlaceholderServiceImpl();
-        bannerService = new ConsoleBannerService();
+        bannerService = new ConsoleBannerService(loggerService, storage);
         this.yamlConfigLoader = new FileConfigLoader(
                 loggerService,
                 new YamlConfigParser(),
@@ -195,6 +199,17 @@ public class Kernel implements KernelEventHandler {
             loggerService.setDebugMode(pluginConfigService.getConfigData().getBoolean("debug", false));
         }
         this.publish(new KernelConfigUpdateEvent(this.kernelConfig));
+    }
+
+    /**
+     * Override the platform logger backend used by this kernel.
+     * <p>Must be called before {@link #enable()}; when unset, the plugin's
+     * {@link Plugin#createLoggerBackend()} hook is used and finally a JUL fallback.</p>
+     *
+     * @param loggerBackend platform logger backend, or {@code null} to use the plugin hook
+     */
+    public void setLoggerBackend(LoggerBackend loggerBackend) {
+        this.loggerBackend = loggerBackend;
     }
 
     /**
@@ -526,9 +541,15 @@ public class Kernel implements KernelEventHandler {
                 new JarResourceAccessor(plugin.getClass().getClassLoader()),
                 plugin.getDataFolder()
         );
-        loggerService = new JavaLoggerServiceImpl(
-                this.pluginContext.getMeta().getName()
-        );
+        // Resolve lazily after platform injection: Kernel override > plugin adapter > JUL fallback.
+        LoggerBackend backend = this.loggerBackend;
+        if (backend == null) {
+            backend = plugin.createLoggerBackend();
+        }
+        if (backend == null) {
+            backend = new JulLoggerBackend(this.pluginContext.getMeta().getName());
+        }
+        loggerService = new JavaLoggerServiceImpl(backend);
     }
 
     /**
@@ -658,3 +679,4 @@ public class Kernel implements KernelEventHandler {
         eventBus.publish(event);
     }
 }
+

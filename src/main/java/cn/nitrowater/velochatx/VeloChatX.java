@@ -5,6 +5,7 @@ import cn.nitrowater.velochatx.events.PlayerEventManager;
 import cn.nitrowater.waterapi.domain.infra.velocity.adapter.SafePermissionService;
 import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityColoredMessageSender;
 import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityCommandRegistrar;
+import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityLoggerBackend;
 import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityPlayerPlatformStrategy;
 import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocitySchedulerService;
 import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityTabListProvider;
@@ -17,6 +18,7 @@ import cn.nitrowater.waterapi.domain.shared.service.SchedulerService;
 import cn.nitrowater.waterapi.domain.spi.ColoredMessageSender;
 import cn.nitrowater.waterapi.domain.spi.CommandRegistrar;
 import cn.nitrowater.waterapi.domain.spi.PermissionService;
+import cn.nitrowater.waterapi.domain.spi.LoggerBackend;
 import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
 import cn.nitrowater.waterapi.domain.spi.TabListProvider;
 import cn.nitrowater.waterapi.plugin.WaterPlugin;
@@ -27,6 +29,7 @@ import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
+import org.slf4j.Logger;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,15 +56,22 @@ public class VeloChatX extends WaterPlugin {
     private final Metrics.Factory metricsFactory;
     private final ProxyServer proxyServer;
     private final Path dataDirectory;
+    private final Logger logger;
     private ServiceFactory serviceFactory;
 
     @Inject
     public VeloChatX(ProxyServer server, Metrics.Factory metricsFactory,
-                     @DataDirectory Path dataDirectory) {
+                     @DataDirectory Path dataDirectory, Logger logger) {
         super();
         this.metricsFactory = metricsFactory;
         this.proxyServer = server;
         this.dataDirectory = dataDirectory;
+        this.logger = logger;
+    }
+
+    @Override
+    public LoggerBackend createLoggerBackend() {
+        return new VelocityLoggerBackend(logger);
     }
 
     @Subscribe

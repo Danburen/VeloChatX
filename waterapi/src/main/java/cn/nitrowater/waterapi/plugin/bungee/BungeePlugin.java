@@ -1,6 +1,8 @@
 package cn.nitrowater.waterapi.plugin.bungee;
 
+import cn.nitrowater.waterapi.domain.infra.bungeecord.adapter.BungeeLoggerBackend;
 import cn.nitrowater.waterapi.domain.kernel.Kernel;
+import cn.nitrowater.waterapi.domain.spi.LoggerBackend;
 import cn.nitrowater.waterapi.plugin.Plugin;
 
 /**
@@ -24,6 +26,14 @@ public abstract class BungeePlugin extends net.md_5.bungee.api.plugin.Plugin imp
     @Override
     public Kernel getKernel() {
         return kernel;
+    }
+
+    /**
+     * Create the BungeeCord logger backend from the platform plugin logger.
+     */
+    @Override
+    public LoggerBackend createLoggerBackend() {
+        return new BungeeLoggerBackend(getLogger());
     }
 
     /**

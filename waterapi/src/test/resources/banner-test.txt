@@ -1,0 +1,5 @@
+${AnsiColor.GREEN}
+
+  ${plugin.name} v${plugin.version}
+${AnsiColor.DEFAULT}
+by ${plugin.author}

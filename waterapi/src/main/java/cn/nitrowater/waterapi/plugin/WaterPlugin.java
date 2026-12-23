@@ -1,6 +1,9 @@
 package cn.nitrowater.waterapi.plugin;
 
+import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityLoggerBackend;
 import cn.nitrowater.waterapi.domain.kernel.Kernel;
+import cn.nitrowater.waterapi.domain.spi.LoggerBackend;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 
@@ -41,6 +44,19 @@ public abstract class WaterPlugin implements Plugin {
     public File getDataFolder() {
         // Single source of truth: the folder resolved by the Kernel from the plugin jar location.
         return kernel.getPluginContext().getDataFolder();
+    }
+
+    /**
+     * Create the Velocity logger backend.
+     * <p>
+     * Subclasses that inject a Velocity {@link org.slf4j.Logger} should override this and return
+     * {@code new VelocityLoggerBackend(injectedLogger)}. The default uses SLF4J's logger for this
+     * plugin class, which still routes through Velocity's Log4j2 backend.
+     * </p>
+     */
+    @Override
+    public LoggerBackend createLoggerBackend() {
+        return new VelocityLoggerBackend(LoggerFactory.getLogger(getClass()));
     }
     /**
      * Disable the plugin and shutdown the Kernel.

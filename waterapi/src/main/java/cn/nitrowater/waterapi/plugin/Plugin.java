@@ -1,6 +1,7 @@
 package cn.nitrowater.waterapi.plugin;
 
 import cn.nitrowater.waterapi.domain.kernel.Kernel;
+import cn.nitrowater.waterapi.domain.spi.LoggerBackend;
 
 import java.io.File;
 
@@ -30,6 +31,20 @@ public interface Plugin {
      * @return the data folder
      */
     File getDataFolder();
+
+    /**
+     * Create the platform logger backend for this plugin.
+     * <p>
+     * Platform base classes override this to return their native adapter. Called lazily when the
+     * kernel starts, so platform-injected logger fields are available by then. Returning
+     * {@code null} makes the kernel fall back to the JUL logger backend.
+     * </p>
+     *
+     * @return the logger backend, or {@code null} to use the JUL fallback
+     */
+    default LoggerBackend createLoggerBackend() {
+        return null;
+    }
 
     /**
      * Called when the plugin is being disabled due to an abort error.

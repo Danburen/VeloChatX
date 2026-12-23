@@ -5,6 +5,13 @@ import cn.nitrowater.waterapi.common.AnsiColor;
 import java.util.logging.Logger;
 
 public interface LoggerService {
+    /**
+     * Get the underlying JUL logger when the platform backend is JUL-based.
+     *
+     * @deprecated platform detail; logging should go through this service and platform adapters
+     *             provide the logger backend instead.
+     */
+    @Deprecated(since = "2.2.0", forRemoval = false)
     Logger getLogger();
     void info(String message);
 
