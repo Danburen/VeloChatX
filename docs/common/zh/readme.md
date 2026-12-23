@@ -6,45 +6,59 @@
 ![GitHub License](https://img.shields.io/github/license/danburen/VeloChatX?label=License)
 ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/danburen/VeloChatX/total)
 ![bStats Servers](https://img.shields.io/bstats/servers/23273)
-### 📖 Document
 
-**[EN]( https://danburen.github.io/nitrowater-plugin-docs/velochatx/en/)**/**[中国大陆(ZH_CN)](https://docs.nitrowater.cn/plugin/velochatx/)**
+**[English README](https://github.com/Danburen/VeloChatX/blob/main/README.md)**
 
-### 🧐 插件简介
-VeloChatX是一款专为Minecraft Velocity服务器设计的现代聊天解决方案，专注于在您的代理网络中提供快速、简洁且可靠的实时通信。
+### 📖 文档
 
-采用轻量级且可扩展的架构构建，易于维护、定制，并可随着服务器社区的扩大而扩展。
+**[English](https://danburen.github.io/nitrowater-plugin-docs/velochatx/en/)** / **[简体中文](https://docs.nitrowater.cn/plugin/velochatx/)**
 
-无论您是想要一个可靠且即开即用的聊天体验，还是想要一个支持高级功能的灵活基础，VeloChatX都能满足您的需求。
-### 🤠 插件特性
-* 完全自定义聊天格式 & 完全自定义消息输出
-* mention标题提及/玩家跨服私聊
-* 玩家跨服聊天屏蔽
-* 国际化支持，根据玩家的所属地切换对其输出的语言。
-* 支持服务端对玩家聊天
-* 支持玩家屏蔽其他玩家跨服发言 & 支持跨服屏蔽违禁词语
-* 玩家加入/离开子服务器消息广播 & 玩家加入/离开代理服务器消息广播
-* 支持用户自定义TabList玩家列表的自定义显示
-* 自动更新和下载插件新版本
-* 支持定时广播
-* 支持分区聊天
-* 数据库存储玩家数据
+### 📝 简介
+
+VeloChatX 是一款面向 Minecraft 代理服的现代跨服聊天插件，提供格式化跨服聊天、频道、私聊、提及、广播、审核与 Tab 列表管理，采用轻量、可扩展的架构并基于 WaterAPI 构建。
+
+## 支持的平台
+
+| 平台 | 状态 | 说明 |
+|---|---|---|
+| [Velocity](https://docs.papermc.io/velocity/) | 完整支持 | 推荐 4.0.0+，更低版本请使用 2.1.1 Release |
+| [BungeeCord](https://www.spigotmc.org/wiki/bungeecord/) | 支持 | 部分效果受平台 API 限制 |
+
+平台功能差异见 [平台支持](https://docs.nitrowater.cn/plugin/velochatx/guide/intro/platforms)。
+
+### ✨ 插件功能
+
+- **跨服聊天与频道**：格式化跨服聊天、频道隔离与全局模式、私聊（`/vcmsg`）、带标题和音效的提及。
+- **玩家控制**：玩家屏蔽、聊天开关（`/vcx on` / `/vcx off`）与个人状态（`/vcx me`），数据持久化到数据库。
+- **审核**：违禁词过滤与跨服聊天封禁（`/vcx ban`、`/vcx unban`、`/vcx ban list`）。
+- **广播**：定时公告，以及玩家进出与切换频道广播，支持配置发送范围。
+- **Tab 列表与占位符**：带服务器前缀的 Tab 列表与统一 header/footer，以及服务器、频道、在线人数、延迟等占位符。
+- **服务器绑定**：`server.list` 支持显示名与频道，并自动迁移旧版配置。
+- **分层进出广播**：支持代理 / 频道 / 后端服务器层级。
+- **LuckPerms 集成**：通过 LuckPerms 获取玩家数据与元数据。
+- **国际化**：支持 en_US / zh_CN，玩家加入时自动匹配语言。
+- **配置维护**：`/velochatx config diff | update | migration | reload`。
+- **细粒度命令权限**：支持按权限过滤 Tab 补全。
+- **自动更新**：可选检查新版本。
 
 > [!NOTE]
-> See version changes:
-> 
-> Change Log: [简体中文](https://github.com/Danburen/VeloChatX/tree/main/docs/zh/changelog) / [English](https://github.com/Danburen/VeloChatX/tree/main/docs/en/changelog)
-> 
-> To Upgrade : [简体中文](https://github.com/Danburen/VeloChatX/tree/main/docs/en/upgrade) / [English](https://github.com/Danburen/VeloChatX/tree/main/docs/zh/upgrade)
+> 查看版本变更：
+>
+> 📖 更新日志：[简体中文](https://github.com/Danburen/VeloChatX/tree/main/docs/common/zh/changelog) / [English](https://github.com/Danburen/VeloChatX/tree/main/docs/common/en/changelog)
+>
+> 📖 升级指南：[简体中文](https://github.com/Danburen/VeloChatX/tree/main/docs/common/zh/upgrade) / [English](https://github.com/Danburen/VeloChatX/tree/main/docs/common/en/upgrade)
 
-### 👉 如何使用本插件
-* 从 [Release](https://github.com/Danburen/VeloChatX/releases) 中下载最新的VeloChatX发行版
-* 把t ```VeloChatX``` 文件放到你的 ```Velocity``` 插件文件夹下
-* **启动** 服务器，插件会自动生成配置文件
-* **关闭** 服务器并按照需求配置配置文件
-* **重启** 重启服务器.
+### 🚀 快速开始
 
-### 🧱 如何构建
+* 从最新 [Release](https://github.com/Danburen/VeloChatX/releases) 下载插件
+* 将 `VeloChatX` 文件放入 `Velocity`（或 `BungeeCord`）的插件文件夹
+* **启动**服务器，插件会自动生成配置文件
+* **停止**服务器并编辑配置文件
+* **重启**服务器即可开始使用
+
+*首次安装时，建议先阅读插件配置指南和我们的文档。*
+
+### 🛠️ 如何构建
 
 需要 Java 25。
 
@@ -54,17 +68,26 @@ cd VeloChatX
 ./gradlew build
 ```
 
-Windows:
+Windows：
+
 ```powershell
 .\gradlew.bat build
 ```
 
-构建完成后，插件 jar 位于 `build/libs/`。
-### 📊 统计数据
+构建完成后，jar 位于 `build/libs/`。
+
+### 📊 统计
+
 ![Bstats](https://bstats.org/signatures/velocity/VeloChatX.svg)
 
-### 🤝 参与贡献
-欢迎参与 VeloChatX 的改进！在提交 Issue 或 Pull Request 之前，请阅读 [贡献指南](https://github.com/Danburen/VeloChatX/blob/main/CONTRIBUTING.zh-CN.md)，了解 Issue 模板、分支命名和提交信息规范。
+### 🤝 贡献
+
+欢迎参与贡献！
+
+在提交 Issue 或 Pull Request 之前，请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 了解 Issue 模板、分支命名和提交信息规范。
+
+中文指南见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)。
 
 ### ❤️ 支持我们
+
 [![](https://pic1.afdiancdn.com/static/img/welcome/button-sponsorme.png)](https://afdian.com/a/WaterWood/plan)
