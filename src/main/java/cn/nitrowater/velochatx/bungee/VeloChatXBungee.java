@@ -22,8 +22,6 @@ import cn.nitrowater.waterapi.domain.spi.TabListProvider;
 import cn.nitrowater.waterapi.plugin.bungee.BungeePlugin;
 import net.md_5.bungee.api.ProxyServer;
 
-import java.io.File;
-
 /**
  * VeloChatX BungeeCord entry point.
  * <p>Shares the platform-neutral service wiring with the Velocity main class through
@@ -38,12 +36,11 @@ public class VeloChatXBungee extends BungeePlugin {
     @Override
     public void onEnable() {
         long start = System.currentTimeMillis();
-        boolean firstLaunch = !new File(getDataFolder(), "config.yml").exists();
         getKernel().enable();
         if (getKernel().isDisabled()) {
             return;
         }
-        init(firstLaunch);
+        init();
         long elapsed = System.currentTimeMillis() - start;
         getKernel().getMessageLoggerService().auto(
                 KernelMessage.SUCCESSFULLY_ENABLE_MESSAGE, elapsed
@@ -58,7 +55,7 @@ public class VeloChatXBungee extends BungeePlugin {
         this.disable();
     }
 
-    private void init(boolean firstLaunch) {
+    private void init() {
         Kernel kernel = getKernel();
         ProxyServer proxy = getProxy();
 
@@ -75,7 +72,7 @@ public class VeloChatXBungee extends BungeePlugin {
 
         VeloChatXBootstrap.Result bootstrap = VeloChatXBootstrap.initialize(
                 kernel, this, wProxyServer, permissionService, actionService,
-                tabListProvider, commandRegistrar, scheduler, firstLaunch
+                tabListProvider, commandRegistrar, scheduler
         );
         this.serviceFactory = bootstrap.serviceFactory();
 

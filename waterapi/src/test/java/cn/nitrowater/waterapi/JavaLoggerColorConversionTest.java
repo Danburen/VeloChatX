@@ -202,4 +202,26 @@ class JavaLoggerColorConversionTest {
                 "no color wrapping and no § codes when conversion is off");
         assertFalse(hasAnsiEscape(rendered), "ANSI must not leak when conversion is off");
     }
+
+    @Test
+    void renderForConsoleConvertsAnsiToLegacyWhenColorParseEnabled() {
+        JavaLoggerServiceImpl service = newCapturingService(new CapturingHandler());
+        assumeTrue(service.isTerminalAnsiColorSupported(), "terminal without ANSI support");
+        service.setMessageColorParseMode(true);
+
+        String line = AnsiColor.GREEN.code() + "banner" + AnsiColor.RESET.code();
+
+        assertEquals("\u00A72banner\u00A7r", service.renderForConsole(line));
+        assertFalse(service.renderForConsole(line).contains(String.valueOf(ESC)));
+    }
+
+    @Test
+    void renderForConsoleStripsColorsWhenColorParseDisabled() {
+        JavaLoggerServiceImpl service = newCapturingService(new CapturingHandler());
+        service.setMessageColorParseMode(false);
+
+        String line = AnsiColor.GREEN.code() + "banner" + AnsiColor.RESET.code();
+
+        assertEquals("banner", service.renderForConsole(line));
+    }
 }

@@ -1,7 +1,9 @@
 package cn.nitrowater.waterapi.plugin.bungee;
 
+import cn.nitrowater.waterapi.domain.infra.bungeecord.adapter.BungeeConsoleOutput;
 import cn.nitrowater.waterapi.domain.infra.bungeecord.adapter.BungeeLoggerBackend;
 import cn.nitrowater.waterapi.domain.kernel.Kernel;
+import cn.nitrowater.waterapi.domain.spi.ConsoleOutput;
 import cn.nitrowater.waterapi.domain.spi.LoggerBackend;
 import cn.nitrowater.waterapi.plugin.Plugin;
 
@@ -34,6 +36,14 @@ public abstract class BungeePlugin extends net.md_5.bungee.api.plugin.Plugin imp
     @Override
     public LoggerBackend createLoggerBackend() {
         return new BungeeLoggerBackend(getLogger());
+    }
+
+    /**
+     * Create the BungeeCord console output from the proxy console sender.
+     */
+    @Override
+    public ConsoleOutput createConsoleOutput() {
+        return new BungeeConsoleOutput(getProxy());
     }
 
     /**

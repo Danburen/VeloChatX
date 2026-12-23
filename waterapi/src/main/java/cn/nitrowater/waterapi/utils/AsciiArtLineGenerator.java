@@ -6,11 +6,16 @@ import cn.nitrowater.waterapi.domain.banner.AsciiArtStyle;
 import java.util.Arrays;
 
 /**
- * Generate Line Font
+ * Generate Line Font.
+ *
  * @since 1.0-SNAPSHOT
  * @version 1.0
  * @author Danburen
+ * @deprecated Legacy ASCII-art generator. Prefer declaring a {@code banner.txt} in resources
+ *             (supports Spring Boot-style placeholders like {@code }) and letting
+ *             {@code ConsoleBannerService} render it via the logger.
  */
+@Deprecated(since = "2.1.1", forRemoval = false)
 public final class AsciiArtLineGenerator {
     // Futuristic font style (already defined)
     public static final String[] FUTURISTIC_BUILD_RAW = {

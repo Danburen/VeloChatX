@@ -28,6 +28,7 @@ dependencies {
     implementation project(':waterapi')
     compileOnly 'net.luckperms:api:5.4'
     compileOnly 'com.velocitypowered:velocity-api:4.3.2-SNAPSHOT'
+    compileOnly 'org.slf4j:slf4j-api:2.0.17'
     compileOnly 'net.md-5:bungeecord-api:26.1-R0.1-SNAPSHOT'
     compileOnly 'org.projectlombok:lombok:1.18.48'
     annotationProcessor 'org.projectlombok:lombok:1.18.48'

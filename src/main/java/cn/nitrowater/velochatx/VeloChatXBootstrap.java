@@ -38,17 +38,19 @@ public final class VeloChatXBootstrap {
                                     PlayerActionService actionService,
                                     TabListProvider tabListProvider,
                                     CommandRegistrar commandRegistrar,
-                                    SchedulerService scheduler,
-                                    boolean firstLaunch) {
+                                    SchedulerService scheduler) {
         ServiceFactory serviceFactory = new ServiceFactory(
                 kernel, pluginInstance, wProxyServer, permissionService,
                 actionService, tabListProvider, commandRegistrar, scheduler
         );
         serviceFactory.init();
-        serviceFactory.getDiagnosticsService().reportFirstLaunchGuide(firstLaunch);
+        serviceFactory.getDiagnosticsService().reportFirstLaunchGuide();
         // One-shot startup self-check: report loaded servers / channels / broadcasts.
         serviceFactory.getDiagnosticsService().reportLoadSummary();
-        serviceFactory.getDiagnosticsService().reportBindingProblems(firstLaunch);
+        // Skip on the very first launch so the setup guide stands alone.
+        if (!kernel.isFirstLaunch()) {
+            serviceFactory.getDiagnosticsService().reportBindingProblems();
+        }
         serviceFactory.start();
 
         VCXEventHandler eventHandler = new VCXEventHandler(

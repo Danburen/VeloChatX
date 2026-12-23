@@ -5,6 +5,7 @@ import cn.nitrowater.velochatx.events.PlayerEventManager;
 import cn.nitrowater.waterapi.domain.infra.velocity.adapter.SafePermissionService;
 import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityColoredMessageSender;
 import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityCommandRegistrar;
+import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityConsoleOutput;
 import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityLoggerBackend;
 import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityPlayerPlatformStrategy;
 import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocitySchedulerService;
@@ -17,6 +18,7 @@ import cn.nitrowater.waterapi.domain.shared.common.KernelMessage;
 import cn.nitrowater.waterapi.domain.shared.service.SchedulerService;
 import cn.nitrowater.waterapi.domain.spi.ColoredMessageSender;
 import cn.nitrowater.waterapi.domain.spi.CommandRegistrar;
+import cn.nitrowater.waterapi.domain.spi.ConsoleOutput;
 import cn.nitrowater.waterapi.domain.spi.PermissionService;
 import cn.nitrowater.waterapi.domain.spi.LoggerBackend;
 import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
@@ -27,12 +29,8 @@ import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.Plugin;
-import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import org.slf4j.Logger;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 /**
  * VeloChatX main plugin class.
@@ -49,23 +47,20 @@ import java.nio.file.Path;
         name = "VeloChatX",
         authors = "Danburen",
         version = "2.1.1",
-        description = "A modern real-time chat plugin for Minecraft Velocity servers, built to be lightweight, fast, and extensible.",
+        description = "A modern real-time chat plugin for Minecraft Velocity/Bungeecord servers, built to be lightweight, fast, and extensible.",
         url = "https://github.com/Danburen/VeloChatX")
 public class VeloChatX extends WaterPlugin {
 
     private final Metrics.Factory metricsFactory;
     private final ProxyServer proxyServer;
-    private final Path dataDirectory;
     private final Logger logger;
     private ServiceFactory serviceFactory;
 
     @Inject
-    public VeloChatX(ProxyServer server, Metrics.Factory metricsFactory,
-                     @DataDirectory Path dataDirectory, Logger logger) {
+    public VeloChatX(ProxyServer server, Metrics.Factory metricsFactory, Logger logger) {
         super();
         this.metricsFactory = metricsFactory;
         this.proxyServer = server;
-        this.dataDirectory = dataDirectory;
         this.logger = logger;
     }
 
@@ -74,11 +69,14 @@ public class VeloChatX extends WaterPlugin {
         return new VelocityLoggerBackend(logger);
     }
 
+    @Override
+    public ConsoleOutput createConsoleOutput() {
+        return new VelocityConsoleOutput(proxyServer);
+    }
+
     @Subscribe
     public void onProxyInitialization(ProxyInitializeEvent event) {
         long start = System.currentTimeMillis();
-        // Check before the kernel creates config.yml.
-        boolean firstLaunch = !Files.exists(dataDirectory.resolve("config.yml"));
         // Enable the kernel in init so all startup output stays in one contiguous block.
         getKernel().enable();
         // The kernel already validated config and disabled itself when `enable: false`.
@@ -86,7 +84,7 @@ public class VeloChatX extends WaterPlugin {
             return;
         }
         // Initialize services
-        init(firstLaunch);
+        init();
         long elapsed = System.currentTimeMillis() - start;
         // Localized enable message (i18n); renders from default/{locale}.properties.
         getKernel().getMessageLoggerService().auto(
@@ -104,7 +102,7 @@ public class VeloChatX extends WaterPlugin {
         this.disable();
     }
 
-    private void init(boolean firstLaunch) {
+    private void init() {
         Kernel kernel = getKernel();
         VelocityPlayerPlatformStrategy strategy = new VelocityPlayerPlatformStrategy();
         WProxyServer wProxyServer = new VelocityWProxyServerModel(proxyServer, strategy);
@@ -120,7 +118,7 @@ public class VeloChatX extends WaterPlugin {
 
         VeloChatXBootstrap.Result bootstrap = VeloChatXBootstrap.initialize(
                 kernel, this, wProxyServer, permissionService, actionService,
-                tabListProvider, commandRegistrar, scheduler, firstLaunch
+                tabListProvider, commandRegistrar, scheduler
         );
         this.serviceFactory = bootstrap.serviceFactory();
 

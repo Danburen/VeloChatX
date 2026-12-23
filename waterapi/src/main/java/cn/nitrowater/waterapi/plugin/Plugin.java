@@ -1,6 +1,7 @@
 package cn.nitrowater.waterapi.plugin;
 
 import cn.nitrowater.waterapi.domain.kernel.Kernel;
+import cn.nitrowater.waterapi.domain.spi.ConsoleOutput;
 import cn.nitrowater.waterapi.domain.spi.LoggerBackend;
 
 import java.io.File;
@@ -43,6 +44,20 @@ public interface Plugin {
      * @return the logger backend, or {@code null} to use the JUL fallback
      */
     default LoggerBackend createLoggerBackend() {
+        return null;
+    }
+
+    /**
+     * Create the platform console output used for prefixless lines such as the startup banner.
+     * <p>
+     * Platform base classes override this to return their console sender adapter. Called lazily
+     * when the kernel starts. Returning {@code null} makes the banner fall back to the standard
+     * logger output.
+     * </p>
+     *
+     * @return the console output, or {@code null} to use the logger fallback
+     */
+    default ConsoleOutput createConsoleOutput() {
         return null;
     }
 

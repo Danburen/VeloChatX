@@ -103,6 +103,20 @@ public final class PathUtil {
         return fullKeyPath.substring(fullKeyPath.lastIndexOf(".") + 1);
     }
 
+    /**
+     * Whether a file with the given name exists directly inside the directory.
+     *
+     * @param directory directory to inspect
+     * @param fileName  file name relative to the directory
+     * @return {@code true} when the entry exists
+     */
+    public static boolean fileExists(File directory, String fileName) {
+        if (directory == null || fileName == null || fileName.isEmpty()) {
+            return false;
+        }
+        return new File(directory, fileName).exists();
+    }
+
     @SneakyThrows
     public static File getJarPath(Class<?> clazz) {
         ProtectionDomain domain = clazz.getProtectionDomain();

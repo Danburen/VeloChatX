@@ -15,6 +15,19 @@ public interface LoggerService {
     Logger getLogger();
     void info(String message);
 
+    /**
+     * Render a line for platform console output that bypasses the plugin logger, such as the
+     * startup banner. The shared color gate applies: ANSI escapes are converted to legacy
+     * section-sign colors when color parsing is enabled, and all color codes are stripped when it
+     * is disabled.
+     *
+     * @param message raw message (may contain ANSI or section-sign color codes)
+     * @return rendered line safe to pass to a platform console sender
+     */
+    default String renderForConsole(String message) {
+        return message;
+    }
+
     void warning(String message);
 
     void error(String message);

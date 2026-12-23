@@ -42,6 +42,7 @@ dependencies {
     compileOnly 'org.yaml:snakeyaml:2.0'
     implementation 'com.h2database:h2:2.5.252'
     compileOnly 'com.velocitypowered:velocity-api:4.3.2-SNAPSHOT'
+    compileOnly 'org.slf4j:slf4j-api:2.0.17'
     compileOnly 'net.md-5:bungeecord-api:26.1-R0.1-SNAPSHOT'
     compileOnly "io.papermc.paper:paper-api:26.3.build.263-stable"
 }

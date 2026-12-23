@@ -24,6 +24,7 @@ import cn.nitrowater.waterapi.domain.infra.io.resource.JarResourceAccessor;
 import cn.nitrowater.waterapi.domain.shared.service.EventListener;
 import cn.nitrowater.waterapi.domain.shared.service.Event;
 import cn.nitrowater.waterapi.domain.spi.CommandRegistrar;
+import cn.nitrowater.waterapi.domain.spi.ConsoleOutput;
 import cn.nitrowater.waterapi.domain.kernel.application.BannerContextProvider;
 import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
 import cn.nitrowater.waterapi.domain.kernel.services.meta.ConfigDiffMeta;
@@ -76,6 +77,8 @@ public class Kernel implements KernelEventHandler {
     private Config kernelConfig;
     /** Explicit logger backend override, resolved before {@link #enable()}. */
     private LoggerBackend loggerBackend;
+    /** Explicit console output override, resolved before {@link #enable()}. */
+    private ConsoleOutput consoleOutput;
     private ConfigLoader yamlConfigLoader;
     private ConfigLoader propertiesConfigLoader;
     private UpdateService updateService;
@@ -87,6 +90,10 @@ public class Kernel implements KernelEventHandler {
 
     private ConfigManager configManager;
 
+    /** Whether config.yml was missing before {@link #enable()} created it. */
+    @Getter
+    private boolean firstLaunch;
+
     private boolean isDisabled;
 
     public Kernel(final Plugin plugin) {
@@ -97,8 +104,10 @@ public class Kernel implements KernelEventHandler {
     public void enable() {
         loadPluginContext();
         if (isDisabled) return;
+        // Record before plugin config loading extracts the shipped default config.yml.
+        this.firstLaunch = !PathUtil.fileExists(storage.getDefaultFolder(), "config.yml");
         placeholderService = new PlaceholderServiceImpl();
-        bannerService = new ConsoleBannerService(loggerService, storage);
+        bannerService = new ConsoleBannerService(loggerService, storage, consoleOutput);
         this.yamlConfigLoader = new FileConfigLoader(
                 loggerService,
                 new YamlConfigParser(),
@@ -210,6 +219,18 @@ public class Kernel implements KernelEventHandler {
      */
     public void setLoggerBackend(LoggerBackend loggerBackend) {
         this.loggerBackend = loggerBackend;
+    }
+
+    /**
+     * Override the console output used for prefixless lines such as the startup banner.
+     * <p>Must be called before {@link #enable()}; when unset, the plugin's
+     * {@link Plugin#createConsoleOutput()} hook is used and the banner falls back to the logger
+     * when no console output is provided.</p>
+     *
+     * @param consoleOutput console output, or {@code null} to use the plugin hook
+     */
+    public void setConsoleOutput(ConsoleOutput consoleOutput) {
+        this.consoleOutput = consoleOutput;
     }
 
     /**
@@ -550,6 +571,9 @@ public class Kernel implements KernelEventHandler {
             backend = new JulLoggerBackend(this.pluginContext.getMeta().getName());
         }
         loggerService = new JavaLoggerServiceImpl(backend);
+        if (this.consoleOutput == null) {
+            this.consoleOutput = plugin.createConsoleOutput();
+        }
     }
 
     /**

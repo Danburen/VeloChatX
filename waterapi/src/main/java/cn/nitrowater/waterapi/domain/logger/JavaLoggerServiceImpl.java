@@ -7,6 +7,7 @@ import cn.nitrowater.waterapi.utils.Colors;
 
 import java.text.MessageFormat;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Getter
@@ -21,6 +22,8 @@ public class JavaLoggerServiceImpl implements LoggerService {
     private static final Pattern ANSI_PATTERN = Pattern.compile(
             "\\x1b\\[[0-9;]*[a-zA-Z]"  // ESC[...m style
     );
+    private static final Pattern ANSI_SGR_PATTERN = Pattern.compile("\\u001B\\[([0-9;]*)m");
+    private static final Pattern LEGACY_FORMAT_PATTERN = Pattern.compile("\\u00A7[0-9a-fA-Fk-oK-OrR]");
 
     /**
      * Create a service around a platform logger backend.
@@ -80,6 +83,76 @@ public class JavaLoggerServiceImpl implements LoggerService {
     @Override
     public void info(String message) {
         backend.info(renderForLog(message));
+    }
+
+    @Override
+    public String renderForConsole(String message) {
+        if (message == null || message.isEmpty()) {
+            return message;
+        }
+        String legacy = ansiToLegacy(message);
+        if (parseAnsiColorEnable) {
+            return legacy;
+        }
+        return ANSI_PATTERN.matcher(LEGACY_FORMAT_PATTERN.matcher(legacy).replaceAll("")).replaceAll("");
+    }
+
+    /** Convert ANSI SGR codes emitted by banner templates into legacy section-sign colors. */
+    private static String ansiToLegacy(String text) {
+        Matcher matcher = ANSI_SGR_PATTERN.matcher(text);
+        if (!matcher.find()) {
+            return text;
+        }
+        StringBuilder result = new StringBuilder(text.length());
+        do {
+            String replacement = ansiCodesToLegacy(matcher.group(1));
+            matcher.appendReplacement(result, Matcher.quoteReplacement(replacement));
+        } while (matcher.find());
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    private static String ansiCodesToLegacy(String codes) {
+        if (codes == null || codes.isEmpty()) {
+            return "\u00A7r";
+        }
+        StringBuilder legacy = new StringBuilder();
+        for (String code : codes.split(";")) {
+            if (code.isEmpty()) {
+                continue;
+            }
+            int value;
+            try {
+                value = Integer.parseInt(code);
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            legacy.append(switch (value) {
+                case 0, 39 -> "\u00A7r";
+                case 1 -> "\u00A7l";
+                case 3 -> "\u00A7o";
+                case 4 -> "\u00A7n";
+                case 9 -> "\u00A7m";
+                case 30 -> "\u00A70";
+                case 31 -> "\u00A74";
+                case 32 -> "\u00A72";
+                case 33 -> "\u00A76";
+                case 34 -> "\u00A71";
+                case 35 -> "\u00A75";
+                case 36 -> "\u00A73";
+                case 37 -> "\u00A77";
+                case 90 -> "\u00A78";
+                case 91 -> "\u00A7c";
+                case 92 -> "\u00A7a";
+                case 93 -> "\u00A7e";
+                case 94 -> "\u00A79";
+                case 95 -> "\u00A7d";
+                case 96 -> "\u00A7b";
+                case 97 -> "\u00A7f";
+                default -> "";
+            });
+        }
+        return legacy.toString();
     }
 
     @Override

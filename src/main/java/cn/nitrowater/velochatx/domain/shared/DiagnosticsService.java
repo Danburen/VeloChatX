@@ -73,8 +73,8 @@ public final class DiagnosticsService {
     /**
      * Print the one-time setup guide when {@code config.yml} did not exist at startup.
      */
-    public void reportFirstLaunchGuide(boolean firstLaunch) {
-        if (!firstLaunch) {
+    public void reportFirstLaunchGuide() {
+        if (!kernel.isFirstLaunch()) {
             return;
         }
         LoggerService logger = kernel.getLoggerService();
@@ -129,16 +129,6 @@ public final class DiagnosticsService {
             logger.debug("Broadcasts: {0} locale, {1} message(s) in total.",
                     snapshot.getBroadcastLocaleCount(), snapshot.getBroadcastMessageTotal());
         }
-    }
-
-    /**
-     * Report binding problems; skipped on the very first launch so the setup guide stands alone.
-     */
-    public void reportBindingProblems(boolean silent) {
-        if (silent) {
-            return;
-        }
-        reportBindingProblems();
     }
 
     /**

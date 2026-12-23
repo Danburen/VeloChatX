@@ -2,9 +2,11 @@ package cn.nitrowater.waterapi.plugin.bukkit;
 
 import org.bukkit.plugin.java.JavaPlugin;
 import cn.nitrowater.waterapi.domain.infra.bukkit.adapter.BukkitCommandRegistrar;
+import cn.nitrowater.waterapi.domain.infra.bukkit.adapter.BukkitConsoleOutput;
 import cn.nitrowater.waterapi.domain.infra.bukkit.adapter.BukkitLoggerBackend;
 import cn.nitrowater.waterapi.domain.kernel.Kernel;
 import cn.nitrowater.waterapi.domain.spi.CommandRegistrar;
+import cn.nitrowater.waterapi.domain.spi.ConsoleOutput;
 import cn.nitrowater.waterapi.domain.spi.LoggerBackend;
 import cn.nitrowater.waterapi.plugin.Plugin;
 
@@ -46,6 +48,14 @@ public abstract class BukkitPlugin extends JavaPlugin implements Plugin {
     @Override
     public LoggerBackend createLoggerBackend() {
         return new BukkitLoggerBackend(getLogger());
+    }
+
+    /**
+     * Create the Bukkit console output from the server console sender.
+     */
+    @Override
+    public ConsoleOutput createConsoleOutput() {
+        return new BukkitConsoleOutput(getServer());
     }
 
     /**

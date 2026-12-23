@@ -1,4 +1,11 @@
-\  /  ___  |    __   __  |__   __  _|_  \_/
- \/  (__/_ |_, (__) (___ |  ) (__(  |_, / \
+${AnsiColor.BRIGHT_GREEN}
 
-${plugin.name} v${plugin.version} by ${plugin.author}
+██╗   ██╗███████╗██╗      ██████╗  ██████╗██╗  ██╗ █████╗ ████████╗██╗  ██╗
+██║   ██║██╔════╝██║     ██╔═══██╗██╔════╝██║  ██║██╔══██╗╚══██╔══╝╚██╗██╔╝
+██║   ██║█████╗  ██║     ██║   ██║██║     ███████║███████║   ██║    ╚███╔╝
+╚██╗ ██╔╝██╔══╝  ██║     ██║   ██║██║     ██╔══██║██╔══██║   ██║    ██╔██╗
+ ╚████╔╝ ███████╗███████╗╚██████╔╝╚██████╗██║  ██║██║  ██║   ██║   ██╔╝ ██╗
+  ╚═══╝  ╚══════╝╚══════╝ ╚═════╝  ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝
+
+${AnsiColor.DEFAULT}
+${AnsiColor.BRIGHT_CYAN}${plugin.name}${AnsiColor.DEFAULT} ${AnsiColor.BRIGHT_YELLOW}v${plugin.version}${AnsiColor.DEFAULT} ${AnsiColor.GRAY}by ${plugin.author}${AnsiColor.DEFAULT}
