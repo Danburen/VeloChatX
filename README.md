@@ -15,7 +15,8 @@
 
 ### 🧐 Introduction
 VeloChatX is a modern cross-server chat plugin for Minecraft proxy networks. It provides formatted cross-server chat, channels, private messages, mentions, broadcasts, moderation and tab list management, with a lightweight and extensible architecture built on WaterAPI.
-## Supported Platforms
+
+### 🖥️ Supported Platforms
 
 | Platform | Status | Notes                                                                       |
 |---|---|-----------------------------------------------------------------------------|
