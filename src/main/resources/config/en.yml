@@ -9,11 +9,11 @@
 # Docs: https://danburen.github.io/nitrowater-plugin-docs/velochatx/en/
 
 # This version of the file, usually does not need to be changed, the update check uses it
-config-version: 2.1.1
+config-version: 2.1.2
 # Auto update / Auto download
 check-update:
   enable: true
-  auto-download: true
+  auto-download: false
 
 # whether enable the plugin
 enable: true
