@@ -14,6 +14,7 @@ import cn.nitrowater.waterapi.domain.infra.io.database.migration.MigrationManage
 
 import java.io.File;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -80,34 +81,36 @@ class PlayerPersistenceTest {
 
             // Bans: one row per player, MERGE replaces timed with permanent and back.
             PlayerBanMapper banMapper = new PlayerBanMapper(db);
-            banMapper.save(alice, 1_700_000_000_000L);
-            assertEquals(1_700_000_000_000L,
+            Instant firstExpiry = Instant.ofEpochMilli(1_700_000_000_000L);
+            banMapper.save(alice, firstExpiry);
+            assertEquals(firstExpiry,
                     banMapper.findById(alice.toString()).orElseThrow().getExpiresAt());
             banMapper.save(alice, null);
             assertNull(banMapper.findById(alice.toString()).orElseThrow().getExpiresAt());
-            banMapper.save(alice, 1_800_000_000_000L);
-            assertEquals(1_800_000_000_000L,
+            Instant secondExpiry = Instant.ofEpochMilli(1_800_000_000_000L);
+            banMapper.save(alice, secondExpiry);
+            assertEquals(secondExpiry,
                     banMapper.findById(alice.toString()).orElseThrow().getExpiresAt());
             // Batch cleanup removes only timed rows at or before the cutoff, never permanent bans.
-            banMapper.save(alice, 1_000L);
-            banMapper.save(bob, 2_000L);
-            assertEquals(0, banMapper.deleteExpired(999L));
-            assertEquals(1, banMapper.deleteExpired(1_000L));
+            banMapper.save(alice, Instant.ofEpochMilli(1_000L));
+            banMapper.save(bob, Instant.ofEpochMilli(2_000L));
+            assertEquals(0, banMapper.deleteExpired(Instant.ofEpochMilli(999L)));
+            assertEquals(1, banMapper.deleteExpired(Instant.ofEpochMilli(1_000L)));
             assertTrue(banMapper.findById(alice.toString()).isEmpty());
             assertTrue(banMapper.findById(bob.toString()).isPresent());
             banMapper.save(alice, null);
-            assertEquals(1, banMapper.deleteExpired(Long.MAX_VALUE));
+            assertEquals(1, banMapper.deleteExpired(Instant.ofEpochMilli(4_000L)));
             assertTrue(banMapper.findById(alice.toString()).isPresent());
             assertTrue(banMapper.findById(bob.toString()).isEmpty());
             assertEquals(1, banMapper.delete(alice.toString()));
             assertTrue(banMapper.findById(alice.toString()).isEmpty());
             // Active ban listing: permanent first, then soonest expiry; expired rows are skipped.
-            banMapper.save(alice, 3_000L);
+            banMapper.save(alice, Instant.ofEpochMilli(3_000L));
             banMapper.save(bob, null);
             assertEquals(List.of(bob.toString(), alice.toString()),
-                    banMapper.findActive(2_000L).stream().map(PlayerBan::getUuid).toList());
+                    banMapper.findActive(Instant.ofEpochMilli(2_000L)).stream().map(PlayerBan::getUuid).toList());
             assertEquals(List.of(bob.toString()),
-                    banMapper.findActive(3_000L).stream().map(PlayerBan::getUuid).toList());
+                    banMapper.findActive(Instant.ofEpochMilli(3_000L)).stream().map(PlayerBan::getUuid).toList());
         } finally {
             db.close();
         }

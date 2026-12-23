@@ -6,6 +6,7 @@ import cn.nitrowater.waterapi.domain.infra.io.database.BaseMapper;
 import cn.nitrowater.waterapi.domain.infra.io.database.Database;
 import com.google.gson.JsonObject;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -50,7 +51,7 @@ public final class RemoteEventQueue extends BaseMapper<RemoteDto.CommandResultRe
     @Override
     public int insert(RemoteDto.CommandResultReq entity) {
         executeUpdate("INSERT INTO remote_event_queue (payload, created_at) VALUES (?, ?)",
-                new Object[]{RemoteJson.write(entity), System.currentTimeMillis()});
+                new Object[]{RemoteJson.write(entity), Instant.now()});
         return 1;
     }
 

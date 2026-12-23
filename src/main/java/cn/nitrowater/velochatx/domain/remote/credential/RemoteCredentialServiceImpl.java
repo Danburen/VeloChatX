@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
@@ -87,7 +88,7 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
 // Env-only first run still needs a persistent UUID; store empty key fields, never env key.
         if (this.credential == null && this.environmentKey != null) {
             RemoteCredential fresh = new RemoteCredential(1, "", "", "", new byte[0],
-                    newInstanceId(), "", "", "IDLE", System.currentTimeMillis(), null);
+                    newInstanceId(), "", "", RemoteConnectionStatus.IDLE, Instant.now(), null);
             try {
                 repository.save(fresh);
             } catch (RuntimeException ignored) {
@@ -175,17 +176,17 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
     }
 
     @Override
-    public String status() {
+    public RemoteConnectionStatus status() {
         RemoteCredential current = credential;
-        return current == null ? "DISCONNECTED" : current.status();
+        return current == null ? RemoteConnectionStatus.DISCONNECTED : current.status();
     }
 
     // ---------- key helpers ----------
 
     @Override
-    public void markStatus(String status) {
+    public void markStatus(RemoteConnectionStatus status) {
         RemoteCredential current = credential;
-        if (current == null || status == null || status.equals(current.status())) {
+        if (current == null || status == null || status == current.status()) {
             return;
         }
         RemoteCredential updated = current.withStatus(status);
@@ -226,7 +227,7 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
             throw new IllegalArgumentException("Invalid api key: expected nw_ + 43 base64url characters");
         }
         RemoteCredential current = credential;
-        long now = System.currentTimeMillis();
+        Instant now = Instant.now();
         String instance = current != null && !current.instanceId().isEmpty()
                 ? current.instanceId() : newInstanceId();
         String display = current == null ? "" : current.displayName();
@@ -240,7 +241,7 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
         RemoteCredential updated = new RemoteCredential(
                 current == null ? 1 : current.id(),
                 keyId(rawKey), last4(rawKey), hash(rawKey), encrypted, instance, display,
-                scopes, "IDLE", current == null ? now : current.createdAt(), now);
+                scopes, RemoteConnectionStatus.IDLE, current == null ? now : current.createdAt(), now);
         repository.save(updated);
         credential = updated;
 // Explicit set keeps env override semantics; env is non-persistent and re-read on startup.
@@ -258,7 +259,7 @@ public final class RemoteCredentialServiceImpl implements RemoteCredentialServic
             return false;
         }
         String fresh = newInstanceId();
-        long now = System.currentTimeMillis();
+        Instant now = Instant.now();
         try {
             if (!repository.updateInstanceId(current.id(), fresh, now)) {
                 return false;

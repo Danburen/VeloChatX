@@ -1,5 +1,6 @@
 package cn.nitrowater.velochatx.domain.remote.credential;
 
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -11,9 +12,9 @@ public interface RemoteCredentialStore {
 
     void save(RemoteCredential credential);
 
-    boolean updateInstanceId(int id, String instanceId, Long rotatedAt);
+    boolean updateInstanceId(int id, String instanceId, Instant rotatedAt);
 
     boolean updateDisplayName(int id, String displayName);
 
-    void updateStatus(int id, String status);
+    void updateStatus(int id, RemoteConnectionStatus status);
 }

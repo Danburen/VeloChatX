@@ -13,9 +13,13 @@ import java.sql.SQLException;
  * rotation. {@code remote_event_queue} is the durable outbox for command results.
  * </p>
  * <p>
- * {@code player_ban} stores one active ban per player. {@code expires_at} is the expiration
- * time in epoch milliseconds; {@code NULL} means the ban is permanent. Expired rows are
- * treated as not banned and are cleaned up on the next check.
+ * {@code player_ban} stores one active ban per player. {@code expires_at} is stored in UTC as
+ * {@code TIMESTAMP(3)}; {@code NULL} means the ban is permanent. Expired rows are treated as not
+ * banned and are cleaned up on the next check.
+ * </p>
+ * <p>
+ * {@code status} stores the numeric code of the application enum
+ * ({@code RemoteConnectionStatus}) in a {@code TINYINT}.
  * </p>
  *
  * @author Danburen
@@ -38,18 +42,18 @@ public class V003__CreateRemoteTables extends AbstractMigration {
                 "instance_id VARCHAR(36) NOT NULL",
                 "display_name VARCHAR(64)",
                 "scopes VARCHAR(256)",
-                "status VARCHAR(32) NOT NULL",
-                "created_at BIGINT NOT NULL",
-                "rotated_at BIGINT"
+                "status TINYINT NOT NULL",
+                "created_at TIMESTAMP(3) NOT NULL",
+                "rotated_at TIMESTAMP(3)"
         );
         createTable(conn, "remote_event_queue",
                 "id BIGINT AUTO_INCREMENT PRIMARY KEY",
                 "payload VARCHAR(8192) NOT NULL",
-                "created_at BIGINT NOT NULL"
+                "created_at TIMESTAMP(3) NOT NULL"
         );
         createTable(conn, "player_ban",
                 "uuid TEXT PRIMARY KEY",
-                "expires_at BIGINT",
+                "expires_at TIMESTAMP(3)",
                 "FOREIGN KEY (uuid) REFERENCES player(uuid) ON DELETE CASCADE ON UPDATE CASCADE"
         );
         createIndex(conn, "idx_player_ban_expires", "player_ban", "expires_at");

@@ -7,10 +7,12 @@ import cn.nitrowater.waterapi.domain.infra.io.database.H2DataBase;
 import cn.nitrowater.waterapi.domain.infra.io.database.migration.MigrationManager;
 
 import java.io.File;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteConnectionStatus;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredential;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialRepository;
 import cn.nitrowater.velochatx.domain.remote.queue.RemoteEventQueue;
@@ -27,24 +29,30 @@ class RemotePersistenceTest {
 
             String instanceId = UUID.randomUUID().toString();
             byte[] secret = new byte[]{1, 2, 3, 4};
+            Instant createdAt = Instant.ofEpochMilli(1_000L);
+            Instant rotatedAt = Instant.ofEpochMilli(2_000L);
             repository.save(new RemoteCredential(1, "local-abc", "1234", "hash", secret,
-                    instanceId, "my-instance", "", "IDLE", 1_000L, null));
+                    instanceId, "my-instance", "", RemoteConnectionStatus.IDLE, createdAt, null));
 
             RemoteCredential stored = new RemoteCredentialRepository(db).find().orElseThrow();
             assertArrayEquals(secret, stored.secretEnc());
             assertEquals(instanceId, stored.instanceId());
             assertEquals("my-instance", stored.displayName());
+            assertEquals(RemoteConnectionStatus.IDLE, stored.status());
+            assertEquals(createdAt, stored.createdAt());
+            assertNull(stored.rotatedAt());
 
             String rotated = UUID.randomUUID().toString();
-            assertTrue(new RemoteCredentialRepository(db).updateInstanceId(1, rotated, 2_000L));
+            assertTrue(new RemoteCredentialRepository(db).updateInstanceId(1, rotated, rotatedAt));
             assertTrue(new RemoteCredentialRepository(db).updateDisplayName(1, "renamed"));
-            new RemoteCredentialRepository(db).updateStatus(1, "CONNECTED");
+            new RemoteCredentialRepository(db).updateStatus(1, RemoteConnectionStatus.CONNECTED);
 
             RemoteCredential updated = new RemoteCredentialRepository(db).find().orElseThrow();
             assertEquals(rotated, updated.instanceId());
             assertEquals("renamed", updated.displayName());
-            assertEquals("CONNECTED", updated.status());
-            assertEquals(2_000L, updated.rotatedAt());
+            assertEquals(RemoteConnectionStatus.CONNECTED, updated.status());
+            assertEquals(createdAt, updated.createdAt());
+            assertEquals(rotatedAt, updated.rotatedAt());
             assertEquals(36, rotated.length());
         } finally {
             db.close();
@@ -93,6 +101,44 @@ class RemotePersistenceTest {
             assertFalse(tableExists(db, "remote_audit_log"));
         } finally {
             db.close();
+        }
+    }
+
+    @Test
+    void v003UsesTimestamp3AndTinyintEnumColumns() throws Exception {
+        H2DataBase db = freshDatabase();
+        try {
+            assertColumnType(db, "REMOTE_CREDENTIAL", "STATUS", "TINYINT", null);
+            assertColumnType(db, "REMOTE_CREDENTIAL", "CREATED_AT", "TIMESTAMP", 3);
+            assertColumnType(db, "REMOTE_CREDENTIAL", "ROTATED_AT", "TIMESTAMP", 3);
+            assertColumnType(db, "REMOTE_EVENT_QUEUE", "CREATED_AT", "TIMESTAMP", 3);
+            assertColumnType(db, "PLAYER_BAN", "EXPIRES_AT", "TIMESTAMP", 3);
+        } finally {
+            db.close();
+        }
+    }
+
+    @Test
+    void unknownStatusCodeIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> RemoteConnectionStatus.fromCode(99));
+        assertEquals(RemoteConnectionStatus.CONNECTED, RemoteConnectionStatus.fromCode(1));
+    }
+
+    private static void assertColumnType(H2DataBase db, String table, String column,
+                                         String expectedType, Integer expectedPrecision) throws Exception {
+        try (var conn = db.getConnection();
+             var stmt = conn.prepareStatement(
+                     "SELECT DATA_TYPE, DATETIME_PRECISION FROM INFORMATION_SCHEMA.COLUMNS "
+                             + "WHERE TABLE_NAME = ? AND COLUMN_NAME = ?")) {
+            stmt.setString(1, table);
+            stmt.setString(2, column);
+            try (var rs = stmt.executeQuery()) {
+                assertTrue(rs.next(), "missing column " + table + "." + column);
+                assertEquals(expectedType, rs.getString("DATA_TYPE"));
+                if (expectedPrecision != null) {
+                    assertEquals(expectedPrecision, rs.getInt("DATETIME_PRECISION"));
+                }
+            }
         }
     }
 

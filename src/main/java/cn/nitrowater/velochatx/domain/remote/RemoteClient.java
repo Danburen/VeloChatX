@@ -1,5 +1,6 @@
 package cn.nitrowater.velochatx.domain.remote;
 
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteConnectionStatus;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.remote.queue.RemoteResultOutbox;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcOutcome;
@@ -255,7 +256,7 @@ public final class RemoteClient {
             stream.interrupt();
         }
         closeActiveSse();
-        credentials.markStatus("DISCONNECTED");
+        credentials.markStatus(RemoteConnectionStatus.DISCONNECTED);
         transportDegraded = false;
         logger.info("Remote monitoring disconnected.");
     }
@@ -315,7 +316,7 @@ public final class RemoteClient {
         try {
             JsonObject data = transport.post("/heartbeat", request);
             credentials.updateDisplayName(RemoteJson.string(data, "displayName", ""));
-            credentials.markStatus("CONNECTED");
+            credentials.markStatus(RemoteConnectionStatus.CONNECTED);
             transportDegraded = false;
             state.clearNotFound();
             state.heartbeatSent(System.currentTimeMillis(), RemoteDefaults.HEARTBEAT_INTERVAL_MS);
@@ -496,7 +497,7 @@ public final class RemoteClient {
         switch (code) {
             case RemoteCodes.UNAUTHORIZED -> {
                 state.halt("api key rejected (401)");
-                credentials.markStatus("REVOKED");
+                credentials.markStatus(RemoteConnectionStatus.REVOKED);
                 logger.warning("Remote monitoring stopped: api key unauthorized. "
                         + "Check the key in N; it was neither cleared nor rotated locally.");
             }
@@ -513,7 +514,7 @@ public final class RemoteClient {
             case RemoteCodes.DISABLED -> {
 // Site kill switch rejects all requests; halt the state machine, local retries cannot help.
                 state.halt("NitroWater integration disabled (503)");
-                credentials.markStatus("DISCONNECTED");
+                credentials.markStatus(RemoteConnectionStatus.DISCONNECTED);
                 if (!siteDisabledNotified) {
                     siteDisabledNotified = true;
                     logger.warning(messageRenderer.apply(VeloChatXSystemMessage.REMOTE_SITE_DISABLED));
@@ -581,7 +582,7 @@ public final class RemoteClient {
      * operator notices. Later failures log at debug; a successful heartbeat clears the flag.
      */
     private void noteTransportFailure(String detail) {
-        credentials.markStatus("RECONNECTING");
+        credentials.markStatus(RemoteConnectionStatus.RECONNECTING);
         if (transportDegraded) {
             logger.debug("Remote still unreachable: {0}", detail);
             return;
@@ -594,11 +595,11 @@ public final class RemoteClient {
     public RemoteStatusInfo statusInfo() {
         return new RemoteStatusInfo(
                 credentials.enabled(),
-                running && !state.isHalted() && "CONNECTED".equals(credentials.status()),
+                running && !state.isHalted() && credentials.status() == RemoteConnectionStatus.CONNECTED,
                 credentials.maskedKey(),
                 credentials.instanceId().orElse("<none>"),
                 credentials.displayName(),
-                credentials.status(),
+                credentials.status().name(),
                 state.lastEventId(),
                 state.haltReason(),
                 outbox.count());

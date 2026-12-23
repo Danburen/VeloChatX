@@ -10,6 +10,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.text.MessageFormat;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.logging.Logger;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteConnectionStatus;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredential;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialServiceImpl;
@@ -53,7 +55,7 @@ final class RemoteTestSupport {
         }
 
         @Override
-        public boolean updateInstanceId(int id, String instanceId, Long rotatedAt) {
+        public boolean updateInstanceId(int id, String instanceId, Instant rotatedAt) {
             if (failInstanceUpdate || row == null) {
                 return false;
             }
@@ -71,7 +73,7 @@ final class RemoteTestSupport {
         }
 
         @Override
-        public void updateStatus(int id, String status) {
+        public void updateStatus(int id, RemoteConnectionStatus status) {
             if (row == null) {
                 return;
             }

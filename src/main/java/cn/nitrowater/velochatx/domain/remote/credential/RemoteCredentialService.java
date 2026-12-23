@@ -60,9 +60,9 @@ public interface RemoteCredentialService {
 
     String displayName();
 
-    String status();
+    RemoteConnectionStatus status();
 
-    void markStatus(String status);
+    void markStatus(RemoteConnectionStatus status);
 
     /**
      * Cache the display name echoed by N on heartbeat so page renames stay in sync.

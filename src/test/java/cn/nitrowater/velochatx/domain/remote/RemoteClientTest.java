@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
+import cn.nitrowater.velochatx.domain.remote.credential.RemoteConnectionStatus;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
 
@@ -38,7 +39,7 @@ class RemoteClientTest {
         h.client.heartbeatOnce();
         RemoteDto.HeartbeatReq retry = (RemoteDto.HeartbeatReq) h.transport.bodies.get(1);
         assertEquals(newId, retry.instanceId());
-        assertEquals("CONNECTED", h.credentials.status());
+        assertEquals(RemoteConnectionStatus.CONNECTED, h.credentials.status());
     }
 
     @Test
@@ -158,7 +159,7 @@ class RemoteClientTest {
 
         h.client.heartbeatOnce();
 
-        assertEquals("REVOKED", h.credentials.status());
+        assertEquals(RemoteConnectionStatus.REVOKED, h.credentials.status());
         assertTrue(h.client.state().isHalted());
         assertTrue(h.credentials.hasKey());
         assertEquals(instanceId, h.credentials.instanceId().orElseThrow());
@@ -322,7 +323,7 @@ class RemoteClientTest {
         assertEquals(List.of("remote-site-disabled"), h.logger.warnings);
         assertEquals(1, h.transport.paths.size(), "a halted client must stop all outbound calls");
         assertTrue(h.credentials.hasKey(), "the local credential must not be cleared");
-        assertEquals("DISCONNECTED", h.credentials.status());
+        assertEquals(RemoteConnectionStatus.DISCONNECTED, h.credentials.status());
     }
 
     @Test
@@ -368,7 +369,7 @@ class RemoteClientTest {
         h.client.state().forceDue();
         h.client.heartbeatOnce();
         assertEquals(2, h.transport.paths.size());
-        assertEquals("CONNECTED", h.credentials.status());
+        assertEquals(RemoteConnectionStatus.CONNECTED, h.credentials.status());
     }
 
     private static RemoteClient disabledClient(RemoteCredentialService credentials,

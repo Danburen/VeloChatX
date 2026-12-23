@@ -14,6 +14,7 @@ import cn.nitrowater.waterapi.domain.spi.PermissionService;
 import cn.nitrowater.waterapi.utils.Colors;
 
 import java.time.Clock;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -113,7 +114,7 @@ public class PlayerServiceImpl implements PlayerService, Startable {
      */
     int cleanupExpiredBans() {
         try {
-            return banMapper.deleteExpired(clock.millis());
+            return banMapper.deleteExpired(clock.instant());
         } catch (DatabaseException e) {
             return 0;
         }
@@ -190,14 +191,14 @@ public class PlayerServiceImpl implements PlayerService, Startable {
         if (duration == null || duration.isZero() || duration.isNegative()) {
             throw new IllegalArgumentException("Ban duration must be positive");
         }
-        long expiresAt;
+        Instant expiresAt;
         try {
-            expiresAt = Math.addExact(clock.millis(), duration.toMillis());
-        } catch (ArithmeticException e) {
+            expiresAt = clock.instant().plus(duration);
+        } catch (DateTimeException | ArithmeticException e) {
             throw new IllegalArgumentException("Ban duration is too large", e);
         }
         banMapper.save(uuid, expiresAt);
-        return Instant.ofEpochMilli(expiresAt);
+        return expiresAt;
     }
 
     @Override
@@ -211,7 +212,7 @@ public class PlayerServiceImpl implements PlayerService, Startable {
         if (ban == null) {
             return false;
         }
-        boolean active = ban.getExpiresAt() == null || ban.getExpiresAt() > clock.millis();
+        boolean active = ban.getExpiresAt() == null || ban.getExpiresAt().isAfter(clock.instant());
         banMapper.delete(uuid.toString());
         return active;
     }
@@ -226,13 +227,13 @@ public class PlayerServiceImpl implements PlayerService, Startable {
             if (ban.getExpiresAt() == null) {
                 return Optional.of(BanStatus.permanentBan());
             }
-            long remainingMillis = ban.getExpiresAt() - clock.millis();
-            if (remainingMillis <= 0L) {
+            Duration remaining = Duration.between(clock.instant(), ban.getExpiresAt());
+            if (remaining.isZero() || remaining.isNegative()) {
                 // Lazy cleanup: expired rows never keep a player banned.
                 banMapper.delete(uuid.toString());
                 return Optional.empty();
             }
-            return Optional.of(BanStatus.timed(Duration.ofMillis(remainingMillis)));
+            return Optional.of(BanStatus.timed(remaining));
         } catch (DatabaseException e) {
             return Optional.empty();
         }
@@ -241,7 +242,7 @@ public class PlayerServiceImpl implements PlayerService, Startable {
     @Override
     public List<BanEntry> listActiveBans() {
         try {
-            long now = clock.millis();
+            Instant now = clock.instant();
             List<PlayerBan> bans = banMapper.findActive(now);
             List<BanEntry> entries = new ArrayList<>(bans.size());
             for (PlayerBan ban : bans) {
@@ -252,7 +253,7 @@ public class PlayerServiceImpl implements PlayerService, Startable {
                 }
                 BanStatus status = ban.getExpiresAt() == null
                         ? BanStatus.permanentBan()
-                        : BanStatus.timed(Duration.ofMillis(ban.getExpiresAt() - now));
+                        : BanStatus.timed(Duration.between(now, ban.getExpiresAt()));
                 entries.add(new BanEntry(uuid, name, status));
             }
             return entries;

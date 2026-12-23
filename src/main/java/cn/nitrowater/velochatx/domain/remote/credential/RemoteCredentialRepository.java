@@ -2,9 +2,11 @@ package cn.nitrowater.velochatx.domain.remote.credential;
 
 import cn.nitrowater.waterapi.domain.infra.io.database.BaseMapper;
 import cn.nitrowater.waterapi.domain.infra.io.database.Database;
+import cn.nitrowater.waterapi.domain.infra.io.database.JdbcTime;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -24,7 +26,7 @@ public final class RemoteCredentialRepository extends BaseMapper<RemoteCredentia
     private static Object[] values(RemoteCredential credential) {
         return new Object[]{credential.id(), credential.keyId(), credential.keyLast4(),
                 credential.keyHash(), credential.secretEnc(), credential.instanceId(),
-                credential.displayName(), credential.scopes(), credential.status(),
+                credential.displayName(), credential.scopes(), credential.status().code(),
                 credential.createdAt(), credential.rotatedAt()};
     }
 
@@ -34,13 +36,11 @@ public final class RemoteCredentialRepository extends BaseMapper<RemoteCredentia
     private static Object[] updateValues(RemoteCredential credential) {
         return new Object[]{credential.keyId(), credential.keyLast4(), credential.keyHash(),
                 credential.secretEnc(), credential.instanceId(), credential.displayName(),
-                credential.scopes(), credential.status(), credential.createdAt(),
+                credential.scopes(), credential.status().code(), credential.createdAt(),
                 credential.rotatedAt(), credential.id()};
     }
 
     private static RemoteCredential map(ResultSet rs) throws SQLException {
-        long rotated = rs.getLong("rotated_at");
-        boolean rotatedNull = rs.wasNull();
         return new RemoteCredential(
                 rs.getInt("id"),
                 rs.getString("key_id"),
@@ -50,9 +50,9 @@ public final class RemoteCredentialRepository extends BaseMapper<RemoteCredentia
                 rs.getString("instance_id"),
                 rs.getString("display_name"),
                 rs.getString("scopes"),
-                rs.getString("status"),
-                rs.getLong("created_at"),
-                rotatedNull ? null : rotated
+                RemoteConnectionStatus.fromCode(rs.getInt("status")),
+                JdbcTime.getInstant(rs, "created_at"),
+                JdbcTime.getInstant(rs, "rotated_at")
         );
     }
 
@@ -99,7 +99,7 @@ public final class RemoteCredentialRepository extends BaseMapper<RemoteCredentia
     /**
      * @return {@code true} when the new UUID was written; {@code false} keeps the cached old one
      */
-    public boolean updateInstanceId(int id, String instanceId, Long rotatedAt) {
+    public boolean updateInstanceId(int id, String instanceId, Instant rotatedAt) {
         return executeUpdateWithCount(
                 "UPDATE remote_credential SET instance_id = ?, rotated_at = ? WHERE id = ?",
                 new Object[]{instanceId, rotatedAt, id}) > 0;
@@ -111,8 +111,8 @@ public final class RemoteCredentialRepository extends BaseMapper<RemoteCredentia
                 new Object[]{displayName, id}) > 0;
     }
 
-    public void updateStatus(int id, String status) {
+    public void updateStatus(int id, RemoteConnectionStatus status) {
         executeUpdate("UPDATE remote_credential SET status = ? WHERE id = ?",
-                new Object[]{status, id});
+                new Object[]{status.code(), id});
     }
 }

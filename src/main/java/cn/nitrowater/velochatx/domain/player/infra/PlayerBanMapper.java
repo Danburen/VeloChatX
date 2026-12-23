@@ -2,7 +2,9 @@ package cn.nitrowater.velochatx.domain.player.infra;
 
 import cn.nitrowater.waterapi.domain.infra.io.database.BaseMapper;
 import cn.nitrowater.waterapi.domain.infra.io.database.Database;
+import cn.nitrowater.waterapi.domain.infra.io.database.JdbcTime;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -25,11 +27,9 @@ public class PlayerBanMapper extends BaseMapper<PlayerBan, String> {
         String sql = "SELECT uuid, expires_at FROM player_ban WHERE uuid = ?";
         return executeQuery(sql, new Object[]{uuid}, rs -> {
             if (rs.next()) {
-                long expiresAt = rs.getLong("expires_at");
-                Long value = rs.wasNull() ? null : expiresAt;
                 return Optional.of(PlayerBan.builder()
                         .uuid(rs.getString("uuid"))
-                        .expiresAt(value)
+                        .expiresAt(JdbcTime.getInstant(rs, "expires_at"))
                         .build());
             }
             return Optional.empty();
@@ -58,9 +58,9 @@ public class PlayerBanMapper extends BaseMapper<PlayerBan, String> {
      * Insert or replace a player's ban expiration.
      *
      * @param uuid      player UUID
-     * @param expiresAt ban expiration time in epoch milliseconds, or {@code null} for permanent
+     * @param expiresAt ban expiration time, or {@code null} for permanent
      */
-    public void save(UUID uuid, Long expiresAt) {
+    public void save(UUID uuid, Instant expiresAt) {
         String sql = "MERGE INTO player_ban (uuid, expires_at) KEY (uuid) VALUES (?, ?)";
         executeUpdate(sql, new Object[]{uuid.toString(), expiresAt});
     }
@@ -69,33 +69,31 @@ public class PlayerBanMapper extends BaseMapper<PlayerBan, String> {
      * Delete timed bans whose expiration is at or before the given instant.
      * Permanent bans ({@code expires_at IS NULL}) are never touched.
      *
-     * @param nowMillis current time in epoch milliseconds
+     * @param now current time
      * @return number of expired ban rows removed
      */
-    public int deleteExpired(long nowMillis) {
+    public int deleteExpired(Instant now) {
         String sql = "DELETE FROM player_ban WHERE expires_at IS NOT NULL AND expires_at <= ?";
-        return executeUpdateWithCount(sql, new Object[]{nowMillis});
+        return executeUpdateWithCount(sql, new Object[]{now});
     }
 
     /**
      * List active bans (non-expired timed bans and permanent bans), with permanent bans
      * first and timed bans ordered by soonest expiration.
      *
-     * @param nowMillis current time in epoch milliseconds
+     * @param now current time
      * @return active ban rows in display order
      */
-    public List<PlayerBan> findActive(long nowMillis) {
+    public List<PlayerBan> findActive(Instant now) {
         String sql = "SELECT uuid, expires_at FROM player_ban "
                 + "WHERE expires_at IS NULL OR expires_at > ? "
                 + "ORDER BY CASE WHEN expires_at IS NULL THEN 0 ELSE 1 END, expires_at ASC";
-        return executeQuery(sql, new Object[]{nowMillis}, rs -> {
+        return executeQuery(sql, new Object[]{now}, rs -> {
             List<PlayerBan> bans = new ArrayList<>();
             while (rs.next()) {
-                long expiresAt = rs.getLong("expires_at");
-                Long value = rs.wasNull() ? null : expiresAt;
                 bans.add(PlayerBan.builder()
                         .uuid(rs.getString("uuid"))
-                        .expiresAt(value)
+                        .expiresAt(JdbcTime.getInstant(rs, "expires_at"))
                         .build());
             }
             return bans;

@@ -167,6 +167,10 @@ public abstract class BaseMapper<T, ID> implements Mapper<T, ID> {
                 stmt.setFloat(i + 1, (Float) param);
             } else if (param instanceof Boolean) {
                 stmt.setBoolean(i + 1, (Boolean) param);
+            } else if (param instanceof java.time.Instant) {
+                stmt.setObject(i + 1, JdbcTime.toUtc((java.time.Instant) param));
+            } else if (param instanceof java.time.LocalDateTime) {
+                stmt.setObject(i + 1, param);
             } else if (param instanceof java.sql.Timestamp) {
                 stmt.setTimestamp(i + 1, (java.sql.Timestamp) param);
             } else if (param instanceof java.sql.Date) {
