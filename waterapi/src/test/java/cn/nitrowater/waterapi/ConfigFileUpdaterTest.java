@@ -2,6 +2,7 @@ package cn.nitrowater.waterapi;
 
 import org.junit.jupiter.api.Test;
 import cn.nitrowater.waterapi.domain.config.application.ConfigFileUpdater;
+import cn.nitrowater.waterapi.domain.config.application.ConfigUpdateResult;
 import cn.nitrowater.waterapi.domain.infra.io.Storage;
 import cn.nitrowater.waterapi.domain.infra.io.file.FileExtension;
 import cn.nitrowater.waterapi.domain.infra.io.file.FileSystemAccessor;
@@ -11,7 +12,6 @@ import cn.nitrowater.waterapi.domain.kernel.services.PluginMessageService;
 import cn.nitrowater.waterapi.domain.logger.JavaLoggerServiceImpl;
 import cn.nitrowater.waterapi.domain.shared.common.MessageTemplate;
 import cn.nitrowater.waterapi.domain.shared.config.YamlConfigParser;
-import cn.nitrowater.waterapi.utils.diff.ConfigDiff;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -87,8 +87,9 @@ class ConfigFileUpdaterTest {
                 messages()
         );
 
-        List<ConfigDiff> applied = updater.update("demo");
-        assertFalse(applied.isEmpty(), "diffs must be reported when the file is out of date");
+        ConfigUpdateResult update = updater.update("demo");
+        assertTrue(update.changed(), "the file must be reported as changed");
+        assertFalse(update.diffs().isEmpty(), "diffs must be reported when the file is out of date");
 
         String result = Files.readString(userFile, StandardCharsets.UTF_8);
         assertTrue(result.contains("config-update-header.title"), "i18n update header must be prepended");
@@ -109,6 +110,7 @@ class ConfigFileUpdaterTest {
         Path dir = Files.createTempDirectory("vcx-updater-noop");
         Path userFile = dir.resolve("demo.yml");
         Files.writeString(userFile, String.join("\n",
+                "# demo shipped config used by ConfigFileUpdaterTest",
                 "config-version: 2.0.3",
                 "tab-list:",
                 "  enable: true",
@@ -130,10 +132,53 @@ class ConfigFileUpdaterTest {
                 messages()
         );
 
-        List<ConfigDiff> applied = updater.update("demo");
+        ConfigUpdateResult update = updater.update("demo");
 
-        assertTrue(applied.isEmpty(), "no diffs expected for an up-to-date file");
+        assertFalse(update.changed(), "no change expected for an up-to-date file");
+        assertTrue(update.diffs().isEmpty(), "no diffs expected for an up-to-date file");
         assertFalse(Files.exists(dir.resolve("bak")),
                 "no backup folder should be created when nothing changes");
+    }
+
+    @Test
+    void commentOnlySupplementWritesFileWithoutKeyDiffs() throws Exception {
+        Path dir = Files.createTempDirectory("vcx-updater-comments");
+        Path userFile = dir.resolve("demo.yml");
+        // Same keys and values as shipped, but missing the shipped leading/inline comments.
+        Files.writeString(userFile, String.join("\n",
+                "config-version: 2.0.3",
+                "tab-list:",
+                "  enable: true",
+                "  refresh-ratio: 0.5",
+                "  interval: 1000"
+        ), StandardCharsets.UTF_8);
+
+        Storage storage = new Storage(
+                new FileSystemAccessor(),
+                new JarResourceAccessor(getClass().getClassLoader()),
+                dir.toFile()
+        );
+        ConfigFileUpdater updater = new ConfigFileUpdater(
+                storage,
+                new LocaleConfig("zh", List.of("zh")),
+                new JavaLoggerServiceImpl("vcx-test"),
+                FileExtension.YML,
+                new YamlConfigParser(),
+                messages()
+        );
+
+        assertTrue(updater.diff("demo").isEmpty(), "diff must ignore comments");
+
+        ConfigUpdateResult update = updater.update("demo");
+
+        assertTrue(update.changed(), "comment-only supplement must still rewrite the file");
+        assertTrue(update.diffs().isEmpty(), "diff result must stay key/value-only");
+        String result = Files.readString(userFile, StandardCharsets.UTF_8);
+        assertTrue(result.contains("# demo shipped config used by ConfigFileUpdaterTest"),
+                "missing leading shipped comment must be supplemented");
+        assertTrue(result.contains("refresh-ratio: 0.5  # ratio"),
+                "missing inline shipped comment must be supplemented");
+        assertTrue(Files.exists(dir.resolve("bak").resolve("demo.yml.bak")),
+                "comment-only update must also create a backup");
     }
 }

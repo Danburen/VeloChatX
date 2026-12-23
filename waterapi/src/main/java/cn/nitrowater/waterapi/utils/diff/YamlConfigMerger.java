@@ -21,7 +21,10 @@ import java.util.Set;
  *   <li><b>changed</b> (value differs) → the user's value is overwritten with the shipped
  *       value, keeping the user's indentation and inline comment;</li>
  *   <li><b>user-only</b> keys (absent in shipped) → left untouched;</li>
- *   <li>everything else, including comments and formatting, is preserved verbatim.</li>
+ *   <li><b>missing comments</b> on existing keys (leading when the user block has none, and
+ *       inline when the user line has none) are supplemented from the shipped document;
+ *       existing user comments are never replaced or removed;</li>
+ *   <li>everything else, including user comments and formatting, is preserved verbatim.</li>
  * </ul>
  *
  * <p>Lists are treated as opaque (never rewritten element-by-element).</p>
@@ -104,25 +107,27 @@ public final class YamlConfigMerger {
                 edits.add(insert(block, shippedIndex, userIndex, userLines, seq++));
                 continue;
             }
-            if (!block.isLeaf()) {
-                continue; // nested keys are covered by the depth-first walk
-            }
-            if (changedPaths.contains(block.getPath())) {
-                // changed: keep the user's value, except metadata that must track the shipped version
-                if (alwaysSyncPaths.contains(block.getPath())) {
-                    String replacement = replaceValueLine(userLines.get(userBlock.getKeyLine()),
+            List<String> leading = missingLeadingComments(block, userBlock, shippedLines);
+            String userLine = userLines.get(userBlock.getKeyLine());
+            String replacement = userLine;
+            if (block.isLeaf()) {
+                boolean changed = changedPaths.contains(block.getPath());
+                if (changed && alwaysSyncPaths.contains(block.getPath())) {
+                    // metadata tracks the shipped value, but keeps the user's comment when present
+                    replacement = replaceValueLine(userLine, shippedLines.get(block.getKeyLine()));
+                } else {
+                    // both changed and unchanged leaves keep the user's value; only fill a
+                    // missing inline comment so comments stay additive and non-destructive
+                    replacement = appendMissingInlineComment(userLine,
                             shippedLines.get(block.getKeyLine()));
-                    edits.add(new Edit(userBlock.getKeyLine(), userBlock.getKeyLine() + 1,
-                            List.of(replacement), seq++));
                 }
-            } else {
-                // unchanged: supplement a missing inline comment from the shipped line
-                String userLine = userLines.get(userBlock.getKeyLine());
-                String shippedComment = trailingComment(shippedLines.get(block.getKeyLine()));
-                if (trailingComment(userLine) == null && shippedComment != null) {
-                    edits.add(new Edit(userBlock.getKeyLine(), userBlock.getKeyLine() + 1,
-                            List.of(userLine.stripTrailing() + "  " + shippedComment), seq++));
-                }
+            }
+            if (!leading.isEmpty() || !replacement.equals(userLine)) {
+                List<String> lines = new ArrayList<>(leading.size() + 1);
+                lines.addAll(leading);
+                lines.add(replacement);
+                edits.add(new Edit(userBlock.getKeyLine(), userBlock.getKeyLine() + 1,
+                        lines, seq++));
             }
         }
 
@@ -330,14 +335,41 @@ public final class YamlConfigMerger {
     }
 
     /**
+     * Shipped leading comments for an existing user key, but only when the user block has no
+     * leading comment of its own. Existing user comments are never replaced.
+     */
+    private static List<String> missingLeadingComments(YamlTextIndex.Block shippedBlock,
+                                                       YamlTextIndex.Block userBlock,
+                                                       List<String> shippedLines) {
+        if (shippedBlock.getStartLine() >= shippedBlock.getKeyLine()
+                || userBlock.getStartLine() < userBlock.getKeyLine()) {
+            return List.of();
+        }
+        return shippedLines.subList(shippedBlock.getStartLine(), shippedBlock.getKeyLine());
+    }
+
+    /** Append the shipped inline comment when the user line has none. */
+    private static String appendMissingInlineComment(String userLine, String shippedLine) {
+        String shippedComment = trailingComment(shippedLine);
+        if (trailingComment(userLine) == null && shippedComment != null) {
+            return userLine.stripTrailing() + "  " + shippedComment;
+        }
+        return userLine;
+    }
+
+    /**
      * Replace the value part of {@code userLine} with the shipped value, keeping the
-     * user's indentation and inline comment.
+     * user's indentation and inline comment (falling back to the shipped inline comment when
+     * the user line has none).
      */
     private static String replaceValueLine(String userLine, String shippedLine) {
         String indent = leadingWhitespace(userLine);
-        String userComment = trailingComment(userLine);
+        String comment = trailingComment(userLine);
+        if (comment == null) {
+            comment = trailingComment(shippedLine);
+        }
         String shippedBody = stripTrailingComment(shippedLine).stripTrailing();
-        return indent + shippedBody.stripLeading() + (userComment != null ? "  " + userComment : "");
+        return indent + shippedBody.stripLeading() + (comment != null ? "  " + comment : "");
     }
 
     private static String leadingWhitespace(String line) {

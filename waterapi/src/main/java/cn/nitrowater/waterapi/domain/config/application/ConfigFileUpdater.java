@@ -11,7 +11,6 @@ import cn.nitrowater.waterapi.domain.shared.common.KernelMessage;
 import cn.nitrowater.waterapi.domain.shared.config.ConfigParser;
 import cn.nitrowater.waterapi.utils.PathUtil;
 import cn.nitrowater.waterapi.utils.diff.ConfigDiff;
-import cn.nitrowater.waterapi.utils.diff.DiffType;
 import cn.nitrowater.waterapi.utils.diff.YamlConfigDiffer;
 import cn.nitrowater.waterapi.utils.diff.YamlConfigMerger;
 
@@ -101,37 +100,40 @@ public class ConfigFileUpdater {
 
     /**
      * Update a config file towards the shipped default.
+     * <p>Applies key/value supplements first and also fills missing template comments;
+     * user values and user comments are preserved. Comment-only changes still rewrite the
+     * file (with a backup) even though the returned key diffs are empty.</p>
      *
      * @param baseName config file base name (e.g. {@code config}, {@code broadcast})
-     * @return the diffs applied; empty when the file is already up to date
+     * @return key diffs applied and whether the file changed; {@code changed=false} when
+     *         already up to date
      * @throws IOException when the file cannot be read or written
      */
-    public List<ConfigDiff> update(String baseName) throws IOException {
+    public ConfigUpdateResult update(String baseName) throws IOException {
         Source source = read(baseName);
         if (source == null) {
-            return List.of();
+            return ConfigUpdateResult.none();
         }
-        List<ConfigDiff> diffs = diff(source);
-        boolean actionable = diffs.stream().anyMatch(d ->
-                d.getType() == DiffType.REMOVED
-                        || (ConfigMigrationManager.VERSION_KEY.equals(d.getPath())
-                            && d.getType() == DiffType.CHANGED));
-        if (! actionable) {
-            return List.of();
-        }
-        File file = new File(storage.getDefaultFolder(), baseName + "." + extension.getExt());
-        File backup = backup(file);
-        List<String> merged = YamlConfigMerger.merge(
-                split(source.userRaw(), source.newline()),
+        List<String> userLines = split(source.userRaw(), source.newline());
+        List<String> mergedBody = YamlConfigMerger.merge(
+                userLines,
                 split(source.shippedRaw(), source.shippedNewline()),
                 source.userData(),
                 source.shippedData(),
-                header(baseName, backup),
+                null,
                 YamlConfigMerger.DEFAULT_SYNC_PATHS,
                 dynamicPaths
         );
+        if (mergedBody.equals(userLines)) {
+            return ConfigUpdateResult.none();
+        }
+        List<ConfigDiff> diffs = diff(source);
+        File file = new File(storage.getDefaultFolder(), baseName + "." + extension.getExt());
+        File backup = backup(file);
+        List<String> merged = new ArrayList<>(header(baseName, backup));
+        merged.addAll(mergedBody);
         storage.writeText(file, String.join(source.newline(), merged) + source.newline());
-        return diffs;
+        return ConfigUpdateResult.changed(diffs);
     }
 
     /**

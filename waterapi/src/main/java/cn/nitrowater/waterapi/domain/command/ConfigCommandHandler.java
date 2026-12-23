@@ -1,5 +1,6 @@
 package cn.nitrowater.waterapi.domain.command;
 
+import cn.nitrowater.waterapi.domain.config.application.ConfigUpdateResult;
 import cn.nitrowater.waterapi.domain.config.migration.MigrationResult;
 import cn.nitrowater.waterapi.domain.config.schema.SchemaViolation;
 import cn.nitrowater.waterapi.domain.config.schema.SchemaViolationType;
@@ -78,9 +79,8 @@ public class ConfigCommandHandler implements CommandHandler {
         String target = target(args);
         try {
             if (ALL.equals(target)) {
-                // The updater already diffs before writing; an empty result means "nothing to do".
-                List<ConfigDiff> applied = kernel.supplementAllConfigs();
-                if (applied.isEmpty()) {
+                ConfigUpdateResult result = kernel.supplementAllConfigs();
+                if (!result.changed()) {
                     message(source, KernelMessage.CONFIG_UPDATE_NONE_MESSAGE);
                 } else {
                     message(source, KernelMessage.CONFIG_UPDATE_COMPLETED_MESSAGE, commandLabel());
@@ -91,8 +91,8 @@ public class ConfigCommandHandler implements CommandHandler {
                 message(source, KernelMessage.INCORRECT_CONFIG_FILE_MESSAGE);
                 return false;
             }
-            List<ConfigDiff> applied = kernel.supplementConfig(target);
-            if (applied.isEmpty()) {
+            ConfigUpdateResult result = kernel.supplementConfig(target);
+            if (!result.changed()) {
                 message(source, KernelMessage.CONFIG_UPDATE_NONE_MESSAGE);
             } else {
                 message(source, KernelMessage.CONFIG_FILE_UPDATE_MESSAGE, target, commandLabel());

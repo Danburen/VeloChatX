@@ -158,13 +158,18 @@ public final class YamlTextIndex {
                 i++;
                 continue;
             }
-            // block extent: until the next sibling/parent key line
+            // block extent: until the next sibling/parent key line. Blank lines and
+            // comments only stay inside this block when the next content line is still
+            // nested deeper; otherwise they are left for the following key's leading comments.
             int j = i + 1;
             while (j < to) {
                 String t = lines.get(j).trim();
                 if (t.isEmpty() || t.startsWith("#")) {
-                    j++;
-                    continue;
+                    if (nextContentIndent(lines, j + 1, to) > indent) {
+                        j++;
+                        continue;
+                    }
+                    break;
                 }
                 if (indentOf(lines.get(j)) > indent) {
                     j++;
@@ -181,6 +186,18 @@ public final class YamlTextIndex {
             pendingComments.clear();
             i = j;
         }
+    }
+
+    /** Indent of the next non-blank, non-comment line, or {@code -1} when none exists. */
+    private static int nextContentIndent(List<String> lines, int from, int to) {
+        for (int k = from; k < to; k++) {
+            String trimmed = lines.get(k).trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                continue;
+            }
+            return indentOf(lines.get(k));
+        }
+        return -1;
     }
 
     private static int indentOf(String line) {

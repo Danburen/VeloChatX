@@ -10,6 +10,7 @@ import cn.nitrowater.waterapi.domain.command.ConfigCommandHandler;
 import cn.nitrowater.waterapi.domain.command.ReloadCommandHandler;
 import cn.nitrowater.waterapi.domain.config.application.ConfigService;
 import cn.nitrowater.waterapi.domain.config.application.ConfigManager;
+import cn.nitrowater.waterapi.domain.config.application.ConfigUpdateResult;
 import cn.nitrowater.waterapi.domain.config.audit.ConfigNote;
 import cn.nitrowater.waterapi.domain.config.migration.MigrationResult;
 import cn.nitrowater.waterapi.domain.config.schema.SchemaViolation;
@@ -342,20 +343,21 @@ public class Kernel implements KernelEventHandler {
      * user values. The original file is backed up.
      *
      * @param baseName config file base name, e.g. {@code config}, {@code broadcast}
-     * @return the diffs applied; empty when already up to date or the name is unknown
+     * @return applied key diffs and whether the file changed; {@code changed=false} when
+     *         already up to date or the name is unknown
      * @throws IOException when the file cannot be read or written
      */
-    public List<ConfigDiff> supplementConfig(String baseName) throws IOException {
+    public ConfigUpdateResult supplementConfig(String baseName) throws IOException {
         return configManager.supplement(baseName);
     }
 
     /**
      * Self-update every updatable config file.
      *
-     * @return the diffs applied across all files
+     * @return applied key diffs across all files and whether anything changed
      * @throws IOException when a file cannot be read or written
      */
-    public List<ConfigDiff> supplementAllConfigs() throws IOException {
+    public ConfigUpdateResult supplementAllConfigs() throws IOException {
         return configManager.supplementAll();
     }
 

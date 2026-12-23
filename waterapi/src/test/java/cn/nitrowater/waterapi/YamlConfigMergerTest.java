@@ -98,6 +98,56 @@ class YamlConfigMergerTest {
     }
 
     @Test
+    void supplementsMissingCommentsOnExistingKeysWithoutOverwritingUserComments() throws Exception {
+        String shipped = String.join("\n",
+                "# section header",
+                "tab-list:",
+                "  # enable flag",
+                "  enable: true",
+                "  # interval ms",
+                "  interval: 1000   # shipped interval",
+                "  # ratio",
+                "  refresh-ratio: 0.5"
+        );
+        String user = String.join("\n",
+                "tab-list:",
+                "  # my enable note",
+                "  enable: true",
+                "  interval: 2000"
+        );
+
+        List<String> merged = YamlConfigMerger.merge(
+                Arrays.asList(user.split("\n", -1)),
+                Arrays.asList(shipped.split("\n", -1)),
+                parse(user),
+                parse(shipped),
+                List.of()
+        );
+        String result = String.join("\n", merged);
+
+        assertTrue(result.contains("# section header\ntab-list:"),
+                "missing leading comment of an existing container key must be added");
+        assertTrue(result.contains("  # interval ms\n  interval: 2000  # shipped interval"),
+                "missing leading and inline comments of a changed leaf must be added");
+        assertTrue(result.contains("  # ratio\n  refresh-ratio: 0.5"),
+                "missing key block keeps its leading comments");
+        assertTrue(result.contains("# my enable note"), "user comment must be preserved");
+        assertFalse(result.contains("# enable flag"),
+                "shipped leading comment must not replace an existing user comment");
+        assertFalse(result.contains("# my enable note\n  # enable flag"),
+                "shipped leading comment must not be added on top of a user comment");
+
+        List<String> again = YamlConfigMerger.merge(
+                merged,
+                Arrays.asList(shipped.split("\n", -1)),
+                parse(result),
+                parse(shipped),
+                List.of()
+        );
+        assertEquals(merged, again, "comment supplement must be idempotent");
+    }
+
+    @Test
     void identicalDocumentIsReturnedUnchanged() throws Exception {
         String text = String.join("\n",
                 "config-version: 2.0.2",

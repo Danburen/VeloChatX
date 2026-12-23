@@ -274,14 +274,17 @@ public class ConfigManager {
      * @return the diffs applied across all files
      * @throws IOException when a file cannot be read or written
      */
-    public List<ConfigDiff> supplementAll() throws IOException {
+    public ConfigUpdateResult supplementAll() throws IOException {
         List<ConfigDiff> all = new ArrayList<>();
+        boolean changed = false;
         for (ConfigService service : managed()) {
             if (service.isSelfUpdatable()) {
-                all.addAll(supplement(service));
+                ConfigUpdateResult result = supplement(service);
+                all.addAll(result.diffs());
+                changed |= result.changed();
             }
         }
-        return all;
+        return new ConfigUpdateResult(all, changed);
     }
 
     /**
@@ -293,15 +296,15 @@ public class ConfigManager {
      * @return the diffs applied; empty when unknown or not self-updatable
      * @throws IOException when the file cannot be read or written
      */
-    public List<ConfigDiff> supplement(String baseName) throws IOException {
+    public ConfigUpdateResult supplement(String baseName) throws IOException {
         Optional<ConfigService> target = find(baseName);
-        return target.isEmpty() ? List.of() : supplement(target.get());
+        return target.isEmpty() ? ConfigUpdateResult.none() : supplement(target.get());
     }
 
     /** Migration-first supplement for an already-resolved service (avoids a second {@code find}). */
-    private List<ConfigDiff> supplement(ConfigService service) throws IOException {
+    private ConfigUpdateResult supplement(ConfigService service) throws IOException {
         if (!service.isSelfUpdatable()) {
-            return List.of();
+            return ConfigUpdateResult.none();
         }
         String baseName = service.getConfigBaseName();
         ConfigFileUpdater ymlUpdater = updater(FileExtension.YML);
@@ -310,11 +313,12 @@ public class ConfigManager {
         ConfigFileUpdater updater = service.getConfigExtension() == FileExtension.YML
                 ? ymlUpdater
                 : updater(service.getConfigExtension());
-        List<ConfigDiff> diffs = service.supplement(updater);
-        if (migrated || !diffs.isEmpty()) {
+        ConfigUpdateResult result = service.supplement(updater);
+        boolean changed = migrated || result.changed();
+        if (changed) {
             service.reload();
         }
-        return diffs;
+        return new ConfigUpdateResult(result.diffs(), changed);
     }
 
     /**

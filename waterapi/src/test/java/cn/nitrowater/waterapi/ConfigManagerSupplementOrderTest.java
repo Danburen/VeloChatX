@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import cn.nitrowater.waterapi.domain.config.application.ConfigFileUpdater;
 import cn.nitrowater.waterapi.domain.config.application.ConfigManager;
 import cn.nitrowater.waterapi.domain.config.application.ConfigService;
+import cn.nitrowater.waterapi.domain.config.application.ConfigUpdateResult;
 import cn.nitrowater.waterapi.domain.config.migration.ConfigMigration;
 import cn.nitrowater.waterapi.domain.infra.io.Storage;
 import cn.nitrowater.waterapi.domain.infra.io.file.FileSystemAccessor;
@@ -13,7 +14,6 @@ import cn.nitrowater.waterapi.domain.logger.JavaLoggerServiceImpl;
 import cn.nitrowater.waterapi.domain.shared.common.SemVer;
 import cn.nitrowater.waterapi.domain.shared.config.ConfigData;
 import cn.nitrowater.waterapi.domain.shared.config.FileConfigData;
-import cn.nitrowater.waterapi.utils.diff.ConfigDiff;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -80,7 +80,7 @@ class ConfigManagerSupplementOrderTest {
             }
 
             @Override
-            public List<ConfigDiff> supplement(ConfigFileUpdater updater) throws IOException {
+            public ConfigUpdateResult supplement(ConfigFileUpdater updater) throws IOException {
                 // Snapshot the on-disk file the moment update starts: migration must already
                 // have been flushed, otherwise shipped keys could shadow the migration.
                 diskWhenUpdateRan.set(Files.readString(dir.resolve("demo.yml")));

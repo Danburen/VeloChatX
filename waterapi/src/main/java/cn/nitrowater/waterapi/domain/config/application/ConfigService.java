@@ -63,10 +63,10 @@ public interface ConfigService extends Reloadable {
      * missing and overwrite values that changed, <b>preserving comments and user-only keys</b>.
      *
      * @param updater the updater providing file access
-     * @return the diffs applied; empty when the file is already up to date
+     * @return the update result; {@code changed=false} when the file is already up to date
      * @throws IOException when the file cannot be read or written
      */
-    default List<ConfigDiff> supplement(ConfigFileUpdater updater) throws IOException {
+    default ConfigUpdateResult supplement(ConfigFileUpdater updater) throws IOException {
         return updater.update(getConfigBaseName());
     }
 
