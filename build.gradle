@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id 'java'
     id 'com.gradleup.shadow' version '8.3.3'
@@ -19,12 +21,14 @@ repositories {
         url = 'https://repo.papermc.io/repository/maven-public/'
     }
     maven { url 'https://ci.lucko.me/repository/luckperms-repo/' }
+    maven { url 'https://hub.spigotmc.org/nexus/repository/public/' }
 }
 
 dependencies {
     implementation project(':waterapi')
     compileOnly 'net.luckperms:api:5.4'
     compileOnly 'com.velocitypowered:velocity-api:4.3.2-SNAPSHOT'
+    compileOnly 'net.md-5:bungeecord-api:26.1-R0.1-SNAPSHOT'
     compileOnly 'org.projectlombok:lombok:1.18.48'
     annotationProcessor 'org.projectlombok:lombok:1.18.48'
     annotationProcessor 'com.velocitypowered:velocity-api:4.3.2-SNAPSHOT'
@@ -43,39 +47,34 @@ test {
 }
 
 processResources {
-    filesMatching('plugin.yml') {
+    filesMatching(['plugin.yml', 'bungee.yml']) {
         expand(version: project.version)
     }
 }
 
-def versionSource = file('src/main/java/cn/nitrowater/velochatx/VeloChatX.java')
-tasks.register('validatePluginVersion') {
+def validatePluginVersion = tasks.register('validatePluginVersion') {
     group = 'verification'
-    description = 'Verifies that the @Plugin version matches the Gradle project version.'
+    description = 'Checks that the generated velocity-plugin.json matches the Gradle project version.'
+    dependsOn 'compileJava'
     def expectedVersion = version.toString()
+    def descriptor = layout.buildDirectory.file('classes/java/main/velocity-plugin.json')
     inputs.property('expectedVersion', expectedVersion)
-    inputs.file(versionSource)
+    inputs.file(descriptor)
     doLast {
-        def source = versionSource.getText('UTF-8')
-        def annotation = source =~ /@Plugin\s*\(([\s\S]*?)\)\s*public\s+class/
-        if (!annotation.find()) {
-            throw new GradleException('Could not find @Plugin annotation in VeloChatX.java')
+        def file = descriptor.get().asFile
+        if (!file.exists()) {
+            throw new GradleException("Missing generated Velocity descriptor: ${file}")
         }
-        def versionMatcher = annotation.group(1) =~ /version\s*=\s*"([^"]+)"/
-        if (!versionMatcher.find()) {
-            throw new GradleException('Could not find @Plugin(version = "...") in VeloChatX.java')
-        }
-        if (versionMatcher.group(1) != expectedVersion) {
-            throw new GradleException("@Plugin version '${versionMatcher.group(1)}' does not match Gradle project version '${expectedVersion}'")
+        def parsed = new JsonSlurper().parse(file, 'UTF-8')
+        if (parsed.version != expectedVersion) {
+            throw new GradleException(
+                    "velocity-plugin.json version '${parsed.version}' does not match Gradle project version '${expectedVersion}'")
         }
     }
 }
 
-tasks.named('compileJava') {
-    dependsOn tasks.named('validatePluginVersion')
-}
-
 shadowJar {
+    dependsOn validatePluginVersion
     archiveClassifier.set('')
     mergeServiceFiles()
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'

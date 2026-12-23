@@ -22,6 +22,10 @@ repositories {
         name = 'papermc'
         url = 'https://repo.papermc.io/repository/maven-public/'
     }
+    maven {
+        name = 'spigotmc'
+        url = 'https://hub.spigotmc.org/nexus/repository/public/'
+    }
 }
 
 dependencies {
@@ -38,6 +42,7 @@ dependencies {
     compileOnly 'org.yaml:snakeyaml:2.0'
     implementation 'com.h2database:h2:2.5.252'
     compileOnly 'com.velocitypowered:velocity-api:4.3.2-SNAPSHOT'
+    compileOnly 'net.md-5:bungeecord-api:26.1-R0.1-SNAPSHOT'
     compileOnly "io.papermc.paper:paper-api:26.3.build.263-stable"
 }
 

@@ -1,0 +1,5 @@
+name: VeloChatX
+main: cn.nitrowater.velochatx.bungee.VeloChatXBungee
+version: '${version}'
+author: danburen
+description: A BungeeCord plugin that provides cross-server chat
