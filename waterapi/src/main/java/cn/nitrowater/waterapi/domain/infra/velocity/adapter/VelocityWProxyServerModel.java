@@ -69,6 +69,16 @@ public class VelocityWProxyServerModel implements WProxyServer {
 
 
     @Override
+    public String getProxyName() {
+        return velocityProxyServer.getVersion().getName();
+    }
+
+    @Override
+    public String getProxyVersion() {
+        return velocityProxyServer.getVersion().getVersion();
+    }
+
+    @Override
     @SuppressWarnings("unchecked")
     public <T> T toNative() {
         return (T) velocityProxyServer;

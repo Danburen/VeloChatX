@@ -71,7 +71,6 @@ public final class VeloChatXBootstrap {
         kernel.checkUpdate();
         return new Result(serviceFactory, eventHandler);
     }
-
     private static void registerCommands(Kernel kernel, ServiceFactory serviceFactory) {
         CommandManager commands = kernel.initCommandManager(
                 serviceFactory.getCommandRegistrar(),

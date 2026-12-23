@@ -6,6 +6,7 @@ import com.velocitypowered.api.proxy.player.TabListEntry;
 import net.kyori.adventure.text.Component;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.spi.TabListProvider;
+import cn.nitrowater.waterapi.utils.MessageParser;
 
 import java.util.UUID;
 
@@ -35,24 +36,26 @@ public class VelocityTabListProvider implements TabListProvider {
     }
 
     @Override
-    public void sendHeaderAndFooter(UPlayer player, Component header, Component footer) {
-        toNative(player).sendPlayerListHeaderAndFooter(header, footer);
+    public void sendHeaderAndFooter(UPlayer player, String header, String footer) {
+        toNative(player).sendPlayerListHeaderAndFooter(
+                MessageParser.parse(header), MessageParser.parse(footer));
     }
 
     @Override
-    public void addEntry(UPlayer source, UPlayer target, Component displayName) {
+    public void addEntry(UPlayer source, UPlayer target, String displayName) {
         Player nativeTarget = toNative(target);
+        Component parsedName = MessageParser.parse(displayName);
         if (nativeTarget.getTabList().containsEntry(source.getUuid())) {
             // Refresh the existing entry instead of silently dropping the update, so a
             // player whose display name changed (e.g. switched server) is corrected too.
             nativeTarget.getTabList().getEntry(source.getUuid())
-                    .ifPresent(entry -> entry.setDisplayName(displayName));
+                    .ifPresent(entry -> entry.setDisplayName(parsedName));
             return;
         }
 
         nativeTarget.getTabList().addEntry(TabListEntry.builder()
                 .profile(toNative(source).getGameProfile())
-                .displayName(displayName)
+                .displayName(parsedName)
                 .tabList(nativeTarget.getTabList())
                 .build());
     }
@@ -63,11 +66,12 @@ public class VelocityTabListProvider implements TabListProvider {
     }
 
     @Override
-    public void updateDisplayName(UPlayer player, Component displayName) {
+    public void updateDisplayName(UPlayer player, String displayName) {
+        Component parsedName = MessageParser.parse(displayName);
         proxyServer.getAllPlayers().forEach(target -> {
            target.getTabList().getEntry(player.getUuid())
                    .ifPresent( entity ->
-                           entity.setDisplayName(displayName)
+                           entity.setDisplayName(parsedName)
                    );
         });
     }

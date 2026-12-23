@@ -23,8 +23,6 @@ import cn.nitrowater.waterapi.domain.infra.io.database.Database;
 import cn.nitrowater.waterapi.domain.infra.io.database.H2DataBase;
 import cn.nitrowater.waterapi.domain.infra.io.database.migration.MigrationManager;
 import cn.nitrowater.waterapi.domain.infra.io.file.FileExtension;
-import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocityColoredMessageSender;
-import cn.nitrowater.waterapi.domain.infra.velocity.adapter.VelocitySchedulerService;
 import cn.nitrowater.waterapi.domain.kernel.ConfigLoader;
 import cn.nitrowater.waterapi.domain.kernel.Kernel;
 import cn.nitrowater.waterapi.domain.kernel.LocaleConfig;
@@ -97,7 +95,8 @@ public class ServiceFactory {
                           PermissionService permissionService,
                           PlayerActionService actionService,
                           TabListProvider tabListProvider,
-                          CommandRegistrar commandRegistrar) {
+                          CommandRegistrar commandRegistrar,
+                          SchedulerService scheduler) {
         this.kernel = kernel;
         this.wProxyServer = wProxyServer;
         // Extract services from kernel
@@ -112,7 +111,7 @@ public class ServiceFactory {
         ConfigLoader yamlConfigLoader = kernel.getConfigLoader(FileExtension.YML);
         LocaleConfig localeConfig = kernel.getPluginConfigService().getLocaleConfig();
         // Infrastructure
-        this.scheduler = new VelocitySchedulerService(wProxyServer.toNative(), pluginInstance, loggerService);
+        this.scheduler = scheduler;
         this.database = initDatabase(dataFolder.getAbsolutePath(), loggerService);
         this.kernel.getConfigManager().registerMigrations("config", List.of(
                 new ServerBindingConfigMigration())
@@ -132,8 +131,7 @@ public class ServiceFactory {
                 permissionService, playerMapper, statusMapper, blockedMapper, banMapper, scheduler);
         this.playerService = playerServiceImpl;
 
-        this.playerActionService = new PlayerActionService(
-                new VelocityColoredMessageSender(wProxyServer.toNative()), placeholderService);
+        this.playerActionService = actionService;
 
         this.tabListService = new TabListServiceImpl(mainConfig, wProxyServer, placeholderService, tabListProvider,
                 scheduler, loggerService);
@@ -172,11 +170,9 @@ public class ServiceFactory {
 
         this.operations = new VeloChatXOperations(diagnosticsService, channelService);
         String pluginVersion = kernel.getPluginContext().getMeta().getVersion();
-        com.velocitypowered.api.proxy.ProxyServer nativeProxy = wProxyServer.toNative();
-        var nativeVersion = nativeProxy.getVersion();
         String proxyVersion = formatProxyVersion(
-                nativeVersion == null ? null : nativeVersion.getName(),
-                nativeVersion == null ? null : nativeVersion.getVersion());
+                wProxyServer.getProxyName(),
+                wProxyServer.getProxyVersion());
 
 // RemoteModule wires its own internals: credentials, outbox, command channel, transport, client.
         this.remoteModule = new RemoteModule(

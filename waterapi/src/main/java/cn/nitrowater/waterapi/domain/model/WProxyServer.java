@@ -50,4 +50,22 @@ public interface WProxyServer extends Native {
      * @return      {@link Optional<UPlayer>} player, empty optional if player is offline or not exists
      */
     Optional<UPlayer> getPlayer(String name);
+
+    /**
+     * Display name of the proxy implementation, e.g. {@code Velocity} or {@code BungeeCord}.
+     *
+     * @return proxy name, or empty when unavailable
+     */
+    default String getProxyName() {
+        return "";
+    }
+
+    /**
+     * Version string of the proxy implementation.
+     *
+     * @return proxy version, or empty when unavailable
+     */
+    default String getProxyVersion() {
+        return "";
+    }
 }

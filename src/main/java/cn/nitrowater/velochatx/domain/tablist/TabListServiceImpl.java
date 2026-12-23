@@ -11,10 +11,8 @@ import cn.nitrowater.waterapi.domain.placeholder.PlaceholderService;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 import cn.nitrowater.waterapi.domain.shared.service.SchedulerService;
 import cn.nitrowater.waterapi.domain.spi.TabListProvider;
-import cn.nitrowater.waterapi.utils.MessageParser;
 import cn.nitrowater.waterapi.utils.StringUtil;
 import lombok.Getter;
-import net.kyori.adventure.text.Component;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -129,9 +127,8 @@ public class TabListServiceImpl implements TabListService, Startable {
         if (StringUtil.anyIsBlank(headerFormat, footerFormat)) return;
 
         PlaceholderContext context = buildContext(player);
-        // MessageParser (not Component.text) so that § color codes in the format are applied.
-        Component header = MessageParser.parse(placeholderService.resolve(headerFormat, context));
-        Component footer = MessageParser.parse(placeholderService.resolve(footerFormat, context));
+        String header = placeholderService.resolve(headerFormat, context);
+        String footer = placeholderService.resolve(footerFormat, context);
         tabListProvider.sendHeaderAndFooter(player, header, footer);
     }
 
@@ -142,7 +139,7 @@ public class TabListServiceImpl implements TabListService, Startable {
         String format = getConfig().get(TabListConfigKey.FORMAT);
         PlaceholderContext context = buildContext(player);
 
-        Component displayName = MessageParser.parse(placeholderService.resolve(format, context));
+        String displayName = placeholderService.resolve(format, context);
 
         tabListProvider.updateDisplayName(player, displayName);
     }
@@ -154,7 +151,7 @@ public class TabListServiceImpl implements TabListService, Startable {
         String format = getConfig().get(TabListConfigKey.FORMAT);
         PlaceholderContext context = buildContext(sourcePlayer);
 
-        Component displayName = MessageParser.parse(placeholderService.resolve(format, context));
+        String displayName = placeholderService.resolve(format, context);
 
         tabListProvider.addEntry(sourcePlayer, targetPlayer, displayName);
     }

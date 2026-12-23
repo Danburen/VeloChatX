@@ -1,6 +1,7 @@
 package cn.nitrowater.waterapi.domain.spi;
 
 import cn.nitrowater.waterapi.domain.model.UServer;
+import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
 import cn.nitrowater.waterapi.domain.shared.common.WColor;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
@@ -57,6 +58,17 @@ public class PlayerActionService {
      */
     public void sendComponent(UPlayer player, Object component) {
         sender.sendComponent(player, component);
+    }
+
+    /**
+     * Send a chat message formatted according to the configured chat format model.
+     *
+     * @param player  target player
+     * @param model   configured chat format model
+     * @param message formatted chat message
+     */
+    public void sendFormatted(UPlayer player, ChatFormatModel model, String message) {
+        sender.sendFormatted(player, model, message);
     }
 
     /**

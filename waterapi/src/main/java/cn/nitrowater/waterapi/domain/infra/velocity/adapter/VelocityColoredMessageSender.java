@@ -11,9 +11,11 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.title.Title;
 import cn.nitrowater.waterapi.domain.model.UServer;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
+import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
 import cn.nitrowater.waterapi.domain.shared.common.WColor;
 import cn.nitrowater.waterapi.domain.spi.ColoredMessageSender;
 import cn.nitrowater.waterapi.utils.Colors;
+import cn.nitrowater.waterapi.utils.MessageConverter;
 import cn.nitrowater.waterapi.utils.MessageParser;
 
 import java.time.Duration;
@@ -95,6 +97,15 @@ public class VelocityColoredMessageSender implements ColoredMessageSender {
     }
 
     // === Component and other methods ===
+
+    @Override
+    public void sendFormatted(UPlayer player, ChatFormatModel model, String message) {
+        if (model == ChatFormatModel.NONE) {
+            sendMessage(player, message);
+        } else {
+            sendComponent(player, MessageConverter.convert(model, message));
+        }
+    }
 
     @Override
     public void sendComponent(UPlayer player, Object component) {

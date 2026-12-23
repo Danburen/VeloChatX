@@ -1,6 +1,7 @@
 package cn.nitrowater.waterapi.domain.spi;
 
 import cn.nitrowater.waterapi.domain.model.UServer;
+import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
 import cn.nitrowater.waterapi.domain.shared.common.WColor;
 import cn.nitrowater.waterapi.domain.shared.service.Service;
 import cn.nitrowater.waterapi.domain.model.Native;
@@ -83,6 +84,19 @@ public interface ColoredMessageSender extends Native, Service {
     void broadcastToAll(String message, WColor color);
 
     // === Component and other methods ===
+
+    /**
+     * Send a chat message formatted according to the configured chat format model.
+     * <p>Platforms override this to apply MiniMessage/legacy parsing with their native
+     * component API; the default falls back to the auto-parsed plain message path.</p>
+     *
+     * @param player  target player
+     * @param model   configured chat format model
+     * @param message formatted chat message
+     */
+    default void sendFormatted(UPlayer player, ChatFormatModel model, String message) {
+        sendMessage(player, message);
+    }
 
     /**
      * Send a platform-native component to a player.

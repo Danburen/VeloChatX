@@ -30,7 +30,6 @@ import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
 import cn.nitrowater.waterapi.domain.shared.common.WColor;
 import cn.nitrowater.waterapi.domain.shared.service.SchedulerService;
 import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
-import cn.nitrowater.waterapi.utils.MessageConverter;
 
 import java.io.IOException;
 import java.util.IllegalFormatException;
@@ -149,11 +148,7 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
      */
     private void sendFormatted(UPlayer target, String message) {
         ChatFormatModel model = chatService.getChatFormatModel();
-        if (model == ChatFormatModel.NONE) {
-            playerActionService.sendMessage(target, message);
-        } else {
-            playerActionService.sendComponent(target, MessageConverter.convert(model, message));
-        }
+        playerActionService.sendFormatted(target, model, message);
     }
 
     @Override
