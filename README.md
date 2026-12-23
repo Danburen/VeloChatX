@@ -76,9 +76,9 @@ The plugin jar will be in `build/libs/`.
 ### 🤝 Contributing
 Contributions are welcome! 
 
-Before opening an issue or pull request, please read [CONTRIBUTING.md](CONTRIBUTING.md) for issue templates, branch naming, and commit conventions. 
+Before opening an issue or pull request, please read [CONTRIBUTING.md](docs/CONTRIBUTING.md) for issue templates, branch naming, commit conventions, and pull request requirements. 
 
-中文指南见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md).
+中文指南见 [CONTRIBUTING.zh-CN.md](docs/CONTRIBUTING.zh-CN.md).
 
 ### ❤️ Support Us
 [![](https://pic1.afdiancdn.com/static/img/welcome/button-sponsorme.png)](https://afdian.com/a/WaterWood/plan)

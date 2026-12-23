@@ -26,7 +26,7 @@ Examples:
 
 ```markdown
 **Describe the bug**
-A clear and concise description of what the bug is.
+A clear and concise description of the bug.
 
 **To Reproduce**
 Steps to reproduce the behavior:
@@ -38,7 +38,7 @@ Steps to reproduce the behavior:
 A clear and concise description of what you expected to happen.
 
 **Screenshots and logs**
-If applicable, add screenshots or paste relevant logs. Remove any sensitive information first.
+If applicable, please add screenshots or paste relevant logs. Remove any sensitive information first.
 
 **Additional context**
 Add any other context about the problem here, such as the VeloChatX version, Velocity version, config snippets, or other installed plugins.
@@ -48,7 +48,7 @@ Add any other context about the problem here, such as the VeloChatX version, Vel
 
 ```markdown
 **Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+A clear and concise description of the problem. For example: I am always frustrated when [...].
 
 **Describe the solution you'd like**
 A clear and concise description of what you want to happen.
@@ -82,6 +82,8 @@ VeloChatX requires **Java 25**.
    ```
 
 The plugin jar is generated in `build/libs/`.
+
+When you change shipped config templates semantically (keys, structure, types, or defaults), also bump the matching `config-version`. Comment-only or formatting changes do not require a bump. `./gradlew verifyConfigVersions` checks this against the previous release tag and is also included in `./gradlew build`.
 
 ## Branch Naming
 
@@ -134,7 +136,21 @@ feat(config)!: remove deprecated server binding format
 ## Pull Requests
 
 - Keep pull requests focused on a single change.
-- Link related issues in the description, for example `Closes #123`.
-- Describe what changed and how you tested it.
-- Include screenshots or example config/output when relevant.
-- Make sure `./gradlew build` passes before submitting.
+- **Language:** write PR titles and descriptions in English when possible. Chinese is acceptable when necessary, but English is preferred.
+- **Link an existing Issue:** for bug fixes and new features, search for or open an Issue before submitting the PR. Link it in the PR description with `Fixes #123` (bug fix) or `Closes #123` (feature), and briefly describe the feature added or bug fixed. PRs without a related Issue for fixes/features may not be merged.
+- **Reference documentation:** link or mention the relevant documentation, config sections, or screenshots. If behavior, configuration, or platform capabilities change, update both the Chinese and English docs in the same effort.
+- **Local verification is required:** test locally before submitting and include a verification table in the PR description. At minimum, `compileJava`, `test`, and `build` must pass. Add extra checks relevant to your change (for example `./gradlew verifyConfigVersions` or the docs build).
+
+  Use the PR template and fill in actual commands and results:
+
+  ```markdown
+  # Verification
+  | Check | Result |
+  | --- | --- |
+  | `./gradlew compileJava` | PASS |
+  | `./gradlew test` | PASS |
+  | `./gradlew build` | PASS |
+  ```
+
+  On Windows, use `.\gradlew.bat` instead of `./gradlew`. Do not leave failed checks unexplained.
+- Include screenshots, config snippets, or command output when relevant.

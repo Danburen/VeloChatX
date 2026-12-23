@@ -1,7 +1,7 @@
 # Admin messages (not recommended to modify)
 # These messages are for admin/console only, not visible to regular players
 # Version of this file, generally does not need to be changed, used for update checks
-config-version: 2.1.0
+config-version: 2.1.1
 
 # First-launch guide (printed once)
 first-launch-title: "§6First launch: complete the setup using the docs below, then restart the proxy:§r"

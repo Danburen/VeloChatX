@@ -82,6 +82,8 @@ VeloChatX 需要 **Java 25**。
 
 插件 jar 会生成在 `build/libs/` 目录下。
 
+如果修改了出厂配置模板的语义内容（键、结构、类型或默认值），需要同时递增对应的 `config-version`；仅注释或格式变化无需递增。`./gradlew verifyConfigVersions` 会对比上一个发布 tag 检查这一点，`./gradlew build` 也会自动执行该检查。
+
 ## 分支命名
 
 分支命名与提交信息使用相同的前缀类型，后面接简短的 kebab-case 描述：
@@ -133,7 +135,22 @@ feat(config)!: remove deprecated server binding format
 ## Pull Request
 
 - 每个 Pull Request 尽量只聚焦一项修改。
-- 在描述中关联相关 Issue，例如 `Closes #123`。
-- 说明修改内容以及你是如何测试的。
-- 如有需要，附上截图、配置示例或输出结果。
-- 提交前确保 `./gradlew build` 通过。
+- **语言：** PR 标题和描述建议优先使用英文；确需使用中文时请保持描述清晰完整。
+- **必须关联已有 Issue：** 修复 Bug 或增加功能前，请先查找或创建对应的 Issue，并在 PR 描述中使用 `Fixes #123`（Bug 修复）或 `Closes #123`（新功能）关联该 Issue，同时简要说明新增了什么功能或修复了什么问题。没有对应 Issue 的修复/功能 PR 可能不会被合并。
+- **参考文档：** 在描述中链接或说明相关文档、配置段落或截图；如果改变了行为、配置或平台能力，请同步更新中英文文档。
+- **必须本地验证：** 提交 PR 前必须在本地测试，并在 PR 描述中包含验证表格。至少保证 `compileJava`、`test`、`build` 全部通过；如与本次修改相关，可补充其他检查（例如 `./gradlew verifyConfigVersions` 或文档构建）。
+
+  请使用 PR 模板并填写实际执行的命令和结果：
+
+  ```markdown
+  # Verification
+  | Check | Result |
+  | --- | --- |
+  | `./gradlew compileJava` | PASS |
+  | `./gradlew test` | PASS |
+  | `./gradlew build` | PASS |
+  ```
+
+  Windows 请将 `./gradlew` 替换为 `.\gradlew.bat`。不要遗漏未通过的检查或不做说明。
+- 如有需要，附上截图、配置示例或命令输出。
+- 中文 PR 模板位于 `.github/PULL_REQUEST_TEMPLATE.zh-CN.md`，也可以在创建 PR 时通过 `?template=PULL_REQUEST_TEMPLATE.zh-CN.md` 选择使用。

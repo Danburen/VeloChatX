@@ -1,3 +1,13 @@
+#=======================================================================
+#  ██╗   ██╗███████╗██╗      ██████╗  ██████╗██╗  ██╗ █████╗ ████████╗██╗  ██╗
+#  ██║   ██║██╔════╝██║     ██╔═══██╗██╔════╝██║  ██║██╔══██╗╚══██╔══╝╚██╗██╔╝
+#  ██║   ██║█████╗  ██║     ██║   ██║██║     ███████║███████║   ██║    ╚███╔╝
+#  ╚██╗ ██╔╝██╔══╝  ██║     ██║   ██║██║     ██╔══██║██╔══██║   ██║    ██╔██╗
+#   ╚████╔╝ ███████╗███████╗╚██████╔╝╚██████╗██║  ██║██║  ██║   ██║   ██╔╝ ██╗
+#    ╚═══╝  ╚══════╝╚══════╝ ╚═════╝  ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝
+# We recommend taking a look at the plugin's configuration guide and our documentation, for your first installation.
+# Docs: https://danburen.github.io/nitrowater-plugin-docs/velochatx/en/
+
 # This version of the file, usually does not need to be changed, the update check uses it
 config-version: 2.1.1
 # Auto update / Auto download

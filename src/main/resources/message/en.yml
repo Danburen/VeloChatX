@@ -2,7 +2,7 @@
 #All keys cannot be deleted or changed, and all values can be customized
 #Some text supports velochatx placeholders
 # Version of this file, generally does not need to be changed, used for update checks
-config-version: 2.1.0
+config-version: 2.1.1
 mention-to-message: "§2you mentioned§r {Server}{Group}{Prefix}{Player}{Suffix}"
 mention-receive-message: "{Server}{Group}{Prefix}{Player}{Suffix}s §6 is mention you!"
 no-self-action-message: "§cYou can't do this yourself!§r"

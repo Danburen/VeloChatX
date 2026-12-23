@@ -1,3 +1,4 @@
+import cn.nitrowater.velochatx.gradle.VerifyConfigVersionsTask
 import groovy.json.JsonSlurper
 
 plugins {
@@ -72,6 +73,20 @@ def validatePluginVersion = tasks.register('validatePluginVersion') {
                     "velocity-plugin.json version '${parsed.version}' does not match Gradle project version '${expectedVersion}'")
         }
     }
+}
+
+def verifyConfigVersions = tasks.register('verifyConfigVersions', VerifyConfigVersionsTask) {
+    group = 'verification'
+    description = 'Fails when a shipped config changes semantically without a newer config-version since the previous release tag.'
+    projectRoot.set(rootDir)
+    resourcesDirectory.set(file('src/main/resources'))
+    baselineRef.set(providers.gradleProperty('configBaselineRef')
+            .orElse(providers.environmentVariable('CONFIG_BASELINE_REF')))
+    configDirectories.set(['config', 'broadcast', 'message', 'system-message'])
+}
+
+tasks.named('check') {
+    dependsOn verifyConfigVersions
 }
 
 shadowJar {

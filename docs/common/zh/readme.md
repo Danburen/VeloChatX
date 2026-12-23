@@ -84,9 +84,9 @@ Windows：
 
 欢迎参与贡献！
 
-在提交 Issue 或 Pull Request 之前，请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 了解 Issue 模板、分支命名和提交信息规范。
+在提交 Issue 或 Pull Request 之前，请阅读 [CONTRIBUTING.md](../../CONTRIBUTING.md) 了解 Issue 模板、分支命名、提交信息规范和 Pull Request 要求。
 
-中文指南见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)。
+中文指南见 [CONTRIBUTING.zh-CN.md](../../CONTRIBUTING.zh-CN.md)。
 
 ### ❤️ 支持我们
 
