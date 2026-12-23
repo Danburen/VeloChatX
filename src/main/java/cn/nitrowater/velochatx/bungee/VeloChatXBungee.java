@@ -27,7 +27,7 @@ import net.md_5.bungee.api.ProxyServer;
  * <p>Shares the platform-neutral service wiring with the Velocity main class through
  * {@link VeloChatXBootstrap}; only the SPI adapters and proxy event listener differ.</p>
  *
- * @since 2.1.0
+ * @since 3.0.0
  */
 public class VeloChatXBungee extends BungeePlugin {
 

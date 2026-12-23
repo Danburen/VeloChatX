@@ -9,7 +9,7 @@ import java.util.Optional;
  * Safe wrapper for {@link BungeePermissionService}: falls back to empty metadata when
  * LuckPerms is not installed.
  *
- * @since 2.1.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class BungeeSafePermissionService implements PermissionService {

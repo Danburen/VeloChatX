@@ -12,6 +12,7 @@ import java.util.List;
  *
  * @param diffs   key/value differences applied (empty for comment-only updates)
  * @param changed whether the on-disk file was rewritten
+ * @since 2.2.2
  */
 public record ConfigUpdateResult(List<ConfigDiff> diffs, boolean changed) {
 

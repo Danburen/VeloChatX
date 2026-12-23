@@ -12,7 +12,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
  * and encoding.
  * </p>
  *
- * @since 2.2.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class VelocityConsoleOutput implements ConsoleOutput {

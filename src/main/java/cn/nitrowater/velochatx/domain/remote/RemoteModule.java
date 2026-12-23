@@ -41,7 +41,7 @@ import java.util.function.IntSupplier;
  * </p>
  *
  * @author Danburen
- * @since 2.1.1
+ * @since 3.0.0
  */
 public final class RemoteModule implements Initializable, Startable, AutoCloseable,
         EventListener<KernelConfigUpdateEvent> {

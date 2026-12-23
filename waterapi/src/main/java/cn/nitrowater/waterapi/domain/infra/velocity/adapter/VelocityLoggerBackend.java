@@ -11,7 +11,7 @@ import org.slf4j.Logger;
  * formatting, prefixes, console encoding and color handling.
  * </p>
  *
- * @since 2.2.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class VelocityLoggerBackend implements LoggerBackend {

@@ -10,7 +10,7 @@ import java.util.logging.Logger;
  * Uses the plugin logger supplied by Bukkit ({@code JavaPlugin#getLogger()}).
  * </p>
  *
- * @since 2.2.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class BukkitLoggerBackend extends JulLoggerBackend {

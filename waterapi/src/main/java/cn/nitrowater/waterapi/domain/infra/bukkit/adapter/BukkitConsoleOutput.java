@@ -13,7 +13,7 @@ import org.bukkit.command.CommandSender;
  * not carry the plugin logger prefix.
  * </p>
  *
- * @since 2.2.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class BukkitConsoleOutput implements ConsoleOutput {

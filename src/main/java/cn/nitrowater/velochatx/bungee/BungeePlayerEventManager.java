@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Bridges BungeeCord proxy events into the platform-neutral VeloChatX event handler.
  *
- * @since 2.1.0
+ * @since 3.0.0
  */
 public class BungeePlayerEventManager implements Listener {
 

@@ -13,7 +13,7 @@ package cn.nitrowater.waterapi.domain.spi;
  * passing a line to {@link #sendLine(String)}.
  * </p>
  *
- * @since 2.2.0
+ * @since 2.2.2
  * @author Danburen
  */
 public interface ConsoleOutput {

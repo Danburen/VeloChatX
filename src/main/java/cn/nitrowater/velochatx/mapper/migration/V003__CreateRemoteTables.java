@@ -23,7 +23,7 @@ import java.sql.SQLException;
  * </p>
  *
  * @author Danburen
- * @since 2.1.0
+ * @since 3.0.0
  */
 public class V003__CreateRemoteTables extends AbstractMigration {
 

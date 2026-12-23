@@ -9,7 +9,7 @@ package cn.nitrowater.velochatx.domain.shared;
  * </p>
  *
  * @author Danburen
- * @since 2.1.1
+ * @since 3.0.0
  */
 public interface Initializable {
 

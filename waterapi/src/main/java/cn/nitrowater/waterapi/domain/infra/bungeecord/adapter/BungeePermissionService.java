@@ -12,7 +12,7 @@ import java.util.Optional;
  * BungeeCord-side LuckPerms implementation of {@link PermissionService}.
  * <p>LuckPerms' API is platform-independent, so only the player UUID is needed.</p>
  *
- * @since 2.1.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class BungeePermissionService implements PermissionService {

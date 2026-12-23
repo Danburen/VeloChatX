@@ -8,7 +8,7 @@ package cn.nitrowater.waterapi.domain.logger;
  * implementation.
  * </p>
  *
- * @since 2.2.0
+ * @since 2.2.2
  * @author Danburen
  */
 public final class AnsiSupport {

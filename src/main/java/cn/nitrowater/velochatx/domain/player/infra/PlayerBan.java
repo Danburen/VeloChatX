@@ -9,7 +9,7 @@ import java.time.Instant;
  * Entity mapped to the {@code player_ban} table.
  *
  * @author Danburen
- * @since 2.1.1
+ * @since 3.0.0
  */
 @Getter
 @Builder

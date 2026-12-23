@@ -20,7 +20,7 @@ import java.util.Map;
  * root {@link Command} that walks the tree by the first argument, mirroring the Bukkit
  * adapter.</p>
  *
- * @since 2.1.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class BungeeCommandRegistrar implements CommandRegistrar {

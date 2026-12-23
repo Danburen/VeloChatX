@@ -18,7 +18,7 @@ import net.md_5.bungee.api.connection.ProxiedPlayer;
  * <p>Per-entry tab-list and sound playback APIs are not exposed by BungeeCord; the
  * corresponding adapter methods degrade gracefully.</p>
  *
- * @since 2.1.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class BungeeColoredMessageSender implements ColoredMessageSender {

@@ -14,7 +14,7 @@ import java.util.UUID;
 /**
  * BungeeCord implementation of {@link WProxyServer}.
  *
- * @since 2.1.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class BungeeWProxyServerModel implements WProxyServer {

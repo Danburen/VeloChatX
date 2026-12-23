@@ -11,7 +11,7 @@ import net.md_5.bungee.api.chat.TextComponent;
  * the plugin logger prefix while keeping BungeeCord's console layer responsible for formatting.
  * </p>
  *
- * @since 2.2.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class BungeeConsoleOutput implements ConsoleOutput {

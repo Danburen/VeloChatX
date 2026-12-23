@@ -11,6 +11,8 @@ import java.util.regex.Pattern;
  * Simple text renderer for file-based templates.
  * <p>Supports Spring Boot-style placeholders like {@code ${AnsiColor.BRIGHT_GREEN}} and
  * business placeholders provided by callers (for example {@code ${plugin.name}}).</p>
+ *
+ * @since 2.2.2
  */
 public final class AnsiTextRenderer {
     private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\$\\{([^}]+)}");

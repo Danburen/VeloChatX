@@ -12,7 +12,7 @@ import java.util.logging.Logger;
  * encoding and color handling follow the platform logger.
  * </p>
  *
- * @since 2.2.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class JulLoggerBackend implements LoggerBackend {

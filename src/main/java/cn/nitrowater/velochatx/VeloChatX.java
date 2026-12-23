@@ -46,7 +46,7 @@ import org.slf4j.Logger;
         id = "velochatx",
         name = "VeloChatX",
         authors = "Danburen",
-        version = "2.1.1",
+        version = "3.0.0",
         description = "A modern real-time chat plugin for Minecraft Velocity/Bungeecord servers, built to be lightweight, fast, and extensible.",
         url = "https://github.com/Danburen/VeloChatX")
 public class VeloChatX extends WaterPlugin {

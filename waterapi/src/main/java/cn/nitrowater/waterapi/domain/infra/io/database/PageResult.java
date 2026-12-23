@@ -6,7 +6,7 @@ import java.util.List;
  * One page of query results together with the total row count.
  *
  * @param <T> item type
- * @since 2.2.0
+ * @since 2.2.2
  * @author Danburen
  */
 public record PageResult<T>(int page, int pageSize, long total, List<T> items) {

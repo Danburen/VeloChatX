@@ -13,7 +13,7 @@ import java.util.UUID;
  * <p>BungeeCord's public API exposes tab header/footer but not individual tab-list entries,
  * so entry add/remove/rename operations are no-ops on this platform.</p>
  *
- * @since 2.1.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class BungeeTabListProvider implements TabListProvider {

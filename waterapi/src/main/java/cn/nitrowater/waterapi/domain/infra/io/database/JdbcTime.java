@@ -13,7 +13,7 @@ import java.time.ZoneOffset;
  * persisted value does not depend on the JVM default timezone.
  * </p>
  *
- * @since 2.2.0
+ * @since 2.2.2
  * @author Danburen
  */
 public final class JdbcTime {

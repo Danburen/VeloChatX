@@ -11,7 +11,7 @@ import java.util.logging.Logger;
  * so BungeeCord's console layer owns formatting, prefixes and console encoding.
  * </p>
  *
- * @since 2.2.0
+ * @since 2.2.2
  * @author Danburen
  */
 public class BungeeLoggerBackend extends JulLoggerBackend {

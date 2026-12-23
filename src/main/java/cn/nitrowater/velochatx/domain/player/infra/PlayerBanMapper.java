@@ -14,7 +14,7 @@ import java.util.UUID;
  * Mapper for the {@code player_ban} table.
  *
  * @author Danburen
- * @since 2.1.1
+ * @since 3.0.0
  */
 public class PlayerBanMapper extends BaseMapper<PlayerBan, String> {
 

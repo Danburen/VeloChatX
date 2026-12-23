@@ -22,7 +22,7 @@ import java.util.List;
  * points. Platform mains create their SPI adapters and event listener, then delegate the
  * service wiring and command registration here.
  *
- * @since 2.1.0
+ * @since 3.0.0
  */
 public final class VeloChatXBootstrap {
 

@@ -14,7 +14,7 @@ import cn.nitrowater.waterapi.plugin.Plugin;
  * from {@link #onEnable()} and delegate shutdown to {@link #disable()}.
  * </p>
  *
- * @since 2.1.0
+ * @since 2.2.2
  * @author Danburen
  */
 public abstract class BungeePlugin extends net.md_5.bungee.api.plugin.Plugin implements Plugin {

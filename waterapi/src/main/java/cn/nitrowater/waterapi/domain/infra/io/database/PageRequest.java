@@ -8,7 +8,7 @@ package cn.nitrowater.waterapi.domain.infra.io.database;
  * {@link #DEFAULT_PAGE_SIZE}). The bounds keep deep offsets and oversized responses predictable.
  * </p>
  *
- * @since 2.2.0
+ * @since 2.2.2
  * @author Danburen
  */
 public record PageRequest(int page, int pageSize) {
