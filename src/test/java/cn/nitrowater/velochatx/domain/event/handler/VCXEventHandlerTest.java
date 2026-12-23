@@ -30,7 +30,6 @@ import cn.nitrowater.waterapi.domain.placeholder.PlaceholderServiceImpl;
 import cn.nitrowater.waterapi.domain.shared.common.WColor;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
-import cn.nitrowater.waterapi.utils.MessageParser;
 
 import java.time.Duration;
 import java.util.List;
@@ -376,13 +375,13 @@ class VCXEventHandlerTest {
         // The switching player's display name uses the new server, not an empty {server}.
         assertTrue(provider.displayNameUpdates.stream().anyMatch(update ->
                 update.player().getUuid().equals(alice.getUuid())
-                        && MessageParser.parse("[server2] Alice").equals(update.header())));
+                        && "[server2] Alice".equals(update.header())));
         assertTrue(provider.displayNameUpdates.stream().anyMatch(update ->
                 update.player().getUuid().equals(bob.getUuid())
-                        && MessageParser.parse("[server1] Bob").equals(update.header())));
+                        && "[server1] Bob".equals(update.header())));
         assertTrue(provider.headerFooters.stream().anyMatch(update ->
                 update.player().getUuid().equals(alice.getUuid())
-                        && MessageParser.parse("H server2").equals(update.header())));
+                        && "H server2".equals(update.header())));
 
         // Simulate the backend's late PlayerInfoUpdate wiping the client-side display name.
         provider.addedEntries.clear();

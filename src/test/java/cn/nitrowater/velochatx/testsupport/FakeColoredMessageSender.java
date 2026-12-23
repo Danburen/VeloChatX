@@ -2,6 +2,7 @@ package cn.nitrowater.velochatx.testsupport;
 
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.model.UServer;
+import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
 import cn.nitrowater.waterapi.domain.shared.common.WColor;
 import cn.nitrowater.waterapi.domain.spi.ColoredMessageSender;
 
@@ -77,6 +78,15 @@ public final class FakeColoredMessageSender implements ColoredMessageSender {
     @Override
     public void broadcastToAll(String message, WColor color) {
         allBroadcasts.add(message);
+    }
+
+    @Override
+    public void sendFormatted(UPlayer player, ChatFormatModel model, String message) {
+        if (model == ChatFormatModel.NONE) {
+            sendMessage(player, message);
+        } else {
+            componentSends.add(new ComponentSend(player, message));
+        }
     }
 
     @Override

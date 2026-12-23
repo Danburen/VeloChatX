@@ -12,7 +12,6 @@ import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderServiceImpl;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
-import cn.nitrowater.waterapi.utils.MessageParser;
 
 import java.util.concurrent.TimeUnit;
 
@@ -92,11 +91,11 @@ class TabListServiceImplTest {
 
         service.updateHeaderAndFooter(alice);
         assertEquals(1, provider.headerFooters.size());
-        assertEquals(MessageParser.parse("H lobby"), provider.headerFooters.get(0).header());
-        assertEquals(MessageParser.parse("F Alice"), provider.headerFooters.get(0).footer());
+        assertEquals("H lobby", provider.headerFooters.get(0).header());
+        assertEquals("F Alice", provider.headerFooters.get(0).footer());
 
         service.updateTabListEntry(alice);
-        assertEquals(MessageParser.parse("Alice@lobby"),
+        assertEquals("Alice@lobby",
                 provider.displayNameUpdates.get(0).header());
 
         service.addPlayerToTabList(alice, bob);
