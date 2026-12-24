@@ -27,6 +27,7 @@ public enum KernelMessage implements MessageTemplate {
 	UPDATE_ERROR_DOWNLOAD_MESSAGE("update.error-download-message"),
 	SUCCESSFULLY_DOWNLOAD_MESSAGE("update.successfully-download-message"),
 	UPDATE_NEW_VERSION_DOWNLOAD_MESSAGE("update.new-version-download-message"),
+	UPDATE_NEW_VERSION_ALREADY_DOWNLOADED_MESSAGE("update.new-version-already-downloaded-message"),
 	ILLEGAL_ARG_RAW_MESSAGE("illegal-arg-raw-message"),
 	ILLEGAL_ARG_MESSAGE("illegal-arg-message"),
 	TEMPLATE_SHOW_MESSAGE("template-show-message"),

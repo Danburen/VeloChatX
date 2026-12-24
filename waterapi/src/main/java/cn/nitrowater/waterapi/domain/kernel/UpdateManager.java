@@ -6,6 +6,7 @@ import cn.nitrowater.waterapi.domain.config.migration.MigrationResult;
 import cn.nitrowater.waterapi.domain.kernel.services.UpdateService;
 import cn.nitrowater.waterapi.domain.kernel.services.meta.ConfigDiffMeta;
 import cn.nitrowater.waterapi.domain.kernel.services.meta.ConfigFileVersionMeta;
+import cn.nitrowater.waterapi.domain.kernel.services.meta.PluginUpdateMeta;
 import cn.nitrowater.waterapi.domain.logger.LoggerService;
 import cn.nitrowater.waterapi.domain.logger.MessageLoggerService;
 import cn.nitrowater.waterapi.domain.shared.common.KernelMessage;
@@ -312,6 +313,15 @@ public class UpdateManager {
             loggerService.debug("Update download target: {0}", targetFile.getAbsolutePath());
 
             if (kernelConfig.get(KernelConfigKey.UPDATE_AUTO_DOWNLOAD)) {
+                if (isDownloadedUpdateComplete(targetFile, updateMeta)) {
+                    loggerService.debug("Update already downloaded, skipping: {0}", targetFile.getAbsolutePath());
+                    messageLoggerService.warn(
+                            KernelMessage.UPDATE_NEW_VERSION_ALREADY_DOWNLOADED_MESSAGE,
+                            updateMeta.getLatestVersion(),
+                            targetFile.getAbsolutePath()
+                    );
+                    return;
+                }
                 messageLoggerService.success(KernelMessage.UPDATE_NEW_VERSION_DOWNLOAD_MESSAGE, updateMeta.getLatestVersion());
                 updateService.downloadUpdate(updateMeta, targetFile).thenAccept(success -> {
                     if (success) {
@@ -333,6 +343,21 @@ public class UpdateManager {
                 );
             }
         });
+    }
+
+    /**
+     * Whether the target update jar is already fully downloaded. Partial files left by an
+     * interrupted download are ignored so the next check can replace them.
+     * Package-visible for tests.
+     */
+    static boolean isDownloadedUpdateComplete(File targetFile, PluginUpdateMeta updateMeta) {
+        if (targetFile == null || !targetFile.isFile() || targetFile.length() <= 0) {
+            return false;
+        }
+        long expectedSize = updateMeta == null || updateMeta.getDownloadableFile() == null
+                ? 0L
+                : updateMeta.getDownloadableFile().getFileSize();
+        return expectedSize <= 0 || targetFile.length() == expectedSize;
     }
 
     /**
