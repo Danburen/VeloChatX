@@ -2,4 +2,4 @@ name: VeloChatX
 author: danburen
 version: '${version}'
 main: cn.nitrowater.velochatx.VeloChatX
-description: A modern real-time chat plugin for Minecraft Velocity servers, built to be lightweight, fast, and extensible.
+description: A modern, lightweight, and extensible real-time cross-server chat plugin for Minecraft Velocity and BungeeCord proxies.

@@ -2,4 +2,4 @@ name: VeloChatX
 main: cn.nitrowater.velochatx.bungee.VeloChatXBungee
 version: '${version}'
 author: danburen
-description: A BungeeCord plugin that provides cross-server chat
+description: A modern, lightweight, and extensible real-time cross-server chat plugin for Minecraft Velocity and BungeeCord proxies.
