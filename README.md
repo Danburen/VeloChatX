@@ -13,7 +13,7 @@
 
 ### 📖 Document
 
-**[EN]( https://danburen.github.io/nitrowater-plugin-docs/velochatx/en/)**/**[中国大陆(ZH_CN)](https://docs.nitrowater.cn/plugin/velochatx/)**
+**[EN](https://danburen.github.io/nitrowater-plugin-docs/velochatx/en/)** / **[中国大陆 (ZH_CN)](https://docs.nitrowater.cn/plugin/velochatx/)**
 
 ### 🧐 Introduction
 VeloChatX is a modern cross-server chat plugin for Minecraft proxy networks. It provides formatted cross-server chat, channels, private messages, mentions, broadcasts, moderation and tab list management, with a lightweight and extensible architecture built on WaterAPI.
@@ -25,7 +25,7 @@ VeloChatX is a modern cross-server chat plugin for Minecraft proxy networks. It 
 | [Velocity](https://docs.papermc.io/velocity/) | Full support | 4.0.0+ recommended, below please use 2.1.1 Release                          |
 | [BungeeCord](https://www.spigotmc.org/wiki/bungeecord/) | Supported | some effects limited by platform APIs |
 
-See [Platform Support](https://danburen.github.io/nitrowater-plugin-docs/velochatx/en/guide/intro/platforms) for feature differences between Velocity and BungeeCord.
+See [Platform Support](https://danburen.github.io/nitrowater-plugin-docs/velochatx/en/guide/intro/platforms.html) for feature differences between Velocity and BungeeCord.
 
 ### 🤠 plugin features
 - **Cross-server chat & channels**: formatted cross-server chat, channel isolation and global mode, private messages (`/vcmsg`) and mentions with title and sound.

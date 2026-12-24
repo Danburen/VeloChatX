@@ -26,7 +26,7 @@ VeloChatX 是一款面向 Minecraft 代理服的现代跨服聊天插件，提�
 | [Velocity](https://docs.papermc.io/velocity/) | 完整支持 | 推荐 4.0.0+，更低版本请使用 2.1.1 Release |
 | [BungeeCord](https://www.spigotmc.org/wiki/bungeecord/) | 支持 | 部分效果受平台 API 限制 |
 
-平台功能差异见 [平台支持](https://docs.nitrowater.cn/plugin/velochatx/guide/intro/platforms)。
+平台功能差异见 [平台支持](https://docs.nitrowater.cn/plugin/velochatx/guide/intro/platforms.html)。
 
 ### ✨ 插件功能
 
