@@ -15,7 +15,6 @@ import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
@@ -192,14 +191,11 @@ public final class RemoteClient {
             }
             return;
         }
-        boolean disabled = !credentials.enabled();
-        boolean missingKey = !credentials.hasKey();
-        String reasons = disabledReasons(disabled, missingKey);
-        if (!reasons.isEmpty()) {
-            logger.info(renderDisabledMessage(reasons));
-            if (!disabled && missingKey) {
-                logger.info(messageRenderer.apply(VeloChatXSystemMessage.REMOTE_KEY_HINT));
-            }
+        if (!credentials.enabled()) {
+            return;
+        }
+        if (!credentials.hasKey()) {
+            logger.info(messageRenderer.apply(VeloChatXSystemMessage.REMOTE_KEY_HINT));
             return;
         }
         init();
@@ -217,30 +213,6 @@ public final class RemoteClient {
         logger.debug("Remote client started: endpoint={0}, key={1}, instance={2}, heartbeatInterval={3}ms",
                 credentials.endpoint(), credentials.maskedKey(), credentials.instanceId().orElse("<none>"),
                 RemoteDefaults.HEARTBEAT_INTERVAL_MS);
-    }
-
-    /**
-     * Collect every condition that prevents a connection, in a stable order. Keeping this as a
-     * short reason code makes the otherwise generic "off" log self-explanatory.
-     */
-    private String disabledReasons(boolean disabled, boolean missingKey) {
-        List<String> reasons = new ArrayList<>();
-        if (disabled) {
-            reasons.add("DISABLE");
-        }
-        if (missingKey) {
-            reasons.add("KEY_EMPTY");
-        }
-        return String.join("/", reasons);
-    }
-
-    private String renderDisabledMessage(String reasons) {
-        String message = messageRenderer.apply(VeloChatXSystemMessage.REMOTE_DISABLED_INFO);
-        try {
-            return String.format(message, reasons);
-        } catch (java.util.IllegalFormatException e) {
-            return message + " (" + reasons + ")";
-        }
     }
 
     /**

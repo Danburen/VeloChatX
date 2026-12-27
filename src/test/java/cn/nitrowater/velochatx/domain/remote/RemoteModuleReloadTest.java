@@ -90,7 +90,7 @@ class RemoteModuleReloadTest {
 
         assertTrue(credentials.enabled());
         assertFalse(client.isRunning(), "a missing key still blocks the connection");
-        assertTrue(logger.infos.contains("remote-disabled-info (KEY_EMPTY)"),
+        assertTrue(logger.infos.stream().anyMatch(info -> info.startsWith("remote-key-hint")),
                 "the config reload start path must run RemoteClient.start()");
     }
 
@@ -106,7 +106,7 @@ class RemoteModuleReloadTest {
 
         assertEquals("https://new.test", credentials.endpoint());
         assertFalse(client.isRunning());
-        assertTrue(logger.infos.contains("remote-disabled-info (KEY_EMPTY)"),
+        assertTrue(logger.infos.stream().anyMatch(info -> info.startsWith("remote-key-hint")),
                 "endpoint change must pause and restart through RemoteClient.start()");
     }
 

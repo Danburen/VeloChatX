@@ -86,6 +86,5 @@ remote-set-failure: "§cInvalid api key: expected nw_ followed by 43 base64url c
 remote-connected: "§aRemote platform connecting.§r"
 remote-disconnected: "§eRemote platform disconnected; no further outbound requests.§r"
 remote-disabled: "§cRemote platform connection is disabled (remote.enable=false in config.yml or no api key).§r"
-remote-disabled-info: "§7Remote platform connection is off (%s)§r"
 remote-key-hint: "§7API key missing: issue one at §fhttps://nitrowater.site §7then run §f/velochatx remote set <key>§r"
 remote-site-disabled: "§eNitroWater has switched off the remote platform integration; heartbeat stopped and will not retry. Please contact the plugin author for support.§r"

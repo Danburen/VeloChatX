@@ -88,7 +88,6 @@ public enum VeloChatXSystemMessage implements MessageTemplate {
     REMOTE_CONNECTED("remote-connected"),
     REMOTE_DISCONNECTED("remote-disconnected"),
     REMOTE_DISABLED("remote-disabled"),
-    REMOTE_DISABLED_INFO("remote-disabled-info"),
     REMOTE_KEY_HINT("remote-key-hint"),
     REMOTE_SITE_DISABLED("remote-site-disabled");
 

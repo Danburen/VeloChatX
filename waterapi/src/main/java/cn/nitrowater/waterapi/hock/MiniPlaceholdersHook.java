@@ -46,7 +46,7 @@ public final class MiniPlaceholdersHook implements HockBase {
             Class.forName(API_CLASS, false, MiniPlaceholdersHook.class.getClassLoader());
             MiniPlaceholdersHook hook = new MiniPlaceholdersHook(new MiniPlaceholdersResolver());
             if (loggerService != null) {
-                loggerService.info("MiniPlaceholders detected; placeholder integration enabled.");
+                loggerService.debug("MiniPlaceholders detected; placeholder integration enabled.");
             }
             return hook;
         } catch (Throwable error) {

@@ -86,6 +86,5 @@ remote-set-failure: "§c密钥格式不正确：应为 nw_ 加 43 位 base64url 
 remote-connected: "§a远程平台正在连接。§r"
 remote-disconnected: "§e远程平台已断开，不再发出任何出站请求。§r"
 remote-disabled: "§c远程平台连接未启用（config.yml 的 remote.enable=false 或未配置密钥）。§r"
-remote-disabled-info: "§7远程平台连接已关闭 (%s)§r"
 remote-key-hint: "§7缺少 API key：请前往 §fhttps://nitrowater.site §7签发，然后执行 §f/velochatx remote set <密钥>§r"
 remote-site-disabled: "§eNitroWater 已关闭远程平台集成，插件已停止心跳且不会重试。请联系插件作者获取支持。§r"

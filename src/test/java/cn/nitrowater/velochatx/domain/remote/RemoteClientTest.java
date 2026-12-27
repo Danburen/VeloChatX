@@ -213,7 +213,7 @@ class RemoteClientTest {
     }
 
     @Test
-    void disabledRemoteLogsLocalizedInfoInsteadOfWarning() throws Exception {
+    void disabledRemoteStaysSilent() throws Exception {
         RemoteTestSupport.FakeStore store = new RemoteTestSupport.FakeStore();
         RemoteCredentialService credentials =
                 RemoteTestSupport.credentials(store, Map.of("remote.enable", false));
@@ -225,23 +225,7 @@ class RemoteClientTest {
         client.start();
 
         assertTrue(logger.warnings.isEmpty(), "an opt-in feature must not warn when off");
-        assertEquals(List.of("remote-disabled-info"), logger.infos);
-        assertFalse(client.isRunning());
-    }
-
-    @Test
-    void disabledReasonListsEveryBlockingCondition() throws Exception {
-        RemoteTestSupport.FakeStore store = new RemoteTestSupport.FakeStore();
-        RemoteCredentialService credentials =
-                RemoteTestSupport.credentials(store, Map.of("remote.enable", false, "remote.endpoint", ""));
-        RemoteTestSupport.FakeLogger logger = new RemoteTestSupport.FakeLogger();
-        RemoteClient client = disabledClient(credentials, logger);
-
-        client.start();
-
-        assertEquals(
-                List.of("remote-disabled-info (DISABLE/KEY_EMPTY)"),
-                logger.infos);
+        assertTrue(logger.infos.isEmpty(), "an opt-in feature must not log when off");
         assertFalse(client.isRunning());
     }
 
@@ -254,9 +238,8 @@ class RemoteClientTest {
 
         disabledClient(credentials, logger).start();
 
-        assertEquals(2, logger.infos.size());
-        assertEquals("remote-disabled-info (KEY_EMPTY)", logger.infos.get(0));
-        assertTrue(logger.infos.get(1).startsWith("remote-key-hint"));
+        assertEquals(1, logger.infos.size());
+        assertTrue(logger.infos.get(0).startsWith("remote-key-hint"));
     }
 
     @Test
