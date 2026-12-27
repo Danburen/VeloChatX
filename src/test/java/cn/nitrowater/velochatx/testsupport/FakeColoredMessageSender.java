@@ -2,16 +2,21 @@ package cn.nitrowater.velochatx.testsupport;
 
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.model.UServer;
+import cn.nitrowater.waterapi.domain.placeholder.PlaceholderService;
 import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
 import cn.nitrowater.waterapi.domain.shared.common.WColor;
 import cn.nitrowater.waterapi.domain.spi.ColoredMessageSender;
+import cn.nitrowater.waterapi.utils.render.LegacyTextRenderService;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Recording {@link ColoredMessageSender}. Captures player-targeted messages, server
- * broadcasts, proxy broadcasts and component sends in arrival order.
+ * Recording {@link ColoredMessageSender}. Renders requests into strings and captures
+ * player-targeted messages, server broadcasts, proxy broadcasts and component sends in
+ * arrival order.
  */
 public final class FakeColoredMessageSender implements ColoredMessageSender {
 
@@ -36,6 +41,20 @@ public final class FakeColoredMessageSender implements ColoredMessageSender {
     public final List<TitleSend> titles = new CopyOnWriteArrayList<>();
     public final List<String> sounds = new CopyOnWriteArrayList<>();
 
+    private final TextRenderService<String> renderService;
+
+    public FakeColoredMessageSender() {
+        this(TextRenderService.legacy());
+    }
+
+    public FakeColoredMessageSender(PlaceholderService placeholderService) {
+        this(new LegacyTextRenderService(placeholderService));
+    }
+
+    public FakeColoredMessageSender(TextRenderService<String> renderService) {
+        this.renderService = renderService == null ? TextRenderService.legacy() : renderService;
+    }
+
     public List<String> playerMessageTexts(UPlayer player) {
         return playerMessages.stream()
                 .filter(message -> message.player().getUuid().equals(player.getUuid()))
@@ -51,18 +70,24 @@ public final class FakeColoredMessageSender implements ColoredMessageSender {
     }
 
     @Override
-    public void sendMessage(UPlayer player, String message) {
-        playerMessages.add(new PlayerMessage(player, message, null));
+    public void sendMessage(UPlayer player, TextRenderRequest request) {
+        String text = render(request);
+        ChatFormatModel model = request.model() == null ? ChatFormatModel.NONE : request.model();
+        if (model == ChatFormatModel.NONE) {
+            playerMessages.add(new PlayerMessage(player, text, null));
+        } else {
+            componentSends.add(new ComponentSend(player, text));
+        }
     }
 
     @Override
-    public void broadcastToServer(UServer uServer, String message) {
-        serverBroadcasts.add(new ServerBroadcast(uServer.getName(), message, null));
+    public void broadcastToServer(UServer uServer, TextRenderRequest request) {
+        serverBroadcasts.add(new ServerBroadcast(uServer.getName(), render(request), null));
     }
 
     @Override
-    public void broadcastToAll(String message) {
-        allBroadcasts.add(message);
+    public void broadcastToAll(TextRenderRequest request) {
+        allBroadcasts.add(render(request));
     }
 
     @Override
@@ -81,27 +106,24 @@ public final class FakeColoredMessageSender implements ColoredMessageSender {
     }
 
     @Override
-    public void sendFormatted(UPlayer player, ChatFormatModel model, String message) {
-        if (model == ChatFormatModel.NONE) {
-            sendMessage(player, message);
-        } else {
-            componentSends.add(new ComponentSend(player, message));
-        }
-    }
-
-    @Override
     public void sendComponent(UPlayer player, Object component) {
         componentSends.add(new ComponentSend(player, component));
     }
 
     @Override
-    public void showTitle(UPlayer player, String main, String sub, int fadeIn, int stay, int fadeOut) {
-        titles.add(new TitleSend(player, main, sub, fadeIn, stay, fadeOut));
+    public void showTitle(UPlayer player, TextRenderRequest main, TextRenderRequest sub,
+                          int fadeIn, int stay, int fadeOut) {
+        titles.add(new TitleSend(player, render(main), render(sub), fadeIn, stay, fadeOut));
     }
 
     @Override
     public void playSound(UPlayer player, String soundKey) {
         sounds.add(soundKey);
+    }
+
+    private String render(TextRenderRequest request) {
+        String rendered = renderService.render(request);
+        return rendered == null ? "" : rendered;
     }
 
     @Override

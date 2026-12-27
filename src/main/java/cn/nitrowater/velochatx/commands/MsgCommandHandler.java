@@ -9,6 +9,7 @@ import cn.nitrowater.waterapi.domain.spi.CommandSource;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -76,10 +77,9 @@ public class MsgCommandHandler implements CommandHandler {
         }
         sendToSender(source, player, target, message);
         // Receiver sees "sender -> you"; placeholders describe the SENDER.
-        String receiveText = helper.getMessage(VeloChatXCustomMessage.MSG_RECEIVE, source)
-                .replace("{Message}", message);
+        String receiveText = helper.getMessage(VeloChatXCustomMessage.MSG_RECEIVE, source);
         serviceFactory.getPlayerActionService().sendMessage(
-                target, receiveText, helper.contextOf(player));
+                target, receiveText, helper.contextOf(player), Map.of("message", message));
         return true;
     }
 
@@ -87,9 +87,9 @@ public class MsgCommandHandler implements CommandHandler {
      * Sender sees "you -> target"; placeholders describe the TARGET.
      */
     private void sendToSender(CommandSource source, UPlayer sender, UPlayer target, String message) {
-        String text = helper.getMessage(VeloChatXCustomMessage.MSG_TO, source)
-                .replace("{Message}", message);
-        serviceFactory.getPlayerActionService().sendMessage(sender, text, helper.contextOf(target));
+        String text = helper.getMessage(VeloChatXCustomMessage.MSG_TO, source);
+        serviceFactory.getPlayerActionService().sendMessage(
+                sender, text, helper.contextOf(target), Map.of("message", message));
     }
 
     /**
@@ -98,16 +98,13 @@ public class MsgCommandHandler implements CommandHandler {
     private void sendFromProxy(CommandSource source, UPlayer target, String message) {
         String proxyDisplay = serviceFactory.getServerService().getProxyDisplay();
         // Console sees "you -> target", resolved from the target's context.
-        String toSender = helper.getMessage(VeloChatXCustomMessage.MSG_TO, source)
-                .replace("{Message}", message);
-        source.sendMessage(serviceFactory.getKernel().getPlaceholderService()
-                .resolve(toSender, helper.contextOf(target)));
+        String toSender = helper.getMessage(VeloChatXCustomMessage.MSG_TO, source);
+        helper.sendInfo(source, toSender, target, Map.of("message", message));
         // Target sees "proxy -> you"; the console has no player profile, so only {Player} is filled.
-        String toReceiver = helper.getMessage(VeloChatXCustomMessage.MSG_RECEIVE, source)
-                .replace("{Message}", message)
-                .replace("{Player}", proxyDisplay);
-        serviceFactory.getPlayerActionService().sendMessage(target, toReceiver,
-                PlaceholderContext.builder().build());
+        String toReceiver = helper.getMessage(VeloChatXCustomMessage.MSG_RECEIVE, source);
+        serviceFactory.getPlayerActionService().sendMessage(
+                target, toReceiver, PlaceholderContext.builder().build(),
+                Map.of("message", message, "player", proxyDisplay));
     }
 
     @Override

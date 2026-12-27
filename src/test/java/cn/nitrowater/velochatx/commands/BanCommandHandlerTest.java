@@ -99,7 +99,7 @@ class BanCommandHandlerTest {
         sender = new FakeColoredMessageSender();
         handler = new BanCommandHandler(
                 playerService, helper,
-                new PlayerActionService(sender, placeholders), messages);
+                new PlayerActionService(sender), messages);
     }
 
     @AfterEach

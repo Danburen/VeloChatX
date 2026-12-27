@@ -5,6 +5,8 @@ import cn.nitrowater.waterapi.domain.model.UServer;
 import cn.nitrowater.waterapi.domain.shared.common.WColor;
 import cn.nitrowater.waterapi.domain.spi.ColoredMessageSender;
 import cn.nitrowater.waterapi.utils.Colors;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
 import net.md_5.bungee.api.ChatColor;
 import net.md_5.bungee.api.ProxyServer;
 import net.md_5.bungee.api.Title;
@@ -24,24 +26,37 @@ import net.md_5.bungee.api.connection.ProxiedPlayer;
 public class BungeeColoredMessageSender implements ColoredMessageSender {
 
     private final ProxyServer proxyServer;
+    private final TextRenderService<String> textRenderService;
 
     public BungeeColoredMessageSender(ProxyServer proxyServer) {
+        this(proxyServer, TextRenderService.legacy());
+    }
+
+    public BungeeColoredMessageSender(ProxyServer proxyServer,
+                                      TextRenderService<String> textRenderService) {
         this.proxyServer = proxyServer;
+        this.textRenderService = textRenderService == null ? TextRenderService.legacy() : textRenderService;
     }
 
     @Override
-    public void sendMessage(UPlayer player, String message) {
-        toNative(player).sendMessage(TextComponent.fromLegacyText(message));
+    public void sendMessage(UPlayer player, TextRenderRequest request) {
+        sendLegacy(player, render(request));
     }
 
     @Override
-    public void broadcastToServer(UServer uServer, String message) {
-        broadcastToServer(uServer.getName(), message, null);
+    public void broadcastToServer(UServer uServer, TextRenderRequest request) {
+        String rendered = render(request);
+        ServerInfo info = proxyServer.getServerInfo(uServer.getName());
+        if (info == null || info.getPlayers() == null) {
+            return;
+        }
+        BaseComponent[] components = TextComponent.fromLegacyText(rendered);
+        info.getPlayers().forEach(player -> player.sendMessage(components));
     }
 
     @Override
-    public void broadcastToAll(String message) {
-        BaseComponent[] components = TextComponent.fromLegacyText(message);
+    public void broadcastToAll(TextRenderRequest request) {
+        BaseComponent[] components = TextComponent.fromLegacyText(render(request));
         proxyServer.getPlayers().forEach(player -> player.sendMessage(components));
     }
 
@@ -57,7 +72,7 @@ public class BungeeColoredMessageSender implements ColoredMessageSender {
             return;
         }
         if (color == null) {
-            BaseComponent[] components = TextComponent.fromLegacyText(message);
+            BaseComponent[] components = TextComponent.fromLegacyText(render(TextRenderRequest.of(message)));
             info.getPlayers().forEach(player -> player.sendMessage(components));
         } else {
             BaseComponent component = coloredComponent(message, color);
@@ -78,18 +93,19 @@ public class BungeeColoredMessageSender implements ColoredMessageSender {
         } else if (component instanceof BaseComponent baseComponent) {
             toNative(player).sendMessage(baseComponent);
         } else if (component instanceof String text) {
-            sendMessage(player, text);
+            sendMessage(player, TextRenderRequest.of(text, player));
         } else {
             throw new IllegalArgumentException("Component must be a BungeeCord BaseComponent");
         }
     }
 
     @Override
-    public void showTitle(UPlayer player, String main, String sub, int fadeIn, int stay, int fadeOut) {
+    public void showTitle(UPlayer player, TextRenderRequest main, TextRenderRequest sub,
+                          int fadeIn, int stay, int fadeOut) {
         // Config values are documented in seconds; BungeeCord Title expects ticks.
         Title title = proxyServer.createTitle()
-                .title(TextComponent.fromLegacyText(main))
-                .subTitle(TextComponent.fromLegacyText(sub))
+                .title(TextComponent.fromLegacyText(render(main)))
+                .subTitle(TextComponent.fromLegacyText(render(sub)))
                 .fadeIn(fadeIn * 20)
                 .stay(stay * 20)
                 .fadeOut(fadeOut * 20);
@@ -99,6 +115,15 @@ public class BungeeColoredMessageSender implements ColoredMessageSender {
     @Override
     public void playSound(UPlayer player, String soundKey) {
         // BungeeCord's public API has no sound playback method; intentionally a no-op.
+    }
+
+    private String render(TextRenderRequest request) {
+        String rendered = textRenderService.render(request);
+        return rendered == null ? "" : rendered;
+    }
+
+    private void sendLegacy(UPlayer player, String rendered) {
+        toNative(player).sendMessage(TextComponent.fromLegacyText(rendered));
     }
 
     private TextComponent coloredComponent(String message, WColor color) {

@@ -22,6 +22,7 @@ import cn.nitrowater.waterapi.domain.shared.config.ConfigData;
 import cn.nitrowater.waterapi.domain.shared.config.FileConfigData;
 import cn.nitrowater.waterapi.domain.shared.service.SchedulerService;
 import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
 
 import java.io.IOException;
 import java.util.*;
@@ -259,20 +260,20 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
         if (isChannelSwitch) {
             if (!getConfig().getBoolean(BroadcastConfigKey.CHANNEL_ENABLED)) return;
             String message = getConfig().get(BroadcastConfigKey.CHANNEL_JOIN_MESSAGE);
-            String resolved = resolveMessage(message, player, currentServer.getName());
-            logToConsole(resolved);
+            PlaceholderContext context = contextOf(player, currentServer.getName());
+            logToConsole(placeholderService.resolve(message, context));
             // A JOIN goes to the channel being entered (the current one).
-            broadcastByScope(resolved, getConfig().get(BroadcastConfigKey.CHANNEL_SCOPE),
-                    currentServer.getName());
+            broadcastByScope(TextRenderRequest.of(message, player, context, null),
+                    getConfig().get(BroadcastConfigKey.CHANNEL_SCOPE), currentServer.getName());
             if (overlay) return;
         }
         // Level 2 (lowest): Player joins backend
         if (!getConfig().getBoolean(BroadcastConfigKey.BACKEND_ENABLED)) return;
         String message = getConfig().get(BroadcastConfigKey.BACKEND_JOIN_MESSAGE);
-        String resolved = resolveMessage(message, player, currentServer.getName());
-        logToConsole(resolved);
-        broadcastByScope(resolved, getConfig().get(BroadcastConfigKey.BACKEND_SCOPE),
-                currentServer.getName());
+        PlaceholderContext context = contextOf(player, currentServer.getName());
+        logToConsole(placeholderService.resolve(message, context));
+        broadcastByScope(TextRenderRequest.of(message, player, context, null),
+                getConfig().get(BroadcastConfigKey.BACKEND_SCOPE), currentServer.getName());
     }
 
     @Override
@@ -290,10 +291,11 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
      */
     private void broadcastProxy(BroadcastConfigKey messageKey, UPlayer player) {
         if (!getConfig().getBoolean(BroadcastConfigKey.PROXY_ENABLED)) return;
-        String resolved = resolveMessage(getConfig().get(messageKey), player,
+        String message = getConfig().get(messageKey);
+        PlaceholderContext context = contextOf(player,
                 player.getCurrentServer().map(UServer::getName).orElse(null));
-        logToConsole(resolved);
-        actionService.broadcastToAll(resolved);
+        logToConsole(placeholderService.resolve(message, context));
+        actionService.broadcastToAll(TextRenderRequest.of(message, player, context, null));
     }
 
     @Override
@@ -312,20 +314,20 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
         if (isChannelSwitch) {
             if (!getConfig().getBoolean(BroadcastConfigKey.CHANNEL_ENABLED)) return;
             String message = getConfig().get(BroadcastConfigKey.CHANNEL_LEAVE_MESSAGE);
-            String resolved = resolveMessage(message, player, previousServer.getName());
-            logToConsole(resolved);
+            PlaceholderContext context = contextOf(player, previousServer.getName());
+            logToConsole(placeholderService.resolve(message, context));
             // A LEAVE goes to the channel being left (the previous one).
-            broadcastByScope(resolved, getConfig().get(BroadcastConfigKey.CHANNEL_SCOPE),
-                    previousServer.getName());
+            broadcastByScope(TextRenderRequest.of(message, player, context, null),
+                    getConfig().get(BroadcastConfigKey.CHANNEL_SCOPE), previousServer.getName());
             if (overlay) return;
         }
         // Level 2 (lowest): Player leaves backend
         if (!getConfig().getBoolean(BroadcastConfigKey.BACKEND_ENABLED)) return;
         String message = getConfig().get(BroadcastConfigKey.BACKEND_LEAVE_MESSAGE);
-        String resolved = resolveMessage(message, player, previousServer.getName());
-        logToConsole(resolved);
-        broadcastByScope(resolved, getConfig().get(BroadcastConfigKey.BACKEND_SCOPE),
-                previousServer.getName());
+        PlaceholderContext context = contextOf(player, previousServer.getName());
+        logToConsole(placeholderService.resolve(message, context));
+        broadcastByScope(TextRenderRequest.of(message, player, context, null),
+                getConfig().get(BroadcastConfigKey.BACKEND_SCOPE), previousServer.getName());
     }
 
     /**
@@ -337,31 +339,30 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
      *                         emitted); for {@code scope} {@code "channel"} it selects the
      *                         channel containing that server
      */
-    private void broadcastByScope(String message, String scope, String targetServerName) {
+    private void broadcastByScope(TextRenderRequest request, String scope, String targetServerName) {
         switch (scope) {
             case "proxy":
-                actionService.broadcastToAll(message);
+                actionService.broadcastToAll(request);
                 break;
             case "channel":
                 channelService.getChannelForServer(targetServerName)
                         .ifPresent(channel -> channel.getServers().forEach(server ->
-                                actionService.broadcastToServer(server, message)));
+                                actionService.broadcastToServer(server, request)));
                 break;
             case "server":
             default:
                 // Broadcast to the target server only (join destination / leave origin)
                 serverService.getServer(targetServerName)
-                        .ifPresent(server -> actionService.broadcastToServer(server, message));
+                        .ifPresent(server -> actionService.broadcastToServer(server, request));
                 break;
         }
     }
 
-    private String resolveMessage(String template, UPlayer player, String serverName) {
-        PlaceholderContext context = PlaceholderContext.builder()
+    private static PlaceholderContext contextOf(UPlayer player, String serverName) {
+        return PlaceholderContext.builder()
                 .player(player)
                 .serverName(serverName)
                 .build();
-        return placeholderService.resolve(template, context);
     }
 
     private void logToConsole(String message) {
@@ -469,8 +470,8 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
                         String prefix = getPrefix(serverName);
                         String message = messages.get((int) (Math.random() * messages.size()));
                         PlaceholderContext context = PlaceholderContext.builder().serverName(serverName).build();
-                        String resolved = prefix + placeholderService.resolve(message, context);
-                        actionService.broadcastToServer(server, resolved);
+                        actionService.broadcastToServer(server,
+                                TextRenderRequest.of(prefix + message, null, context, null));
                     });
                 },
                 interval,

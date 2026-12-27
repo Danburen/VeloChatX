@@ -12,6 +12,10 @@ import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderServiceImpl;
 import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
+import cn.nitrowater.waterapi.utils.render.ComponentTextRenderService;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -80,6 +84,24 @@ class ChatServiceImplTest {
 
         assertEquals("[survival] Alice -> hey",
                 chat.formatMessage("[{server}] {player} -> {message}", "hey", alice));
+    }
+
+    @Test
+    void chatRenderRequestResolvesPlaceholdersInTheRenderPipeline() {
+        placeholders.register("prefix", context -> "&a[VIP] ");
+        ChatServiceImpl chat = service(
+                "chat-format", "{prefix}{server} {player}: {message}",
+                "chat-format-model", "legacy");
+        UPlayer alice = TestPlayers.online(proxy, "Alice", "lobby");
+
+        TextRenderRequest request = chat.buildRenderRequest("hello", alice);
+        Component component = new ComponentTextRenderService(placeholders).render(request);
+
+        assertEquals("{prefix}{server} {player}: {message}", request.text());
+        assertEquals(alice, request.audience());
+        assertEquals(ChatFormatModel.LEGACY, request.model());
+        assertEquals("[VIP] lobby Alice: hello",
+                PlainTextComponentSerializer.plainText().serialize(component));
     }
 
     @Test

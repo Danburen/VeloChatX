@@ -9,8 +9,6 @@ import cn.nitrowater.velochatx.domain.shared.VeloChatXCustomMessage;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.model.WProxyServer;
-import cn.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
-import cn.nitrowater.waterapi.domain.placeholder.PlaceholderService;
 import cn.nitrowater.waterapi.domain.spi.CommandHandler;
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
 
@@ -29,23 +27,19 @@ public class PlayerCommandHandler implements CommandHandler {
 
     private final PlayerService playerService;
     private final WProxyServer proxyServer;
-    private final PlaceholderService placeholderService;
     private final CommandHelper helper;
 
     public PlayerCommandHandler(ServiceFactory serviceFactory) {
         this(serviceFactory.getPlayerService(),
                 serviceFactory.getWProxyServer(),
-                serviceFactory.getKernel().getPlaceholderService(),
                 serviceFactory.getCommandHelper());
     }
 
     PlayerCommandHandler(PlayerService playerService,
                          WProxyServer proxyServer,
-                         PlaceholderService placeholderService,
                          CommandHelper helper) {
         this.playerService = playerService;
         this.proxyServer = proxyServer;
-        this.placeholderService = placeholderService;
         this.helper = helper;
     }
 
@@ -125,15 +119,14 @@ public class PlayerCommandHandler implements CommandHandler {
             return false;
         }
         UPlayer target = optTarget.get();
-        PlaceholderContext targetContext = helper.contextOf(target);
         if (subCommand.equals("block")) {
             playerService.blockPlayer(player.getUuid(), target.getUuid());
-            helper.sendInfo(source, placeholderService.resolve(
-                    helper.getMessage(VeloChatXCustomMessage.HAS_BLOCK, source), targetContext));
+            helper.sendInfo(source,
+                    helper.getMessage(VeloChatXCustomMessage.HAS_BLOCK, source), target);
         } else {
             playerService.unblockPlayer(player.getUuid(), target.getUuid());
-            helper.sendInfo(source, placeholderService.resolve(
-                    helper.getMessage(VeloChatXCustomMessage.HAS_UNBLOCK, source), targetContext));
+            helper.sendInfo(source,
+                    helper.getMessage(VeloChatXCustomMessage.HAS_UNBLOCK, source), target);
         }
         return true;
     }

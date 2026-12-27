@@ -35,9 +35,12 @@ crossing-chat-enable: true
 chat-format: "{channel}{Group}{Server}{Prefix}{Player}{Suffix} §8:§r {Message}"
 
 
-# none:      不转换，适合原版客户端，直接发送原始文本（兼容旧版，Fabric可能显示异常）
-# legacy:    转换为 Adventure Legacy Component（推荐，兼容所有服务端，有些老的客户端不是很支持）
-# mini-message: 转换为 MiniMessage 格式（支持富文本效果）
+# none:        旧版颜色模式，不解析 MiniMessage（兼容性最好；无富文本，当前与 legacy 等效）
+# legacy:      按 Adventure Legacy Component 解析 §/& 颜色代码（推荐；兼容所有服务端，仅基础格式）
+# mini-message: 按 MiniMessage 解析，支持渐变/悬停/点击等富文本.
+#               Velocity 安装 MiniPlaceholders 时同时启用其占位符（效果最丰富；需规范标签，部分效果受客户端版本限制）
+# 如需使用 MiniPlaceholders，请将该项切换为 mini-message
+# 该设置作用于所有面向玩家的文本（聊天、广播、私聊、标题、Tab 列表与命令反馈），并兼容 § 与 & 旧版颜色代码
 chat-format-model: "none"
 # 插件消息文件的语音版本，通常依据于您的Java JVM的版本自动设置
 locale: zh

@@ -11,6 +11,8 @@ import cn.nitrowater.waterapi.domain.placeholder.PlaceholderService;
 import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 import cn.nitrowater.waterapi.utils.StringUtil;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -29,6 +31,7 @@ public class ChatServiceImpl implements ChatService, Initializable {
 
     private final PlaceholderService placeholderService;
     private final MessageLoggerService messageLoggerService;
+    private final TextRenderService<?> textRenderService;
     private volatile Config config;
     // Volatile: written on config-reload threads, read on chat event threads.
     private volatile String chatFormat = "{server}{player}: {message}";
@@ -40,9 +43,23 @@ public class ChatServiceImpl implements ChatService, Initializable {
      * @param placeholderService the placeholder service for template resolution
      */
     public ChatServiceImpl(Config config, PlaceholderService placeholderService, MessageLoggerService messageLoggerService) {
+        this(config, placeholderService, messageLoggerService, TextRenderService.legacy());
+    }
+
+    /**
+     * Create a new ChatServiceImpl sharing the platform text render service.
+     *
+     * @param config               the config to read from
+     * @param placeholderService   the placeholder service for template resolution
+     * @param messageLoggerService message logger for chat warnings
+     * @param textRenderService    shared platform service whose format model is refreshed here
+     */
+    public ChatServiceImpl(Config config, PlaceholderService placeholderService,
+                           MessageLoggerService messageLoggerService, TextRenderService<?> textRenderService) {
         this.config = config;
         this.placeholderService = placeholderService;
         this.messageLoggerService = messageLoggerService;
+        this.textRenderService = textRenderService == null ? TextRenderService.legacy() : textRenderService;
     }
 
     /**
@@ -80,6 +97,7 @@ public class ChatServiceImpl implements ChatService, Initializable {
             messageLoggerService.warn(VeloChatXSystemMessage.FAIL_PARSING_CHAT_FORMAT);
         }
         this.chatFormat = format;
+        this.textRenderService.setModel(getChatFormatModel());
     }
 
     /**
@@ -102,31 +120,38 @@ public class ChatServiceImpl implements ChatService, Initializable {
     @Override
     public ChatFormatModel getChatFormatModel() {
         String raw = getConfig().get(ChatConfigKey.CHAT_FORMAT_MODEL, "none");
-        if (raw == null) {
-            return ChatFormatModel.NONE;
-        }
-        return switch (raw.toLowerCase(Locale.ROOT)) {
-            case "legacy" -> ChatFormatModel.LEGACY;
-            case "mini-message", "minimessage", "mini_message" -> ChatFormatModel.MINI_MESSAGE;
-            default -> ChatFormatModel.NONE;
-        };
+        return ChatFormatModel.fromConfig(raw);
     }
 
     @Override
     public String formatMessage(String template, String message, UPlayer player) {
+        return placeholderService.resolve(template, buildContext(player), argsOf(message));
+    }
+
+    @Override
+    public TextRenderRequest buildRenderRequest(String message, UPlayer player) {
+        return TextRenderRequest.of(
+                chatFormat,
+                player,
+                buildContext(player),
+                argsOf(message),
+                getChatFormatModel());
+    }
+
+    private static PlaceholderContext buildContext(UPlayer player) {
         String serverName = player.getCurrentServer()
                 .map(UServer::getName)
                 .orElse("unknown");
-
-        PlaceholderContext context = PlaceholderContext.builder()
+        return PlaceholderContext.builder()
                 .player(player)
                 .serverName(serverName)
                 .build();
+    }
 
+    private static Map<String, String> argsOf(String message) {
         Map<String, String> args = new HashMap<>();
         args.put("message", message);
-
-        return placeholderService.resolve(template, context, args);
+        return args;
     }
 
     @Override

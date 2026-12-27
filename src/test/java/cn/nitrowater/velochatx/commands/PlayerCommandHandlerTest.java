@@ -74,7 +74,7 @@ class PlayerCommandHandlerTest {
                 .put("incorrect-command-arguments-message", "Args");
         PlaceholderServiceImpl placeholders = new PlaceholderServiceImpl();
         CommandHelper helper = new CommandHelper(messages, placeholders, proxy, Locale.ENGLISH);
-        handler = new PlayerCommandHandler(playerService, proxy, placeholders, helper);
+        handler = new PlayerCommandHandler(playerService, proxy, helper);
     }
 
     @AfterEach

@@ -1,7 +1,10 @@
 package cn.nitrowater.waterapi.domain.infra.velocity.adapter;
 
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
-import cn.nitrowater.waterapi.utils.MessageParser;
+import cn.nitrowater.waterapi.utils.render.ComponentTextRenderService;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
+import net.kyori.adventure.text.Component;
 
 import java.util.Locale;
 import java.util.Optional;
@@ -20,6 +23,7 @@ import java.util.UUID;
 public class VelocityCommandSource implements CommandSource {
 
     private final com.velocitypowered.api.command.CommandSource nativeSource;
+    private final TextRenderService<Component> textRenderService;
 
     /**
      * Create a new VelocityCommandSource.
@@ -27,7 +31,15 @@ public class VelocityCommandSource implements CommandSource {
      * @param nativeSource the Velocity command source
      */
     public VelocityCommandSource(com.velocitypowered.api.command.CommandSource nativeSource) {
+        this(nativeSource, new ComponentTextRenderService(null));
+    }
+
+    public VelocityCommandSource(com.velocitypowered.api.command.CommandSource nativeSource,
+                                 TextRenderService<Component> textRenderService) {
         this.nativeSource = nativeSource;
+        this.textRenderService = textRenderService == null
+                ? new ComponentTextRenderService(null)
+                : textRenderService;
     }
 
     @Override
@@ -61,13 +73,18 @@ public class VelocityCommandSource implements CommandSource {
 
     @Override
     public void sendMessage(String message) {
-        nativeSource.sendMessage(MessageParser.parse(message));
+        Object audience = nativeSource instanceof com.velocitypowered.api.proxy.Player player ? player : null;
+        Component rendered = textRenderService.render(
+                TextRenderRequest.withNativeAudience(message, audience));
+        nativeSource.sendMessage(rendered == null ? Component.empty() : rendered);
     }
 
     @Override
     public void sendComponent(Object component) {
-        if (component instanceof net.kyori.adventure.text.Component adventureComponent) {
+        if (component instanceof Component adventureComponent) {
             nativeSource.sendMessage(adventureComponent);
+        } else if (component instanceof String text) {
+            sendMessage(text);
         }
     }
 

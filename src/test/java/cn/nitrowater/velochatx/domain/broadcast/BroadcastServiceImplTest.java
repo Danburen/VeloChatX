@@ -58,7 +58,7 @@ class BroadcastServiceImplTest {
         placeholders.register("player", context ->
                 context.getPlayer().map(UPlayer::getLoginName).orElse(""));
 
-        sender = new FakeColoredMessageSender();
+        sender = new FakeColoredMessageSender(placeholders);
         scheduler = new FakeSchedulerService();
         logger = new FakeLoggerService();
 
@@ -78,7 +78,7 @@ class BroadcastServiceImplTest {
     private BroadcastServiceImpl service(Config broadcastConfig) {
         BroadcastServiceImpl service = new BroadcastServiceImpl(
                 null, null, serverService, channelService, proxy, placeholders,
-                new PlayerActionService(sender, placeholders), scheduler, logger);
+                new PlayerActionService(sender), scheduler, logger);
         service.updateConfig(broadcastConfig);
         return service;
     }
@@ -376,7 +376,7 @@ class BroadcastServiceImplTest {
         BroadcastServiceImpl service = new BroadcastServiceImpl(
                 loader(current), new LocaleConfig("en", List.of("en")),
                 serverService, channelService, proxy, placeholders,
-                new PlayerActionService(sender, placeholders), scheduler, logger);
+                new PlayerActionService(sender), scheduler, logger);
         service.init();
         service.start();
         assertEquals(1, scheduler.tasks.size());
@@ -400,7 +400,7 @@ class BroadcastServiceImplTest {
         BroadcastServiceImpl service = new BroadcastServiceImpl(
                 loader(current), new LocaleConfig("en", List.of("en")),
                 serverService, channelService, proxy, placeholders,
-                new PlayerActionService(sender, placeholders), scheduler, logger);
+                new PlayerActionService(sender), scheduler, logger);
         service.init();
         service.start();
         assertTrue(scheduler.tasks.isEmpty());
@@ -418,7 +418,7 @@ class BroadcastServiceImplTest {
         BroadcastServiceImpl service = new BroadcastServiceImpl(
                 loader(current), new LocaleConfig("en", List.of("en")),
                 serverService, channelService, proxy, placeholders,
-                new PlayerActionService(sender, placeholders), scheduler, logger);
+                new PlayerActionService(sender), scheduler, logger);
         service.init();
 
         current[0] = globalOnly("interval", 15L, "global.message-list", List.of("M2"));
@@ -432,7 +432,7 @@ class BroadcastServiceImplTest {
     void missingConfigLoaderFallsBackToDefaults() {
         BroadcastServiceImpl service = new BroadcastServiceImpl(
                 null, null, serverService, channelService, proxy, placeholders,
-                new PlayerActionService(sender, placeholders), scheduler, logger);
+                new PlayerActionService(sender), scheduler, logger);
         service.init();
 
         assertNotNull(service.getConfig());
@@ -474,7 +474,7 @@ class BroadcastServiceImplTest {
         BroadcastServiceImpl service = new BroadcastServiceImpl(
                 failing, new LocaleConfig("en", List.of("en")),
                 serverService, channelService, proxy, placeholders,
-                new PlayerActionService(sender, placeholders), scheduler, logger);
+                new PlayerActionService(sender), scheduler, logger);
         service.init();
 
         assertNotNull(service.getConfig());

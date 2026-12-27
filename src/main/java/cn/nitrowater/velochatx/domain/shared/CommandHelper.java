@@ -10,10 +10,14 @@ import cn.nitrowater.waterapi.domain.placeholder.PlaceholderService;
 import cn.nitrowater.waterapi.domain.shared.common.MessageTemplate;
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
 import cn.nitrowater.waterapi.utils.Colors;
+import cn.nitrowater.waterapi.utils.render.LegacyTextRenderService;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
 
 import java.util.IllegalFormatException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -29,12 +33,12 @@ import java.util.Optional;
 public class CommandHelper {
 
     private final MessageService messageService;
-    private final PlaceholderService placeholderService;
     private final WProxyServer wProxyServer;
     private final Locale defaultLocale;
+    private final TextRenderService<?> textRenderService;
 
     /**
-     * Create a new CommandHelper.
+     * Create a new CommandHelper using the legacy string renderer.
      *
      * @param messageService     the message service for localized messages
      * @param placeholderService the placeholder service
@@ -45,10 +49,20 @@ public class CommandHelper {
                          PlaceholderService placeholderService,
                          WProxyServer wProxyServer,
                          Locale defaultLocale) {
+        this(messageService, placeholderService, wProxyServer, defaultLocale, null);
+    }
+
+    public CommandHelper(MessageService messageService,
+                         PlaceholderService placeholderService,
+                         WProxyServer wProxyServer,
+                         Locale defaultLocale,
+                         TextRenderService<?> textRenderService) {
         this.messageService = messageService;
-        this.placeholderService = placeholderService;
         this.wProxyServer = wProxyServer;
         this.defaultLocale = defaultLocale;
+        this.textRenderService = textRenderService == null
+                ? new LegacyTextRenderService(placeholderService)
+                : textRenderService;
     }
 
     /**
@@ -59,12 +73,10 @@ public class CommandHelper {
      * @param args     optional format arguments
      */
     public void sendError(CommandSource source, MessageTemplate template, Object... args) {
-        source.sendMessage(
-                Colors.coloredText(
-                        getMessage(template, source, args),
-                        ChatColor.RED
-                )
-        );
+        send(source, Colors.coloredText(
+                getMessage(template, source, args),
+                ChatColor.RED
+        ));
     }
 
     /**
@@ -75,10 +87,9 @@ public class CommandHelper {
      * @param args     optional format arguments
      */
     public void sendSuccess(CommandSource source, MessageTemplate template, Object... args) {
-        source.sendMessage(
-                Colors.coloredText(
-                        getMessage(template, source, args),
-                        ChatColor.GREEN)
+        send(source, Colors.coloredText(
+                getMessage(template, source, args),
+                ChatColor.GREEN)
         );
     }
 
@@ -89,7 +100,22 @@ public class CommandHelper {
      * @param message the message to send (already resolved)
      */
     public void sendInfo(CommandSource source, String message) {
-        source.sendMessage(message);
+        send(source, message);
+    }
+
+    /**
+     * Send an info message rendered with an explicit placeholder audience.
+     */
+    public void sendInfo(CommandSource source, String message, UPlayer audience) {
+        send(source, message, audience, null);
+    }
+
+    /**
+     * Send an info message rendered with an explicit placeholder audience and dynamic args.
+     */
+    public void sendInfo(CommandSource source, String message, UPlayer audience,
+                         Map<String, String> args) {
+        send(source, message, audience, args);
     }
 
     /**
@@ -99,7 +125,26 @@ public class CommandHelper {
      * @param template the message template
      */
     public void sendInfo(CommandSource source, MessageTemplate template) {
-        source.sendMessage(getMessage(template, source));
+        send(source, getMessage(template, source));
+    }
+
+    private void send(CommandSource source, String message) {
+        send(source, message, toUPlayer(source).orElse(null), null);
+    }
+
+    private void send(CommandSource source, String message, UPlayer audience, Map<String, String> args) {
+        TextRenderRequest request = audience == null
+                ? TextRenderRequest.of(message, null, null, args)
+                : TextRenderRequest.of(message, audience, contextOf(audience), args);
+        sendRendered(source, textRenderService.render(request));
+    }
+
+    private static void sendRendered(CommandSource source, Object rendered) {
+        if (rendered instanceof String legacy) {
+            source.sendMessage(legacy);
+        } else {
+            source.sendComponent(rendered);
+        }
     }
 
     /**

@@ -23,13 +23,19 @@ import cn.nitrowater.waterapi.domain.spi.PermissionService;
 import cn.nitrowater.waterapi.domain.spi.LoggerBackend;
 import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
 import cn.nitrowater.waterapi.domain.spi.TabListProvider;
+import cn.nitrowater.waterapi.domain.placeholder.ExternalPlaceholderResolver;
+import cn.nitrowater.waterapi.hock.MiniPlaceholdersHook;
+import cn.nitrowater.waterapi.utils.render.ComponentTextRenderService;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
 import cn.nitrowater.waterapi.plugin.WaterPlugin;
 import com.google.inject.Inject;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
+import com.velocitypowered.api.plugin.Dependency;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.proxy.ProxyServer;
+import net.kyori.adventure.text.Component;
 import org.slf4j.Logger;
 
 /**
@@ -48,7 +54,10 @@ import org.slf4j.Logger;
         authors = "Danburen",
         version = "3.0.0",
         description = "A modern real-time chat plugin for Minecraft Velocity/Bungeecord servers, built to be lightweight, fast, and extensible.",
-        url = "https://github.com/Danburen/VeloChatX")
+        url = "https://github.com/Danburen/VeloChatX",
+        dependencies = {
+                @Dependency(id = "miniplaceholders", optional = true)
+        })
 public class VeloChatX extends WaterPlugin {
 
     private final Metrics.Factory metricsFactory;
@@ -107,18 +116,24 @@ public class VeloChatX extends WaterPlugin {
         VelocityPlayerPlatformStrategy strategy = new VelocityPlayerPlatformStrategy();
         WProxyServer wProxyServer = new VelocityWProxyServerModel(proxyServer, strategy);
         // Create Velocity SPI implementations
+        MiniPlaceholdersHook miniPlaceholders = MiniPlaceholdersHook.createIfAvailable(
+                id -> proxyServer.getPluginManager().getPlugin(id).isPresent(),
+                kernel.getLoggerService());
+        ExternalPlaceholderResolver externalPlaceholders =
+                miniPlaceholders == null ? null : miniPlaceholders.getResolver();
+        TextRenderService<Component> textRenderService = new ComponentTextRenderService(
+                kernel.getPlaceholderService(), externalPlaceholders);
         PermissionService permissionService = new SafePermissionService();
-        ColoredMessageSender messageSender = new VelocityColoredMessageSender(proxyServer);
-        PlayerActionService actionService = new PlayerActionService(
-                messageSender, kernel.getPlaceholderService());
-        TabListProvider tabListProvider = new VelocityTabListProvider(proxyServer);
-        CommandRegistrar commandRegistrar = new VelocityCommandRegistrar(proxyServer);
+        ColoredMessageSender messageSender = new VelocityColoredMessageSender(proxyServer, textRenderService);
+        PlayerActionService actionService = new PlayerActionService(messageSender);
+        TabListProvider tabListProvider = new VelocityTabListProvider(proxyServer, textRenderService);
+        CommandRegistrar commandRegistrar = new VelocityCommandRegistrar(proxyServer, textRenderService);
         SchedulerService scheduler = new VelocitySchedulerService(
                 proxyServer, this, kernel.getLoggerService());
 
         VeloChatXBootstrap.Result bootstrap = VeloChatXBootstrap.initialize(
                 kernel, this, wProxyServer, permissionService, actionService,
-                tabListProvider, commandRegistrar, scheduler
+                tabListProvider, commandRegistrar, scheduler, textRenderService
         );
         this.serviceFactory = bootstrap.serviceFactory();
 

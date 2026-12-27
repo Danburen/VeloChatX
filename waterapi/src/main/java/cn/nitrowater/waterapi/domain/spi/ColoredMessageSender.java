@@ -1,56 +1,47 @@
 package cn.nitrowater.waterapi.domain.spi;
 
-import cn.nitrowater.waterapi.domain.model.UServer;
-import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
-import cn.nitrowater.waterapi.domain.shared.common.WColor;
-import cn.nitrowater.waterapi.domain.shared.service.Service;
 import cn.nitrowater.waterapi.domain.model.Native;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
+import cn.nitrowater.waterapi.domain.model.UServer;
+import cn.nitrowater.waterapi.domain.shared.common.WColor;
+import cn.nitrowater.waterapi.domain.shared.service.Service;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
 
 /**
  * Low-level platform-specific message sender.
- * Handles color conversion and native platform calls.
  * <p>
- * Two modes of operation:
- * <ul>
- *   <li><b>Auto mode</b> (methods without WColor parameter): Parses and preserves § color codes in the message</li>
- *   <li><b>Unified mode</b> (methods with WColor parameter): Strips § color codes and applies the specified WColor uniformly</li>
- * </ul>
- * </p>
- * <p>
- * Velocity implementation: {@code VelocityColoredMessageSender}
- * Bukkit implementation: {@code BukkitColoredMessageSender} (future)
+ * Auto-mode methods all take a {@link TextRenderRequest} and render it through the platform
+ * {@code TextRenderService}, which resolves internal placeholders and applies the configured
+ * format model (including legacy parsing/fallback). Unified-color methods strip color codes and
+ * apply one {@link WColor} uniformly; they intentionally bypass format-model parsing.
  * </p>
  */
 public interface ColoredMessageSender extends Native, Service {
 
-    // === Auto mode: Parse and preserve § color codes ===
+    // === Auto mode: render request through the shared text render service ===
 
     /**
-     * Send a message with auto-parsed color codes.
-     * § color codes in the message will be parsed and preserved.
+     * Send a rendered request to a player.
      *
      * @param player  target player
-     * @param message message with optional § color codes
+     * @param request render request carrying template, context, arguments and format model
      */
-    void sendMessage(UPlayer player, String message);
+    void sendMessage(UPlayer player, TextRenderRequest request);
 
     /**
-     * Broadcast a message to all players on a specific server with auto-parsed color codes.
-     * § color codes in the message will be parsed and preserved.
+     * Broadcast a rendered request to all players on a specific server.
      *
      * @param uServer target server
-     * @param message message with optional § color codes
+     * @param request render request
      */
-    void broadcastToServer(UServer uServer, String message);
+    void broadcastToServer(UServer uServer, TextRenderRequest request);
 
     /**
-     * Broadcast a message to all online players with auto-parsed color codes.
-     * § color codes in the message will be parsed and preserved.
+     * Broadcast a rendered request to all online players.
      *
-     * @param message message with optional § color codes
+     * @param request render request
      */
-    void broadcastToAll(String message);
+    void broadcastToAll(TextRenderRequest request);
 
     // === Unified mode: Strip § color codes and apply WColor uniformly ===
 
@@ -86,19 +77,6 @@ public interface ColoredMessageSender extends Native, Service {
     // === Component and other methods ===
 
     /**
-     * Send a chat message formatted according to the configured chat format model.
-     * <p>Platforms override this to apply MiniMessage/legacy parsing with their native
-     * component API; the default falls back to the auto-parsed plain message path.</p>
-     *
-     * @param player  target player
-     * @param model   configured chat format model
-     * @param message formatted chat message
-     */
-    default void sendFormatted(UPlayer player, ChatFormatModel model, String message) {
-        sendMessage(player, message);
-    }
-
-    /**
      * Send a platform-native component to a player.
      *
      * @param player    target player
@@ -107,16 +85,17 @@ public interface ColoredMessageSender extends Native, Service {
     void sendComponent(UPlayer player, Object component);
 
     /**
-     * Show a title to a player.
+     * Show a title to a player, rendering both title requests through the shared render service.
      *
      * @param player  target player
-     * @param main    main title text
-     * @param sub     subtitle text
-     * @param fadeIn  fade in time in ticks
-     * @param stay    stay time in ticks
-     * @param fadeOut fade out time in ticks
+     * @param main    main title render request
+     * @param sub     subtitle render request
+     * @param fadeIn  fade in time in seconds
+     * @param stay    stay time in seconds
+     * @param fadeOut fade out time in seconds
      */
-    void showTitle(UPlayer player, String main, String sub, int fadeIn, int stay, int fadeOut);
+    void showTitle(UPlayer player, TextRenderRequest main, TextRenderRequest sub,
+                   int fadeIn, int stay, int fadeOut);
 
     /**
      * Play a sound to a player.

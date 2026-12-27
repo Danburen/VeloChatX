@@ -2,6 +2,8 @@ package cn.nitrowater.waterapi.domain.infra.bungeecord.adapter;
 
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.spi.TabListProvider;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
@@ -18,15 +20,27 @@ import java.util.UUID;
  */
 public class BungeeTabListProvider implements TabListProvider {
 
+    private final TextRenderService<String> textRenderService;
+
+    public BungeeTabListProvider() {
+        this(TextRenderService.legacy());
+    }
+
+    public BungeeTabListProvider(TextRenderService<String> textRenderService) {
+        this.textRenderService = textRenderService == null ? TextRenderService.legacy() : textRenderService;
+    }
+
     @Override
-    public void sendHeaderAndFooter(UPlayer player, String header, String footer) {
-        BaseComponent headerComponent = new TextComponent(TextComponent.fromLegacyText(header));
-        BaseComponent footerComponent = new TextComponent(TextComponent.fromLegacyText(footer));
+    public void sendHeaderAndFooter(UPlayer player, TextRenderRequest header, TextRenderRequest footer) {
+        BaseComponent headerComponent = new TextComponent(
+                TextComponent.fromLegacyText(render(header)));
+        BaseComponent footerComponent = new TextComponent(
+                TextComponent.fromLegacyText(render(footer)));
         toNative(player).setTabHeader(headerComponent, footerComponent);
     }
 
     @Override
-    public void addEntry(UPlayer source, UPlayer target, String displayName) {
+    public void addEntry(UPlayer source, UPlayer target, TextRenderRequest displayName) {
         // BungeeCord API does not expose per-entry tab list management.
     }
 
@@ -36,8 +50,13 @@ public class BungeeTabListProvider implements TabListProvider {
     }
 
     @Override
-    public void updateDisplayName(UPlayer player, String displayName) {
+    public void updateDisplayName(UPlayer player, TextRenderRequest displayName) {
         // BungeeCord API does not expose per-entry tab list management.
+    }
+
+    private String render(TextRenderRequest request) {
+        String rendered = textRenderService.render(request);
+        return rendered == null ? "" : rendered;
     }
 
     private ProxiedPlayer toNative(UPlayer player) {

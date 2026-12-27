@@ -39,14 +39,14 @@ class TabListServiceImplTest {
         placeholders.register("server", context -> context.getServerName().orElse(""));
         placeholders.register("player", context ->
                 context.getPlayer().map(UPlayer::getLoginName).orElse(""));
-        provider = new RecordingTabListProvider();
+        provider = new RecordingTabListProvider(placeholders);
         scheduler = new FakeSchedulerService();
         logger = new FakeLoggerService();
     }
 
     private TabListServiceImpl service(Config config) {
         return new TabListServiceImpl(
-                config, proxy, placeholders, provider, scheduler, logger);
+                config, proxy, provider, scheduler, logger);
     }
 
     private static Config enabled(Object... extraPairs) {

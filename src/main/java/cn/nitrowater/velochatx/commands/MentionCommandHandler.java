@@ -8,6 +8,7 @@ import cn.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 import cn.nitrowater.waterapi.domain.spi.CommandHandler;
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
 
 import java.util.List;
 import java.util.Optional;
@@ -100,13 +101,10 @@ public class MentionCommandHandler implements CommandHandler {
             int stay = config.get(ChatConfigKey.MENTION_TITLE_STAY);
             int fadeOut = config.get(ChatConfigKey.MENTION_TITLE_FADE_OUT);
 
-            String resolvedMain = serviceFactory.getKernel().getPlaceholderService()
-                    .resolve(mainTitle, senderContext);
-            String resolvedSub = serviceFactory.getKernel().getPlaceholderService()
-                    .resolve(subTitle, senderContext);
-
             serviceFactory.getPlayerActionService().showTitle(target,
-                    resolvedMain, resolvedSub, fadeIn, stay, fadeOut);
+                    TextRenderRequest.of(mainTitle, player, senderContext, null),
+                    TextRenderRequest.of(subTitle, player, senderContext, null),
+                    fadeIn, stay, fadeOut);
         }
         // Play sound to target
         serviceFactory.getPlayerActionService().playSound(

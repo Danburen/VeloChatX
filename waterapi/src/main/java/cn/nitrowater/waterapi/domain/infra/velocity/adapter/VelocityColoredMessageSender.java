@@ -11,12 +11,12 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.title.Title;
 import cn.nitrowater.waterapi.domain.model.UServer;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
-import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
 import cn.nitrowater.waterapi.domain.shared.common.WColor;
 import cn.nitrowater.waterapi.domain.spi.ColoredMessageSender;
 import cn.nitrowater.waterapi.utils.Colors;
-import cn.nitrowater.waterapi.utils.MessageConverter;
-import cn.nitrowater.waterapi.utils.MessageParser;
+import cn.nitrowater.waterapi.utils.render.ComponentTextRenderService;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -24,15 +24,8 @@ import java.util.Optional;
 /**
  * Velocity implementation of {@link ColoredMessageSender}.
  * <p>
- * Uses Adventure API for message sending, title display, and sound playback.
- * Converts platform-agnostic {@link WColor} to Adventure's {@link TextColor}.
- * </p>
- * <p>
- * Two modes of operation:
- * <ul>
- *   <li><b>Auto mode</b>: Parses and preserves § color codes in the message</li>
- *   <li><b>Unified mode</b>: Strips § color codes and applies the specified WColor uniformly</li>
- * </ul>
+ * Request-based sends render through the shared {@link TextRenderService}. Unified-color sends
+ * strip legacy color codes and apply the given {@link WColor} uniformly.
  * </p>
  *
  * @since 2.1.0
@@ -41,6 +34,7 @@ import java.util.Optional;
 public class VelocityColoredMessageSender implements ColoredMessageSender {
 
     private final ProxyServer proxyServer;
+    private final TextRenderService<Component> textRenderService;
 
     /**
      * Create a new VelocityColoredMessageSender.
@@ -48,26 +42,39 @@ public class VelocityColoredMessageSender implements ColoredMessageSender {
      * @param proxyServer the Velocity proxy server
      */
     public VelocityColoredMessageSender(ProxyServer proxyServer) {
+        this(proxyServer, new ComponentTextRenderService(null));
+    }
+
+    /**
+     * Create a new VelocityColoredMessageSender backed by the shared render service.
+     *
+     * @param proxyServer        the Velocity proxy server
+     * @param textRenderService  shared component render service
+     */
+    public VelocityColoredMessageSender(ProxyServer proxyServer,
+                                        TextRenderService<Component> textRenderService) {
         this.proxyServer = proxyServer;
+        this.textRenderService = textRenderService == null
+                ? new ComponentTextRenderService(null)
+                : textRenderService;
     }
 
-    // === Auto mode: Parse and preserve § color codes ===
+    // === Auto mode: render request through the shared text render service ===
 
     @Override
-    public void sendMessage(UPlayer player, String message) {
-        toNative(player).sendMessage(MessageParser.parse(message));
-    }
-
-    @Override
-    public void broadcastToServer(UServer uServer, String message) {
-        getRegisteredServer(uServer.getName()).ifPresent(server ->
-                server.sendMessage(MessageParser.parse(message))
-        );
+    public void sendMessage(UPlayer player, TextRenderRequest request) {
+        toNative(player).sendMessage(renderComponent(request));
     }
 
     @Override
-    public void broadcastToAll(String message) {
-        Component component = MessageParser.parse(message);
+    public void broadcastToServer(UServer uServer, TextRenderRequest request) {
+        Component component = renderComponent(request);
+        getRegisteredServer(uServer.getName()).ifPresent(server -> server.sendMessage(component));
+    }
+
+    @Override
+    public void broadcastToAll(TextRenderRequest request) {
+        Component component = renderComponent(request);
         proxyServer.getAllPlayers().forEach(player -> player.sendMessage(component));
     }
 
@@ -99,39 +106,29 @@ public class VelocityColoredMessageSender implements ColoredMessageSender {
     // === Component and other methods ===
 
     @Override
-    public void sendFormatted(UPlayer player, ChatFormatModel model, String message) {
-        if (model == ChatFormatModel.NONE) {
-            sendMessage(player, message);
-        } else {
-            sendComponent(player, MessageConverter.convert(model, message));
-        }
-    }
-
-    @Override
     public void sendComponent(UPlayer player, Object component) {
         if (component instanceof Component adventureComponent) {
             toNative(player).sendMessage(adventureComponent);
+        } else if (component instanceof String text) {
+            sendMessage(player, TextRenderRequest.of(text, player));
         } else {
             throw new IllegalArgumentException("Component must be a net.kyori.adventure.text.Component");
         }
     }
 
     @Override
-    public void showTitle(UPlayer player, String main, String sub, int fadeIn, int stay, int fadeOut) {
-        Component mainComponent = MessageParser.parse(main);
-        Component subComponent = MessageParser.parse(sub);
-
+    public void showTitle(UPlayer player, TextRenderRequest main, TextRenderRequest sub,
+                          int fadeIn, int stay, int fadeOut) {
         Title title = Title.title(
-                mainComponent,
-                subComponent,
+                renderComponent(main),
+                renderComponent(sub),
                 Title.Times.times(
-                        // Config values are documented (and historically implemented) in SECONDS.
+                        // Config values are documented (and historically implemented) in seconds.
                         Duration.ofSeconds(fadeIn),
                         Duration.ofSeconds(stay),
                         Duration.ofSeconds(fadeOut)
                 )
         );
-
         toNative(player).showTitle(title);
     }
 
@@ -147,6 +144,11 @@ public class VelocityColoredMessageSender implements ColoredMessageSender {
     }
 
     // === Helper methods ===
+
+    private Component renderComponent(TextRenderRequest request) {
+        Component rendered = textRenderService.render(request);
+        return rendered == null ? Component.empty() : rendered;
+    }
 
     /**
      * Convert {@link WColor} to Adventure's {@link TextColor}.
@@ -189,7 +191,7 @@ public class VelocityColoredMessageSender implements ColoredMessageSender {
     /**
      * Get RegisteredServer by name from the proxy.
      *
-     * @param serverName the server name
+     * @param serverName server name
      * @return Optional containing the RegisteredServer if found
      */
     private Optional<RegisteredServer> getRegisteredServer(String serverName) {

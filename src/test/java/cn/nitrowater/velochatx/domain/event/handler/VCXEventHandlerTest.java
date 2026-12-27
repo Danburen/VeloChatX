@@ -75,7 +75,7 @@ class VCXEventHandlerTest {
                 context.getPlayer().map(UPlayer::getLoginName).orElse(""));
         placeholders.register("proxy", context -> "[Proxy]");
 
-        sender = new FakeColoredMessageSender();
+        sender = new FakeColoredMessageSender(placeholders);
         logger = new FakeLoggerService();
         pluginMessages = new FakePluginMessageService();
         messageLogger = new FakeMessageLoggerService(logger, pluginMessages, placeholders);
@@ -127,12 +127,12 @@ class VCXEventHandlerTest {
         chatService.init();
         broadcastService = new BroadcastServiceImpl(
                 null, null, serverService, channelService, proxy, placeholders,
-                new PlayerActionService(sender, placeholders), new FakeSchedulerService(), logger);
+                new PlayerActionService(sender), new FakeSchedulerService(), logger);
         broadcastService.updateConfig(broadcast);
     }
 
     private VCXEventHandler handler() {
-        return new VCXEventHandler(chatService, new PlayerActionService(sender, placeholders),
+        return new VCXEventHandler(chatService, new PlayerActionService(sender),
                 messageService, channelService, playerService, messageLogger, proxy,
                 serverService, broadcastService, tabList, scheduler);
     }
@@ -345,12 +345,12 @@ class VCXEventHandlerTest {
                 "tab-list.format", "[{server}] {player}",
                 "tab-list.header", "H {server}",
                 "tab-list.footer", "F {player}");
-        RecordingTabListProvider provider = new RecordingTabListProvider();
+        RecordingTabListProvider provider = new RecordingTabListProvider(placeholders);
         FakeSchedulerService passiveScheduler = new FakeSchedulerService();
         TabListServiceImpl passiveTabList = new TabListServiceImpl(
-                tabConfig, proxy, placeholders, provider, passiveScheduler, logger);
+                tabConfig, proxy, provider, passiveScheduler, logger);
         VCXEventHandler handler = new VCXEventHandler(
-                chatService, new PlayerActionService(sender, placeholders), messageService,
+                chatService, new PlayerActionService(sender), messageService,
                 channelService, playerService, messageLogger, proxy, serverService,
                 broadcastService, passiveTabList, passiveScheduler);
         UPlayer alice = TestPlayers.online(proxy, "Alice", "server2");

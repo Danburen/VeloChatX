@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.velocitypowered.api.command.BrigadierCommand;
@@ -15,10 +16,14 @@ import cn.nitrowater.waterapi.domain.spi.CommandHandler;
 import cn.nitrowater.waterapi.domain.spi.CommandNode;
 import cn.nitrowater.waterapi.domain.spi.CommandRegistrar;
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
+import cn.nitrowater.waterapi.utils.render.ComponentTextRenderService;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
+import net.kyori.adventure.text.Component;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Velocity implementation of {@link CommandRegistrar}.
@@ -32,6 +37,7 @@ import java.util.Locale;
 public class VelocityCommandRegistrar implements CommandRegistrar {
 
     private final ProxyServer proxyServer;
+    private final TextRenderService<Component> textRenderService;
 
     /**
      * Create a new VelocityCommandRegistrar.
@@ -39,7 +45,15 @@ public class VelocityCommandRegistrar implements CommandRegistrar {
      * @param proxyServer the Velocity proxy server
      */
     public VelocityCommandRegistrar(ProxyServer proxyServer) {
+        this(proxyServer, new ComponentTextRenderService(null));
+    }
+
+    public VelocityCommandRegistrar(ProxyServer proxyServer,
+                                    TextRenderService<Component> textRenderService) {
         this.proxyServer = proxyServer;
+        this.textRenderService = textRenderService == null
+                ? new ComponentTextRenderService(null)
+                : textRenderService;
     }
 
     @Override
@@ -58,13 +72,13 @@ public class VelocityCommandRegistrar implements CommandRegistrar {
         SimpleCommand simpleCommand = new SimpleCommand() {
             @Override
             public void execute(Invocation invocation) {
-                CommandSource source = new VelocityCommandSource(invocation.source());
+                CommandSource source = new VelocityCommandSource(invocation.source(), textRenderService);
                 handler.execute(source, invocation.arguments());
             }
 
             @Override
             public List<String> suggest(Invocation invocation) {
-                CommandSource source = new VelocityCommandSource(invocation.source());
+                CommandSource source = new VelocityCommandSource(invocation.source(), textRenderService);
                 return handler.tabComplete(source, invocation.arguments());
             }
 
@@ -118,7 +132,7 @@ public class VelocityCommandRegistrar implements CommandRegistrar {
         CommandHandler handler = node.getHandler();
         if (handler != null) {
             builder.executes(context -> {
-                handler.execute(new VelocityCommandSource(context.getSource()), remainingArguments(context));
+                handler.execute(new VelocityCommandSource(context.getSource(), textRenderService), remainingArguments(context));
                 return 1;
             });
             // Leaves have no literal children: accept (and suggest) a free-form tail so
@@ -142,17 +156,17 @@ public class VelocityCommandRegistrar implements CommandRegistrar {
                         StringArgumentType.greedyString())
                 .suggests((context, builder) -> suggestTail(handler, context, builder))
                 .executes(context -> {
-                    handler.execute(new VelocityCommandSource(context.getSource()), remainingArguments(context));
+                    handler.execute(new VelocityCommandSource(context.getSource(), textRenderService), remainingArguments(context));
                     return 1;
                 });
     }
 
     /** Delegate completion to the leaf handler; anchor suggestions on the last whitespace token. */
-    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestTail(
+    private CompletableFuture<Suggestions> suggestTail(
             CommandHandler handler,
             CommandContext<com.velocitypowered.api.command.CommandSource> context,
             SuggestionsBuilder builder) {
-        CommandSource source = new VelocityCommandSource(context.getSource());
+        CommandSource source = new VelocityCommandSource(context.getSource(), textRenderService);
         String input = builder.getInput();
         String[] args = CommandNode.suggestionArgs(input);
         List<String> candidates = handler.tabComplete(source, args);

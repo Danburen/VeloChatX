@@ -7,11 +7,11 @@ import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.model.UServer;
 import cn.nitrowater.waterapi.domain.model.WProxyServer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
-import cn.nitrowater.waterapi.domain.placeholder.PlaceholderService;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 import cn.nitrowater.waterapi.domain.shared.service.SchedulerService;
 import cn.nitrowater.waterapi.domain.spi.TabListProvider;
 import cn.nitrowater.waterapi.utils.StringUtil;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
 import lombok.Getter;
 
 import java.util.*;
@@ -46,7 +46,6 @@ import java.util.concurrent.TimeUnit;
 public class TabListServiceImpl implements TabListService, Startable {
 
     private final WProxyServer wProxyServer;
-    private final PlaceholderService placeholderService;
     private final TabListProvider tabListProvider;
     private final SchedulerService scheduler;
     private final LoggerService loggerService;
@@ -64,17 +63,15 @@ public class TabListServiceImpl implements TabListService, Startable {
      *
      * @param config             the config to read from
      * @param wProxyServer       the WProxyServer wrapper
-     * @param placeholderService the placeholder service for template resolution
      * @param tabListProvider    the platform-specific TabList provider
      * @param scheduler          the scheduler service for task scheduling
      * @param loggerService      used to report a failed full refresh without killing its timer
      */
-    public TabListServiceImpl(Config config, WProxyServer wProxyServer, PlaceholderService placeholderService,
+    public TabListServiceImpl(Config config, WProxyServer wProxyServer,
                               TabListProvider tabListProvider, SchedulerService scheduler,
                               LoggerService loggerService) {
         this.config = config;
         this.wProxyServer = wProxyServer;
-        this.placeholderService = placeholderService;
         this.tabListProvider = tabListProvider;
         this.scheduler = scheduler;
         this.loggerService = loggerService;
@@ -127,8 +124,8 @@ public class TabListServiceImpl implements TabListService, Startable {
         if (StringUtil.anyIsBlank(headerFormat, footerFormat)) return;
 
         PlaceholderContext context = buildContext(player);
-        String header = placeholderService.resolve(headerFormat, context);
-        String footer = placeholderService.resolve(footerFormat, context);
+        TextRenderRequest header = TextRenderRequest.of(headerFormat, player, context, null);
+        TextRenderRequest footer = TextRenderRequest.of(footerFormat, player, context, null);
         tabListProvider.sendHeaderAndFooter(player, header, footer);
     }
 
@@ -139,9 +136,7 @@ public class TabListServiceImpl implements TabListService, Startable {
         String format = getConfig().get(TabListConfigKey.FORMAT);
         PlaceholderContext context = buildContext(player);
 
-        String displayName = placeholderService.resolve(format, context);
-
-        tabListProvider.updateDisplayName(player, displayName);
+        tabListProvider.updateDisplayName(player, TextRenderRequest.of(format, player, context, null));
     }
 
     @Override
@@ -151,9 +146,8 @@ public class TabListServiceImpl implements TabListService, Startable {
         String format = getConfig().get(TabListConfigKey.FORMAT);
         PlaceholderContext context = buildContext(sourcePlayer);
 
-        String displayName = placeholderService.resolve(format, context);
-
-        tabListProvider.addEntry(sourcePlayer, targetPlayer, displayName);
+        tabListProvider.addEntry(sourcePlayer, targetPlayer,
+                TextRenderRequest.of(format, sourcePlayer, context, null));
     }
 
     /**

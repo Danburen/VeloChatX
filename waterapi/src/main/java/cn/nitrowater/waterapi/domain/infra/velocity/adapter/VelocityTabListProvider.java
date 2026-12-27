@@ -6,7 +6,9 @@ import com.velocitypowered.api.proxy.player.TabListEntry;
 import net.kyori.adventure.text.Component;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.spi.TabListProvider;
-import cn.nitrowater.waterapi.utils.MessageParser;
+import cn.nitrowater.waterapi.utils.render.ComponentTextRenderService;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
 
 import java.util.UUID;
 
@@ -25,6 +27,7 @@ import java.util.UUID;
 public class VelocityTabListProvider implements TabListProvider {
 
     private final ProxyServer proxyServer;
+    private final TextRenderService<Component> textRenderService;
 
     /**
      * Create a new VelocityTabListProvider.
@@ -32,19 +35,27 @@ public class VelocityTabListProvider implements TabListProvider {
      * @param proxyServer the Velocity proxy server
      */
     public VelocityTabListProvider(ProxyServer proxyServer) {
+        this(proxyServer, new ComponentTextRenderService(null));
+    }
+
+    public VelocityTabListProvider(ProxyServer proxyServer,
+                                   TextRenderService<Component> textRenderService) {
         this.proxyServer = proxyServer;
+        this.textRenderService = textRenderService == null
+                ? new ComponentTextRenderService(null)
+                : textRenderService;
     }
 
     @Override
-    public void sendHeaderAndFooter(UPlayer player, String header, String footer) {
+    public void sendHeaderAndFooter(UPlayer player, TextRenderRequest header, TextRenderRequest footer) {
         toNative(player).sendPlayerListHeaderAndFooter(
-                MessageParser.parse(header), MessageParser.parse(footer));
+                render(header), render(footer));
     }
 
     @Override
-    public void addEntry(UPlayer source, UPlayer target, String displayName) {
+    public void addEntry(UPlayer source, UPlayer target, TextRenderRequest displayName) {
         Player nativeTarget = toNative(target);
-        Component parsedName = MessageParser.parse(displayName);
+        Component parsedName = render(displayName);
         if (nativeTarget.getTabList().containsEntry(source.getUuid())) {
             // Refresh the existing entry instead of silently dropping the update, so a
             // player whose display name changed (e.g. switched server) is corrected too.
@@ -66,14 +77,19 @@ public class VelocityTabListProvider implements TabListProvider {
     }
 
     @Override
-    public void updateDisplayName(UPlayer player, String displayName) {
-        Component parsedName = MessageParser.parse(displayName);
+    public void updateDisplayName(UPlayer player, TextRenderRequest displayName) {
+        Component parsedName = render(displayName);
         proxyServer.getAllPlayers().forEach(target -> {
            target.getTabList().getEntry(player.getUuid())
                    .ifPresent( entity ->
                            entity.setDisplayName(parsedName)
                    );
         });
+    }
+
+    private Component render(TextRenderRequest request) {
+        Component rendered = textRenderService.render(request);
+        return rendered == null ? Component.empty() : rendered;
     }
 
     /**

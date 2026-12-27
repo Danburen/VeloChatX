@@ -19,6 +19,8 @@ import cn.nitrowater.waterapi.domain.spi.CommandRegistrar;
 import cn.nitrowater.waterapi.domain.spi.PermissionService;
 import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
 import cn.nitrowater.waterapi.domain.spi.TabListProvider;
+import cn.nitrowater.waterapi.utils.render.LegacyTextRenderService;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
 import cn.nitrowater.waterapi.plugin.bungee.BungeePlugin;
 import net.md_5.bungee.api.ProxyServer;
 
@@ -61,18 +63,19 @@ public class VeloChatXBungee extends BungeePlugin {
 
         BungeePlayerPlatformStrategy strategy = new BungeePlayerPlatformStrategy();
         WProxyServer wProxyServer = new BungeeWProxyServerModel(proxy, strategy);
+        TextRenderService<String> textRenderService =
+                new LegacyTextRenderService(kernel.getPlaceholderService());
         PermissionService permissionService = new BungeeSafePermissionService();
-        ColoredMessageSender messageSender = new BungeeColoredMessageSender(proxy);
-        PlayerActionService actionService = new PlayerActionService(
-                messageSender, kernel.getPlaceholderService());
-        TabListProvider tabListProvider = new BungeeTabListProvider();
-        CommandRegistrar commandRegistrar = new BungeeCommandRegistrar(this, proxy);
+        ColoredMessageSender messageSender = new BungeeColoredMessageSender(proxy, textRenderService);
+        PlayerActionService actionService = new PlayerActionService(messageSender);
+        TabListProvider tabListProvider = new BungeeTabListProvider(textRenderService);
+        CommandRegistrar commandRegistrar = new BungeeCommandRegistrar(this, proxy, textRenderService);
         SchedulerService scheduler = new BungeeSchedulerService(
                 proxy, this, kernel.getLoggerService());
 
         VeloChatXBootstrap.Result bootstrap = VeloChatXBootstrap.initialize(
                 kernel, this, wProxyServer, permissionService, actionService,
-                tabListProvider, commandRegistrar, scheduler
+                tabListProvider, commandRegistrar, scheduler, textRenderService
         );
         this.serviceFactory = bootstrap.serviceFactory();
 

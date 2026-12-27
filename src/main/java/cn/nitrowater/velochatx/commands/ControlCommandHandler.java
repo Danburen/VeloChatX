@@ -2,7 +2,6 @@ package cn.nitrowater.velochatx.commands;
 
 import cn.nitrowater.velochatx.domain.shared.*;
 import cn.nitrowater.waterapi.domain.command.CommandManager;
-import cn.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
 import cn.nitrowater.waterapi.domain.spi.CommandHandler;
 import cn.nitrowater.waterapi.domain.spi.CommandNode;
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
@@ -258,13 +257,8 @@ public class ControlCommandHandler implements CommandHandler {
 // The whole tail is the template: do not truncate placeholder input to its first token.
                 if (args.length >= 2) {
                     String template = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
-                    helper.toUPlayer(source).ifPresent(player -> {
-                        String resolved = serviceFactory.getKernel().getPlaceholderService()
-                                .resolve(template, PlaceholderContext.builder()
-                                        .player(player)
-                                        .build());
-                        helper.sendInfo(source, resolved);
-                    });
+                    helper.toUPlayer(source).ifPresent(player ->
+                            helper.sendInfo(source, template, player));
                 }
                 return true;
             }

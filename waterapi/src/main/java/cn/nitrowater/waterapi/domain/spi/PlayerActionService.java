@@ -1,32 +1,32 @@
 package cn.nitrowater.waterapi.domain.spi;
 
-import cn.nitrowater.waterapi.domain.model.UServer;
-import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
-import cn.nitrowater.waterapi.domain.shared.common.WColor;
 import cn.nitrowater.waterapi.domain.model.UPlayer;
+import cn.nitrowater.waterapi.domain.model.UServer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
-import cn.nitrowater.waterapi.domain.placeholder.PlaceholderService;
+import cn.nitrowater.waterapi.domain.shared.common.WColor;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
 
 import java.util.Map;
 
 /**
- * High-level player action service with placeholder support.
- * Combines {@link PlaceholderService} and {@link ColoredMessageSender}.
+ * High-level player action service over {@link ColoredMessageSender}.
+ * <p>
+ * Player-facing messages are always expressed as {@link TextRenderRequest}s (directly or via
+ * the template convenience methods) so placeholder resolution and format-model parsing happen
+ * in the platform text render service.
+ * </p>
  */
 public class PlayerActionService {
 
     private final ColoredMessageSender sender;
-    private final PlaceholderService placeholderService;
 
     /**
      * Create a new PlayerActionService.
      *
-     * @param sender            the underlying platform-specific sender
-     * @param placeholderService the placeholder service for template resolution
+     * @param sender the underlying platform-specific sender
      */
-    public PlayerActionService(ColoredMessageSender sender, PlaceholderService placeholderService) {
+    public PlayerActionService(ColoredMessageSender sender) {
         this.sender = sender;
-        this.placeholderService = placeholderService;
     }
 
     /**
@@ -36,7 +36,7 @@ public class PlayerActionService {
      * @param message plain text message
      */
     public void sendMessage(UPlayer player, String message) {
-        sender.sendMessage(player, message);
+        sender.sendMessage(player, TextRenderRequest.of(message, player));
     }
 
     /**
@@ -61,14 +61,13 @@ public class PlayerActionService {
     }
 
     /**
-     * Send a chat message formatted according to the configured chat format model.
+     * Send a pre-built render request to a player.
      *
      * @param player  target player
-     * @param model   configured chat format model
-     * @param message formatted chat message
+     * @param request render request carrying template, context, arguments and format model
      */
-    public void sendFormatted(UPlayer player, ChatFormatModel model, String message) {
-        sender.sendFormatted(player, model, message);
+    public void sendMessage(UPlayer player, TextRenderRequest request) {
+        sender.sendMessage(player, request);
     }
 
     /**
@@ -78,7 +77,17 @@ public class PlayerActionService {
      * @param message message text
      */
     public void broadcastToServer(UServer uServer, String message) {
-        sender.broadcastToServer(uServer, message);
+        sender.broadcastToServer(uServer, TextRenderRequest.of(message));
+    }
+
+    /**
+     * Broadcast a render request to all players on a specific server.
+     *
+     * @param uServer target server
+     * @param request render request carrying template, context, arguments and format model
+     */
+    public void broadcastToServer(UServer uServer, TextRenderRequest request) {
+        sender.broadcastToServer(uServer, request);
     }
 
     /**
@@ -98,7 +107,16 @@ public class PlayerActionService {
      * @param message message text
      */
     public void broadcastToAll(String message) {
-        sender.broadcastToAll(message);
+        sender.broadcastToAll(TextRenderRequest.of(message));
+    }
+
+    /**
+     * Broadcast a render request to all online players.
+     *
+     * @param request render request carrying template, context, arguments and format model
+     */
+    public void broadcastToAll(TextRenderRequest request) {
+        sender.broadcastToAll(request);
     }
 
     /**
@@ -117,11 +135,29 @@ public class PlayerActionService {
      * @param player  target player
      * @param main    main title text
      * @param sub     subtitle text
-     * @param fadeIn  fade in time in ticks
-     * @param stay    stay time in ticks
-     * @param fadeOut fade out time in ticks
+     * @param fadeIn  fade in time in seconds
+     * @param stay    stay time in seconds
+     * @param fadeOut fade out time in seconds
      */
     public void showTitle(UPlayer player, String main, String sub, int fadeIn, int stay, int fadeOut) {
+        sender.showTitle(player,
+                TextRenderRequest.of(main, player),
+                TextRenderRequest.of(sub, player),
+                fadeIn, stay, fadeOut);
+    }
+
+    /**
+     * Show a title to a player from pre-built render requests.
+     *
+     * @param player  target player
+     * @param main    main title render request
+     * @param sub     subtitle render request
+     * @param fadeIn  fade in time in seconds
+     * @param stay    stay time in seconds
+     * @param fadeOut fade out time in seconds
+     */
+    public void showTitle(UPlayer player, TextRenderRequest main, TextRenderRequest sub,
+                          int fadeIn, int stay, int fadeOut) {
         sender.showTitle(player, main, sub, fadeIn, stay, fadeOut);
     }
 
@@ -145,8 +181,7 @@ public class PlayerActionService {
      * @param context  placeholder context
      */
     public void sendMessage(UPlayer player, String template, PlaceholderContext context) {
-        String message = placeholderService.resolve(template, context);
-        sender.sendMessage(player, message);
+        sender.sendMessage(player, requestFor(template, context, null));
     }
 
     /**
@@ -158,21 +193,7 @@ public class PlayerActionService {
      * @param args     dynamic parameters (e.g., {message})
      */
     public void sendMessage(UPlayer player, String template, PlaceholderContext context, Map<String, String> args) {
-        String message = placeholderService.resolve(template, context, args);
-        sender.sendMessage(player, message);
-    }
-
-    /**
-     * Send a colored message with placeholder resolution.
-     *
-     * @param player   target player
-     * @param template message template with {xxx} placeholders
-     * @param context  placeholder context
-     * @param color    color to apply
-     */
-    public void sendMessage(UPlayer player, String template, PlaceholderContext context, WColor color) {
-        String message = placeholderService.resolve(template, context);
-        sender.sendMessage(player, message, color);
+        sender.sendMessage(player, requestFor(template, context, args));
     }
 
     /**
@@ -183,8 +204,7 @@ public class PlayerActionService {
      * @param context  placeholder context
      */
     public void broadcastToServer(UServer server, String template, PlaceholderContext context) {
-        String message = placeholderService.resolve(template, context);
-        sender.broadcastToServer(server, message);
+        sender.broadcastToServer(server, requestFor(template, context, null));
     }
 
     /**
@@ -194,7 +214,12 @@ public class PlayerActionService {
      * @param context  placeholder context
      */
     public void broadcastToAll(String template, PlaceholderContext context) {
-        String message = placeholderService.resolve(template, context);
-        sender.broadcastToAll(message);
+        sender.broadcastToAll(requestFor(template, context, null));
+    }
+
+    private static TextRenderRequest requestFor(String template, PlaceholderContext context,
+                                                Map<String, String> args) {
+        UPlayer audience = context == null ? null : context.getPlayer().orElse(null);
+        return TextRenderRequest.of(template, audience, context, args);
     }
 }

@@ -26,10 +26,10 @@ import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.model.UServer;
 import cn.nitrowater.waterapi.domain.model.WProxyServer;
 import cn.nitrowater.waterapi.domain.placeholder.PlaceholderContext;
-import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
 import cn.nitrowater.waterapi.domain.shared.common.WColor;
 import cn.nitrowater.waterapi.domain.shared.service.SchedulerService;
 import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
 
 import java.io.IOException;
 import java.util.IllegalFormatException;
@@ -122,6 +122,7 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
             String sourceServerName = player.getCurrentServer()
                     .map(UServer::getName)
                     .orElse("unknown");
+            TextRenderRequest chatRequest = chatService.buildRenderRequest(message, player);
 
             wProxyServer.getAllOnlinePlayers().forEach(innerPlayer -> {
                 UUID innerUuid = innerPlayer.getUuid();
@@ -136,19 +137,10 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
                 if (playerServerName.equals(sourceServerName)) return;
                 // same channel communicate
                 if (channelService.canCommunicate(playerServerName, sourceServerName)) {
-                    sendFormatted(innerPlayer, finalMessage);
+                    playerActionService.sendMessage(innerPlayer, chatRequest);
                 }
             });
         }
-    }
-
-    /**
-     * Send a chat message using the configured chat format model
-     * (none / legacy / mini-message).
-     */
-    private void sendFormatted(UPlayer target, String message) {
-        ChatFormatModel model = chatService.getChatFormatModel();
-        playerActionService.sendFormatted(target, model, message);
     }
 
     @Override
@@ -177,16 +169,13 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
             if (!channel.isWelcomeEnabled()) {
                 return;
             }
-            String welcomeMessage = messageLoggerService
-                    .getPlaceholderService()
-                    .resolve(
-                            channel.getWelcomeMessage(),
-                            PlaceholderContext.builder()
-                                    .player(player)
-                                    .serverName(currServer.getName())
-                                    .build()
-                    );
-            playerActionService.sendMessage(player, welcomeMessage);
+            playerActionService.sendMessage(
+                    player,
+                    channel.getWelcomeMessage(),
+                    PlaceholderContext.builder()
+                            .player(player)
+                            .serverName(currServer.getName())
+                            .build());
         });
     }
 
@@ -293,15 +282,12 @@ public class VCXEventHandler implements VeloChatXGameEventHandler {
         // Send welcome message
         if (broadcastService.getBooleanConfig(BroadcastConfigKey.WELCOME_ENABLED)) {
             if (isFirstJoin || !broadcastService.getBooleanConfig(BroadcastConfigKey.WELCOME_ONLY_FIRST_JOIN)) {
-                String welcomeMessage = messageLoggerService
-                        .getPlaceholderService()
-                        .resolve(
-                                broadcastService.getConfig(BroadcastConfigKey.WELCOME_MESSAGE),
-                                PlaceholderContext.builder()
-                                        .player(player)
-                                        .build()
-                        );
-                playerActionService.sendMessage(player, welcomeMessage);
+                playerActionService.sendMessage(
+                        player,
+                        broadcastService.getConfig(BroadcastConfigKey.WELCOME_MESSAGE),
+                        PlaceholderContext.builder()
+                                .player(player)
+                                .build());
             }
         }
     }

@@ -37,6 +37,7 @@ import cn.nitrowater.waterapi.domain.spi.CommandRegistrar;
 import cn.nitrowater.waterapi.domain.spi.PermissionService;
 import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
 import cn.nitrowater.waterapi.domain.spi.TabListProvider;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
 import lombok.Getter;
 
 import java.io.File;
@@ -65,6 +66,7 @@ public class ServiceFactory {
     private final Database database;
     private final WProxyServer wProxyServer;
     private final LoggerService loggerService;
+    private final TextRenderService<?> textRenderService;
 
     private final ServerServiceImpl serverService;
     private final ChannelServiceImpl channelService;
@@ -96,9 +98,11 @@ public class ServiceFactory {
                           PlayerActionService actionService,
                           TabListProvider tabListProvider,
                           CommandRegistrar commandRegistrar,
-                          SchedulerService scheduler) {
+                          SchedulerService scheduler,
+                          TextRenderService<?> textRenderService) {
         this.kernel = kernel;
         this.wProxyServer = wProxyServer;
+        this.textRenderService = textRenderService == null ? TextRenderService.legacy() : textRenderService;
         // Extract services from kernel
         PlaceholderService placeholderService = kernel.getPlaceholderService();
         MessageLoggerService messageLoggerService = kernel.getMessageLoggerService();
@@ -133,7 +137,7 @@ public class ServiceFactory {
 
         this.playerActionService = actionService;
 
-        this.tabListService = new TabListServiceImpl(mainConfig, wProxyServer, placeholderService, tabListProvider,
+        this.tabListService = new TabListServiceImpl(mainConfig, wProxyServer, tabListProvider,
                 scheduler, loggerService);
 
         this.broadcastService = new BroadcastServiceImpl(
@@ -152,14 +156,16 @@ public class ServiceFactory {
                         .toList()
         );
 
-        this.chatService = new ChatServiceImpl(mainConfig, placeholderService, messageLoggerService);
+        this.chatService = new ChatServiceImpl(
+                mainConfig, placeholderService, messageLoggerService, this.textRenderService);
 
         this.commandRegistrar = commandRegistrar;
         this.commandHelper = new CommandHelper(
                 kernel.getMessageService(),
                 placeholderService,
                 wProxyServer,
-                kernel.getLocale()
+                kernel.getLocale(),
+                this.textRenderService
         );
         this.diagnosticsService = new DiagnosticsService(
                 serverService,

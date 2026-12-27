@@ -93,10 +93,10 @@ class ConfigMigrationServiceIntegrationTest {
         placeholders.register("suffix", context -> "");
         placeholders.register("proxy", context -> "[Proxy]");
 
-        FakeColoredMessageSender sender = new FakeColoredMessageSender();
+        FakeColoredMessageSender sender = new FakeColoredMessageSender(placeholders);
         BroadcastServiceImpl broadcasts = new BroadcastServiceImpl(
                 null, null, servers, channels, proxy, placeholders,
-                new PlayerActionService(sender, placeholders),
+                new PlayerActionService(sender),
                 new FakeSchedulerService(), new FakeLoggerService());
         broadcasts.updateConfig(TestConfigs.config(data));
 

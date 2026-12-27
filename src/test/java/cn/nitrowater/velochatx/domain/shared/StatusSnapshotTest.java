@@ -41,7 +41,7 @@ class StatusSnapshotTest {
         PlaceholderServiceImpl placeholders = new PlaceholderServiceImpl();
         BroadcastServiceImpl broadcasts = new BroadcastServiceImpl(
                 null, null, servers, channels, proxy, placeholders,
-                new PlayerActionService(new FakeColoredMessageSender(), placeholders),
+                new PlayerActionService(new FakeColoredMessageSender()),
                 new FakeSchedulerService(), new FakeLoggerService());
         broadcasts.updateConfig(broadcast);
         return StatusSnapshot.collect(servers, channels, broadcasts);

@@ -34,9 +34,11 @@ crossing-chat-enable: true
 # Supports mc color codes including § and & color codes, which will overwrite the original color
 chat-format: "{channel}{Group}{Server}{Prefix}{Player}{Suffix} §8:§r {Message}"
 
-# none: won't convert, suitable for the original client version, send the original text directly (compatible with older versions, Fabric may display anomalies)
-# legacy: Convert to Adventure Legacy Component (recommended, compatible with all servers, but some older clients may not fully support it)
-# mini-message: Convert to MiniMessage format (supports rich text effects)
+# none:        Legacy color mode without MiniMessage parsing (best compatibility; no rich text; currently equivalent to legacy)
+# legacy:      Parse as an Adventure Legacy Component with §/& color codes (recommended; works on all servers, basic formats only)
+# mini-message: Parse as MiniMessage for gradients, hover, click and other rich text; on Velocity also enables MiniPlaceholders when installed (richest effects; valid tags required, some effects depend on client version)
+# To use MiniPlaceholders, set this option to mini-message
+# Applies to all player-facing text (chat, broadcasts, private messages, titles, tab list and command feedback); § and & legacy codes are supported
 chat-format-model: "none"
 
 # Plugin message file's language version, typically set automatically based on your Java JVM version

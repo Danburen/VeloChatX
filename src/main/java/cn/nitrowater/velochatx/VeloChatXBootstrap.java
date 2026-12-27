@@ -14,6 +14,7 @@ import cn.nitrowater.waterapi.domain.spi.CommandRegistrar;
 import cn.nitrowater.waterapi.domain.spi.PermissionService;
 import cn.nitrowater.waterapi.domain.spi.PlayerActionService;
 import cn.nitrowater.waterapi.domain.spi.TabListProvider;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
 
 import java.util.List;
 
@@ -38,10 +39,11 @@ public final class VeloChatXBootstrap {
                                     PlayerActionService actionService,
                                     TabListProvider tabListProvider,
                                     CommandRegistrar commandRegistrar,
-                                    SchedulerService scheduler) {
+                                    SchedulerService scheduler,
+                                    TextRenderService<?> textRenderService) {
         ServiceFactory serviceFactory = new ServiceFactory(
                 kernel, pluginInstance, wProxyServer, permissionService,
-                actionService, tabListProvider, commandRegistrar, scheduler
+                actionService, tabListProvider, commandRegistrar, scheduler, textRenderService
         );
         serviceFactory.init();
         serviceFactory.getDiagnosticsService().reportFirstLaunchGuide();

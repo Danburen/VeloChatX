@@ -1,18 +1,16 @@
 package cn.nitrowater.waterapi.domain.spi;
 
 import cn.nitrowater.waterapi.domain.model.UPlayer;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
 
 import java.util.UUID;
 
 /**
  * Platform-agnostic TabList provider interface.
  * <p>
- * Each platform (Velocity, Bukkit, BungeeCord) implements this interface
- * to provide platform-specific TabList operations.
- * </p>
- * <p>
- * This interface abstracts away the platform-specific APIs and provides
- * a unified way to manage TabList entries across different platforms.
+ * Each platform (Velocity, Ban etc.) implements this interface to provide platform-specific
+ * TabList operations. Text fields are passed as {@link TextRenderRequest}s so the platform
+ * {@code TextRenderService} resolves placeholders and applies the format model.
  * </p>
  *
  * @since 2.1.0
@@ -25,19 +23,19 @@ public interface TabListProvider {
      * Send header and footer to a player.
      *
      * @param player the player to send to
-     * @param header the header text, possibly containing § color codes
-     * @param footer the footer text, possibly containing § color codes
+     * @param header header render request
+     * @param footer footer render request
      */
-    void sendHeaderAndFooter(UPlayer player, String header, String footer);
+    void sendHeaderAndFooter(UPlayer player, TextRenderRequest header, TextRenderRequest footer);
 
     /**
      * Add a player to another player's tab list.
      *
      * @param source      the player to add
      * @param target      the player whose tab list to modify
-     * @param displayName the display name text, possibly containing § color codes
+     * @param displayName display-name render request
      */
-    void addEntry(UPlayer source, UPlayer target, String displayName);
+    void addEntry(UPlayer source, UPlayer target, TextRenderRequest displayName);
 
     /**
      * Remove a player from another player's tab list.
@@ -56,7 +54,7 @@ public interface TabListProvider {
      * Update a player's display name in all tab lists.
      *
      * @param player      the player whose display name to update
-     * @param displayName the new display name text, possibly containing § color codes
+     * @param displayName display-name render request
      */
-    void updateDisplayName(UPlayer player, String displayName);
+    void updateDisplayName(UPlayer player, TextRenderRequest displayName);
 }

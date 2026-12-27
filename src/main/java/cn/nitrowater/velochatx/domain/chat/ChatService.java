@@ -5,6 +5,7 @@ import cn.nitrowater.waterapi.domain.model.UPlayer;
 import cn.nitrowater.waterapi.domain.shared.common.ChatFormatModel;
 import cn.nitrowater.waterapi.domain.shared.service.ConfigurableService;
 import cn.nitrowater.waterapi.domain.shared.service.EventListener;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
 
 /**
  * Service interface for chat functionality.
@@ -41,6 +42,16 @@ public interface ChatService extends ConfigurableService<ChatConfigKey>,
      * @return the formatted message
      */
     String formatMessage(String template, String message, UPlayer player);
+
+    /**
+     * Build a render request for a chat message so placeholder resolution and format-model
+     * parsing happen together in the platform {@code TextRenderService}.
+     *
+     * @param message the raw chat message
+     * @param player  the player who sent the message
+     * @return render request carrying the chat template, sender context and message argument
+     */
+    TextRenderRequest buildRenderRequest(String message, UPlayer player);
 
     /**
      * Get the configured chat format model.

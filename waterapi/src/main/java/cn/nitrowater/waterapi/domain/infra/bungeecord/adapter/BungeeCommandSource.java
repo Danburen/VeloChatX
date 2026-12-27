@@ -1,6 +1,8 @@
 package cn.nitrowater.waterapi.domain.infra.bungeecord.adapter;
 
 import cn.nitrowater.waterapi.domain.spi.CommandSource;
+import cn.nitrowater.waterapi.utils.render.TextRenderRequest;
+import cn.nitrowater.waterapi.utils.render.TextRenderService;
 import net.md_5.bungee.api.CommandSender;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.TextComponent;
@@ -19,9 +21,15 @@ import java.util.UUID;
 public class BungeeCommandSource implements CommandSource {
 
     private final CommandSender nativeSender;
+    private final TextRenderService<String> textRenderService;
 
     public BungeeCommandSource(CommandSender nativeSender) {
+        this(nativeSender, TextRenderService.legacy());
+    }
+
+    public BungeeCommandSource(CommandSender nativeSender, TextRenderService<String> textRenderService) {
         this.nativeSender = nativeSender;
+        this.textRenderService = textRenderService == null ? TextRenderService.legacy() : textRenderService;
     }
 
     @Override
@@ -55,7 +63,10 @@ public class BungeeCommandSource implements CommandSource {
 
     @Override
     public void sendMessage(String message) {
-        nativeSender.sendMessage(TextComponent.fromLegacyText(message));
+        Object nativeAudience = nativeSender instanceof ProxiedPlayer player ? player : null;
+        String rendered = textRenderService.render(
+                TextRenderRequest.withNativeAudience(message, nativeAudience));
+        nativeSender.sendMessage(TextComponent.fromLegacyText(rendered == null ? "" : rendered));
     }
 
     @Override
