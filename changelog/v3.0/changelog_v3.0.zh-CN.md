@@ -1,3 +1,19 @@
+## [3.0.1] - [2026.12.27]
+
+### 新特性
+- **统一文本渲染**：Velocity 与 BungeeCord 使用统一的文本渲染流程。
+- **可选的 MiniPlaceholders 支持**：在 Velocity 上使用 `chat-format-model: mini-message` 时启用。
+
+### 修复
+- **更新下载**：更新 jar 已存在时跳过重复下载。
+- **消息**：移除重复的消息键。
+
+### 改动
+- `check-update.auto-download` 默认值改为 `false`。
+- 清理远程平台与第三方 Hook 的日志输出。
+
+**完整更新日志**：https://github.com/Danburen/VeloChatX/compare/3.0.0...3.0.1
+
 ## [3.0.0] - [2026.12.23]
 
 **重大更新**

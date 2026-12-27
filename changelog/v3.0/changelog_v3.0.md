@@ -1,3 +1,19 @@
+## [3.0.1] - [2026.12.27]
+
+### Features
+- **Unified text rendering** across Velocity and BungeeCord.
+- **Optional MiniPlaceholders support** on Velocity (`chat-format-model: mini-message`).
+
+### Fixes
+- **Update download**: skip re-downloading when the update jar is already present.
+- **Messages**: removed a duplicate message key.
+
+### Changes
+- `check-update.auto-download` now defaults to `false`.
+- Logging cleanup for remote and third-party hooks.
+
+**Full Changelog**: https://github.com/Danburen/VeloChatX/compare/3.0.0...3.0.1
+
 ## [3.0.0] - [2026.12.23]
 
 **Major update**
