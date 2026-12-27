@@ -49,6 +49,8 @@ test {
 }
 
 processResources {
+    // The expanded version is not a file input, so register it to re-run when the project version changes.
+    inputs.property('version', project.version)
     filesMatching(['plugin.yml', 'bungee.yml']) {
         expand(version: project.version)
     }
