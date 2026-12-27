@@ -52,7 +52,7 @@ import org.slf4j.Logger;
         id = "velochatx",
         name = "VeloChatX",
         authors = "Danburen",
-        version = "3.0.0",
+        version = "3.0.1",
         description = "A modern real-time chat plugin for Minecraft Velocity/Bungeecord servers, built to be lightweight, fast, and extensible.",
         url = "https://github.com/Danburen/VeloChatX",
         dependencies = {
