@@ -109,8 +109,25 @@ abstract class VerifyConfigVersionsTask extends DefaultTask {
         } else {
             return
         }
+        List<String> sources = [remote]
+        def urlResult = runGit(projectRootDir, ['remote', 'get-url', remote], true)
+        if (urlResult.exit == 0) {
+            String fallback = httpsFallbackUrl((urlResult.out as String).trim())
+            if (fallback) {
+                sources << fallback
+            }
+        }
+        for (String source : sources) {
+            if (tryFetchTags(projectRootDir, source)) {
+                return
+            }
+        }
+        logger.info("Failed to fetch tags from ${remote}; comparing against local tags.")
+    }
+
+    protected boolean tryFetchTags(File projectRootDir, String source) {
         try {
-            ProcessBuilder builder = new ProcessBuilder(['git', 'fetch', remote, '--tags', '--quiet'])
+            ProcessBuilder builder = new ProcessBuilder(['git', 'fetch', source, '--tags', '--quiet'])
                     .directory(projectRootDir)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
@@ -118,15 +135,30 @@ abstract class VerifyConfigVersionsTask extends DefaultTask {
             Process process = builder.start()
             if (!process.waitFor(15, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
-                logger.info("Timed out fetching tags from ${remote}; comparing against local tags.")
-                return
+                return false
             }
-            if (process.exitValue() != 0) {
-                logger.info("Failed to fetch tags from ${remote}; comparing against local tags.")
-            }
+            return process.exitValue() == 0
         } catch (IOException e) {
-            logger.info("Failed to fetch tags from ${remote}; comparing against local tags: ${e.message}")
+            return false
         }
+    }
+
+    /**
+     * SSH remotes often lack credentials in local builds; retry tag fetching over HTTPS.
+     */
+    protected String httpsFallbackUrl(String url) {
+        if (!url) {
+            return null
+        }
+        def scp = url =~ /^git@([^:]+):(.+)$/
+        if (scp.matches()) {
+            return "https://${scp.group(1)}/${scp.group(2)}"
+        }
+        def ssh = url =~ /^ssh:\/\/git@([^\/]+)\/(.+)$/
+        if (ssh.matches()) {
+            return "https://${ssh.group(1)}/${ssh.group(2)}"
+        }
+        return null
     }
 
     protected List<File> collectConfigFiles(File resourcesRoot) {
