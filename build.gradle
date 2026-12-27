@@ -1,5 +1,5 @@
+import cn.nitrowater.velochatx.gradle.ValidatePluginVersionTask
 import cn.nitrowater.velochatx.gradle.VerifyConfigVersionsTask
-import groovy.json.JsonSlurper
 
 plugins {
     id 'java'
@@ -56,25 +56,14 @@ processResources {
     }
 }
 
-def validatePluginVersion = tasks.register('validatePluginVersion') {
+def validatePluginVersion = tasks.register('validatePluginVersion', ValidatePluginVersionTask) {
     group = 'verification'
-    description = 'Checks that the generated velocity-plugin.json matches the Gradle project version.'
-    dependsOn 'compileJava'
-    def expectedVersion = version.toString()
-    def descriptor = layout.buildDirectory.file('classes/java/main/velocity-plugin.json')
-    inputs.property('expectedVersion', expectedVersion)
-    inputs.file(descriptor)
-    doLast {
-        def file = descriptor.get().asFile
-        if (!file.exists()) {
-            throw new GradleException("Missing generated Velocity descriptor: ${file}")
-        }
-        def parsed = new JsonSlurper().parse(file, 'UTF-8')
-        if (parsed.version != expectedVersion) {
-            throw new GradleException(
-                    "velocity-plugin.json version '${parsed.version}' does not match Gradle project version '${expectedVersion}'")
-        }
-    }
+    description = 'Checks that the generated Velocity/BungeeCord descriptors match the Gradle project version.'
+    dependsOn 'compileJava', 'processResources'
+    expectedVersion.set(version.toString())
+    velocityDescriptor.set(layout.buildDirectory.file('classes/java/main/velocity-plugin.json'))
+    pluginYml.set(layout.buildDirectory.file('resources/main/plugin.yml'))
+    bungeeYml.set(layout.buildDirectory.file('resources/main/bungee.yml'))
 }
 
 def verifyConfigVersions = tasks.register('verifyConfigVersions', VerifyConfigVersionsTask) {
@@ -92,7 +81,7 @@ tasks.named('check') {
 }
 
 shadowJar {
-    dependsOn validatePluginVersion
+    dependsOn validatePluginVersion, verifyConfigVersions
     archiveClassifier.set('')
     mergeServiceFiles()
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
