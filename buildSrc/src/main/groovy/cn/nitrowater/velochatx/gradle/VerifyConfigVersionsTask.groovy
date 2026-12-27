@@ -15,6 +15,7 @@ import org.yaml.snakeyaml.Yaml
 import org.yaml.snakeyaml.constructor.SafeConstructor
 
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.TimeUnit
 
 abstract class VerifyConfigVersionsTask extends DefaultTask {
 
@@ -80,6 +81,7 @@ abstract class VerifyConfigVersionsTask extends DefaultTask {
         if (baseline) {
             return baseline
         }
+        fetchTagsIfPossible(projectRootDir)
         def tag = runGit(projectRootDir, ['describe', '--tags', '--abbrev=0', '--match', '[0-9]*'], true)
         if (tag.exit != 0 || (tag.out as String).trim().isEmpty()) {
             throw new GradleException(
@@ -87,6 +89,44 @@ abstract class VerifyConfigVersionsTask extends DefaultTask {
                     "(for example actions/checkout with fetch-depth: 0) or pass -PconfigBaselineRef=<ref>.")
         }
         return (tag.out as String).trim()
+    }
+
+    /**
+     * Fetch remote tags so a stale local clone does not silently compare against an older release.
+     * Network failures or missing remotes fall back to the local tags.
+     */
+    protected void fetchTagsIfPossible(File projectRootDir) {
+        def remotes = runGit(projectRootDir, ['remote'], true)
+        if (remotes.exit != 0) {
+            return
+        }
+        List<String> names = (remotes.out as String).readLines().collect { it.trim() }.findAll { !it.isEmpty() }
+        String remote
+        if (names.contains('origin')) {
+            remote = 'origin'
+        } else if (names.size() == 1) {
+            remote = names[0]
+        } else {
+            return
+        }
+        try {
+            ProcessBuilder builder = new ProcessBuilder(['git', 'fetch', remote, '--tags', '--quiet'])
+                    .directory(projectRootDir)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+            builder.environment().put('GIT_TERMINAL_PROMPT', '0')
+            Process process = builder.start()
+            if (!process.waitFor(15, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                logger.info("Timed out fetching tags from ${remote}; comparing against local tags.")
+                return
+            }
+            if (process.exitValue() != 0) {
+                logger.info("Failed to fetch tags from ${remote}; comparing against local tags.")
+            }
+        } catch (IOException e) {
+            logger.info("Failed to fetch tags from ${remote}; comparing against local tags: ${e.message}")
+        }
     }
 
     protected List<File> collectConfigFiles(File resourcesRoot) {

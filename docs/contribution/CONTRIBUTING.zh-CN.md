@@ -82,7 +82,7 @@ VeloChatX 需要 **Java 25**。
 
 插件 jar 会生成在 `build/libs/` 目录下。
 
-如果修改了出厂配置模板的语义内容（键、结构、类型或默认值），需要同时递增对应的 `config-version`；仅注释或格式变化无需递增。`./gradlew verifyConfigVersions` 会对比上一个发布 tag 检查这一点，`./gradlew build` 也会自动执行该检查。
+如果修改了出厂配置模板的语义内容（键、结构、类型或默认值），需要同时递增对应的 `config-version`；仅注释或格式变化无需递增。`./gradlew verifyConfigVersions` 会对比上一个发布 tag 检查这一点（会尽量从远程拉取最新 tag，失败时回退到本地 tag），`./gradlew build` 也会自动执行该检查。
 
 ## 分支命名
 

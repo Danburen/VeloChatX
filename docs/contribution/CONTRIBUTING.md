@@ -83,7 +83,7 @@ VeloChatX requires **Java 25**.
 
 The plugin jar is generated in `build/libs/`.
 
-When you change shipped config templates semantically (keys, structure, types, or defaults), also bump the matching `config-version`. Comment-only or formatting changes do not require a bump. `./gradlew verifyConfigVersions` checks this against the previous release tag and is also included in `./gradlew build`.
+When you change shipped config templates semantically (keys, structure, types, or defaults), also bump the matching `config-version`. Comment-only or formatting changes do not require a bump. `./gradlew verifyConfigVersions` checks this against the previous release tag (fetching tags from the remote when possible, falling back to local tags) and is also included in `./gradlew build`.
 
 ## Branch Naming
 
