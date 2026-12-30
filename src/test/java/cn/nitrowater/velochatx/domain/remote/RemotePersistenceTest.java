@@ -64,26 +64,26 @@ class RemotePersistenceTest {
         H2DataBase db = freshDatabase();
         try {
             RemoteEventQueue queue = new RemoteEventQueue(db);
-            queue.enqueue(result("cmd-1"));
-            queue.enqueue(result("cmd-2"));
+            queue.enqueue("cmd-1", result());
+            queue.enqueue("cmd-2", result());
 
             assertEquals(2, queue.count());
             List<RemoteEventQueue.QueuedResult> batch = queue.drain();
             assertEquals(2, batch.size());
-            assertEquals("cmd-1", batch.get(0).result().commandId());
-            assertEquals("OK", batch.get(0).result().result());
+            assertEquals("cmd-1", batch.get(0).commandId());
+            assertEquals("OK", batch.get(0).result().status());
 
             queue.delete(batch.get(0).id());
             assertEquals(1, queue.count());
-            assertEquals("cmd-2", queue.drain().get(0).result().commandId());
+            assertEquals("cmd-2", queue.drain().get(0).commandId());
 
             for (int i = 0; i < 5; i++) {
-                queue.enqueue(result("cmd-" + i));
+                queue.enqueue("cmd-" + i, result());
             }
             queue.trim(2);
             assertEquals(2, queue.count());
             assertEquals(List.of("cmd-3", "cmd-4"),
-                    queue.drain().stream().map(row -> row.result().commandId()).toList());
+                    queue.drain().stream().map(row -> row.commandId()).toList());
         } finally {
             db.close();
         }
@@ -142,8 +142,8 @@ class RemotePersistenceTest {
         }
     }
 
-    private static RemoteDto.CommandResultReq result(String commandId) {
-        return new RemoteDto.CommandResultReq(commandId, "OK", RemoteJson.object(), null);
+    private static RemoteDto.CommandResultReq result() {
+        return new RemoteDto.CommandResultReq("OK", null, RemoteJson.object());
     }
 
     private static H2DataBase freshDatabase() throws Exception {

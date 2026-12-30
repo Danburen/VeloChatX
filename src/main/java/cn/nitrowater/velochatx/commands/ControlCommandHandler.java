@@ -32,6 +32,7 @@ public class ControlCommandHandler implements CommandHandler {
             Stream.concat(CONFIG_FILES.stream(), Stream.of("all")).toList();
     private final ServiceFactory serviceFactory;
     private final CommandHelper helper;
+    private final AnnounceCommandHandler announceCommandHandler;
     private final BanCommandHandler banCommandHandler;
     private final RemoteCommandHandler remoteCommandHandler;
     private final StatusCommandHandler statusCommandHandler;
@@ -45,6 +46,11 @@ public class ControlCommandHandler implements CommandHandler {
     public ControlCommandHandler(ServiceFactory serviceFactory) {
         this.serviceFactory = serviceFactory;
         this.helper = serviceFactory.getCommandHelper();
+        this.announceCommandHandler = new AnnounceCommandHandler(
+                serviceFactory.getBroadcastService(),
+                serviceFactory.getServerService(),
+                serviceFactory.getChannelService(),
+                helper);
         this.banCommandHandler = new BanCommandHandler(
                 serviceFactory.getPlayerService(), helper,
                 serviceFactory.getPlayerActionService(),
@@ -85,6 +91,7 @@ public class ControlCommandHandler implements CommandHandler {
         root.child(child("show-channel-info", CommandNode.Access.ADMIN, false));
         root.child(child("status", CommandNode.Access.ADMIN, false));
         root.child(child("remote", CommandNode.Access.ADMIN, false));
+        root.child(child("announce", CommandNode.Access.ADMIN, false));
         root.child(child("ban", CommandNode.Access.ADMIN, false));
         root.child(child("unban", CommandNode.Access.ADMIN, false));
         root.child(child("placeholder", CommandNode.Access.ADMIN, true));
@@ -139,6 +146,7 @@ public class ControlCommandHandler implements CommandHandler {
                 case "placeholder" -> VeloChatXSystemMessage.PLACEHOLDER_COMMAND_FORMAT;
                 case "config" -> VeloChatXSystemMessage.CONFIG_COMMAND_FORMAT;
                 case "reload" -> VeloChatXSystemMessage.RELOAD_COMMAND_FORMAT;
+                case "announce" -> VeloChatXSystemMessage.ANNOUNCE_COMMAND_FORMAT;
                 case "ban" -> VeloChatXSystemMessage.BAN_COMMAND_FORMAT;
                 case "unban" -> VeloChatXSystemMessage.UNBAN_COMMAND_FORMAT;
                 case "on" -> VeloChatXSystemMessage.ON_COMMAND_FORMAT;
@@ -192,8 +200,8 @@ public class ControlCommandHandler implements CommandHandler {
             return true;
         }
         String subCommand = args[0].toLowerCase();
-// `placeholder` takes a free-form string (no token cap); `config migration` needs four tokens.
-        boolean freeForm = "placeholder".equals(subCommand);
+// `placeholder` and `announce` take a free-form tail (no token cap); `config migration` needs four tokens.
+        boolean freeForm = "placeholder".equals(subCommand) || "announce".equals(subCommand);
         int maxArgs = "config".equals(subCommand) ? 4 : 3;
         if (!freeForm && args.length > maxArgs) {
             helper.sendError(source, VeloChatXCustomMessage.INCORRECT_COMMAND_ARGUMENTS);
@@ -250,6 +258,9 @@ public class ControlCommandHandler implements CommandHandler {
             case "remote" -> {
                 return remoteCommandHandler.execute(source, args);
             }
+            case "announce" -> {
+                return announceCommandHandler.execute(source, args);
+            }
             case "ban", "unban" -> {
                 return banCommandHandler.execute(source, args);
             }
@@ -298,6 +309,12 @@ public class ControlCommandHandler implements CommandHandler {
                 }
                 default -> List.of();
             };
+        }
+        // /<cmd> announce [all|server <id>|channel <name>] <message...>
+        CommandNode announceNode = root.getChild("announce");
+        if (subCommand.equals("announce")
+                && announceNode != null && source.hasAnyPermission(announceNode.getPermissions())) {
+            return announceCommandHandler.tabComplete(source, args);
         }
         // /<cmd> remote <set <key>|status|connect|disconnect>
         CommandNode remoteNode = root.getChild("remote");

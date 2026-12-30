@@ -1,18 +1,21 @@
 # 【自2.0.0更新启用】
 # 此文件的版本，通常不需要改变，检测更新需要用到
-config-version: 2.1.1
+config-version: 2.1.2
 # 广播顺序是否打乱
 random: true
 # 每次广播的间隔(秒)
 # 如果是大型服务器，请将此间隔适当延长，避免占用过多的服务器资源。
 interval: 120
+# 公告（主动推送）前缀：仅 /velochatx announce 与远程 announce 使用；与定时广播前缀互不影响
+announcement:
+  prefix: "§7[§b公告§7]§r §8:§r"
 # 全局定时广播，对所有服务器都生效
 # 【请注意】
 # 1. 当全局广播被启用的时候 message-list 也就是 广播内容 会合并(全局广播的在最上面)
 # 2. 区服广播的 广播前缀(prefix) 的优先级最高(覆盖掉全局广播)
 global:
   enable: true
-  # 显示广播的前缀
+  # 定时广播基础前缀；分区广播未设置 prefix 时沿用此前缀（留空则不加前缀）
   prefix: "§7[§b服务器娘§7]§r §8:§r"
   # 广播欢迎消息(会覆盖区服广播的配置如果global被启用)
   message-list:
@@ -42,9 +45,10 @@ locale:
     # server-list 对应 (插件 config 以及velocity -> Velocity.toml server中对应的服务器id)
     # channel-list 对应 config.yml 中的 channel-list
     # 子服的广播会选择合并掉全局广播(全局广播必须被应用也就是 enable = true才会生效)
+    # prefix 留空沿用 global.prefix；需要不同前缀时可覆盖
     example:
       enable: true
-      prefix: "[§a服务器娘§r] §8:§r"
+      prefix: ""
       message-list:
         - "服务器正在§a搭建§r中，更多精彩内容即将呈现。"
         - "§6欢迎§r加入服务器官方群"
@@ -56,7 +60,7 @@ locale:
         -
     example2:
       enable: false
-      prefix: "[§a服务器娘§r] §8:§r"
+      prefix: ""
       message-list:
         - "服务器正在§a搭建§r中，更多精彩内容即将呈现。"
         - "§6欢迎§r加入服务器官方群"
@@ -68,10 +72,6 @@ locale:
         - minigames
       server-list:
         -
-
-#################################
-# 以下是关于玩家行为触发的广播消息配置 #
-################################
 
 # 玩家加入代理服（群组服）的时候广播消息
 welcome-broadcast:

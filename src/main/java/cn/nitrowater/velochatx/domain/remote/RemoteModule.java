@@ -1,11 +1,13 @@
 package cn.nitrowater.velochatx.domain.remote;
 
+import cn.nitrowater.velochatx.domain.broadcast.BroadcastService;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialRepository;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialServiceImpl;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteSecretCodec;
 import cn.nitrowater.velochatx.domain.remote.queue.RemoteEventQueue;
-import cn.nitrowater.velochatx.domain.remote.rpc.RemoteStatusService;
+import cn.nitrowater.velochatx.domain.remote.rpc.handler.RemoteAnnounceService;
+import cn.nitrowater.velochatx.domain.remote.rpc.handler.RemoteStatusService;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
 import cn.nitrowater.velochatx.domain.remote.transport.JdkRemoteTransport;
 import cn.nitrowater.velochatx.domain.shared.Initializable;
@@ -29,8 +31,9 @@ import java.util.function.IntSupplier;
  * Owns the wiring of {@code config.yml}'s {@code remote} section, the AES-GCM credential codec
  * and repository, the persistent result outbox, the HTTP/SSE command channel, and the
  * {@link RemoteClient}. Remote registers the instance with NitroWater (identity and heartbeat)
- * and exposes only a minimal read-only {@code status} snapshot (online player count and
- * versions). Keeping this here means the plugin composition root only has to call
+ * and exposes explicit capabilities: a minimal read-only {@code status} snapshot (online player
+ * count and versions) and an {@code announce} action that delivers through the shared
+ * broadcast service. Keeping this here means the plugin composition root only has to call
  * {@code init()/start()/stop()/close()} on one module instead of knowing every remote
  * collaborator.
  * </p>
@@ -51,6 +54,7 @@ public final class RemoteModule implements Initializable, Startable, AutoCloseab
     private final Config mainConfig;
     private final LoggerService loggerService;
     private final IntSupplier onlinePlayerCount;
+    private final BroadcastService broadcastService;
     private final Function<VeloChatXSystemMessage, String> messageRenderer;
     private final String pluginVersion;
     private final String proxyVersion;
@@ -63,6 +67,7 @@ public final class RemoteModule implements Initializable, Startable, AutoCloseab
                         Config mainConfig,
                         LoggerService loggerService,
                         IntSupplier onlinePlayerCount,
+                        BroadcastService broadcastService,
                         Function<VeloChatXSystemMessage, String> messageRenderer,
                         String pluginVersion,
                         String proxyVersion) {
@@ -71,6 +76,7 @@ public final class RemoteModule implements Initializable, Startable, AutoCloseab
         this.mainConfig = mainConfig;
         this.loggerService = loggerService;
         this.onlinePlayerCount = onlinePlayerCount;
+        this.broadcastService = broadcastService;
         this.messageRenderer = messageRenderer;
         this.pluginVersion = pluginVersion;
         this.proxyVersion = proxyVersion;
@@ -78,7 +84,7 @@ public final class RemoteModule implements Initializable, Startable, AutoCloseab
 
     /**
      * Test seam with already-initialized collaborators; production wiring goes through
-     * {@link #RemoteModule(Database, File, Config, LoggerService, IntSupplier, Function, String, String)}
+     * {@link #RemoteModule(Database, File, Config, LoggerService, IntSupplier, BroadcastService, Function, String, String)}
      * and {@link #init()}.
      */
     RemoteModule(Database database,
@@ -86,13 +92,14 @@ public final class RemoteModule implements Initializable, Startable, AutoCloseab
                  Config mainConfig,
                  LoggerService loggerService,
                  IntSupplier onlinePlayerCount,
+                 BroadcastService broadcastService,
                  Function<VeloChatXSystemMessage, String> messageRenderer,
                  String pluginVersion,
                  String proxyVersion,
                  RemoteCredentialServiceImpl credentialService,
                  RemoteClient client) {
         this(database, dataFolder, mainConfig, loggerService, onlinePlayerCount,
-                messageRenderer, pluginVersion, proxyVersion);
+                broadcastService, messageRenderer, pluginVersion, proxyVersion);
         this.credentialService = credentialService;
         this.client = client;
     }
@@ -105,9 +112,9 @@ public final class RemoteModule implements Initializable, Startable, AutoCloseab
         credentials.init();
         this.credentialService = credentials;
 
-        // Read-only status for the NitroWater instance card; future AI config adds more capabilities.
-        RpcRegistry rpcRegistry = new RpcRegistry(new RemoteStatusService(
-                onlinePlayerCount, pluginVersion, proxyVersion));
+        RpcRegistry rpcRegistry = new RpcRegistry(
+                new RemoteStatusService(onlinePlayerCount, pluginVersion, proxyVersion),
+                new RemoteAnnounceService(broadcastService));
 
         this.client = new RemoteClient(
                 credentialService,

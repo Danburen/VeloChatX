@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 /**
  * Implementation of {@link BroadcastService}.
@@ -230,6 +231,9 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
     @Override
     public String getPrefix(String serverName) {
         List<BroadcastModel> broadcasts = serverBroadcasts.getOrDefault(serverName, List.of());
+        if (broadcasts.isEmpty()) {
+            return "";
+        }
 // Locale broadcasts follow global, so the last non-empty prefix wins (locale overrides global).
         for (int i = broadcasts.size() - 1; i >= 0; i--) {
             String prefix = broadcasts.get(i).getPrefix();
@@ -237,12 +241,72 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
                 return prefix;
             }
         }
-        return "";
+        String globalPrefix = broadcastConfig == null
+                ? null
+                : broadcastConfig.get(BroadcastConfigKey.GLOBAL_PREFIX);
+        return globalPrefix == null ? "" : globalPrefix;
     }
 
     @Override
     public int getMessageCount(String serverName) {
         return getMessages(serverName).size();
+    }
+
+    @Override
+    public AnnouncementResult announce(AnnouncementRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("announcement request is required");
+        }
+        List<UServer> servers = resolveAnnouncementServers(request.scope(), request.target());
+        String text = announcementPrefix() + request.message();
+        deliver(request.scope(), servers,
+                announcementRenderRequest(text, null),
+                server -> announcementRenderRequest(text, server.getName()));
+        return new AnnouncementResult(request.scope(), request.target(), servers.size());
+    }
+
+    private String announcementPrefix() {
+        Config config = broadcastConfig;
+        if (config == null) {
+            return "";
+        }
+        String prefix = config.get(BroadcastConfigKey.ANNOUNCEMENT_PREFIX);
+        return prefix == null ? "" : prefix;
+    }
+
+    private List<UServer> resolveAnnouncementServers(AnnouncementScope scope, String target) {
+        return switch (scope) {
+            case ALL -> serverService.getAllServers();
+            case SERVER -> serverService.getServer(target)
+                    .map(List::of)
+                    .orElseThrow(() -> new IllegalArgumentException("unknown server: " + target));
+            case CHANNEL -> channelService.getChannel(target)
+                    .map(Channel::getServers)
+                    .orElseThrow(() -> new IllegalArgumentException("unknown channel: " + target));
+        };
+    }
+
+    private static TextRenderRequest announcementRenderRequest(String text, String serverName) {
+        PlaceholderContext context = PlaceholderContext.builder()
+                .serverName(serverName)
+                .build();
+        return TextRenderRequest.of(text, null, context, null);
+    }
+
+    /**
+     * Shared delivery core: {@code all} broadcasts once proxy-wide, while scoped delivery sends
+     * to each resolved backend server with its own render request.
+     */
+    private int deliver(AnnouncementScope scope, List<UServer> servers,
+                        TextRenderRequest allRequest, Function<UServer, TextRenderRequest> serverRequest) {
+        if (scope == AnnouncementScope.ALL) {
+            actionService.broadcastToAll(allRequest);
+            return servers.size();
+        }
+        for (UServer server : servers) {
+            actionService.broadcastToServer(server, serverRequest.apply(server));
+        }
+        return servers.size();
     }
 
     @Override
@@ -340,21 +404,16 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
      *                         channel containing that server
      */
     private void broadcastByScope(TextRenderRequest request, String scope, String targetServerName) {
-        switch (scope) {
-            case "proxy":
-                actionService.broadcastToAll(request);
-                break;
-            case "channel":
-                channelService.getChannelForServer(targetServerName)
-                        .ifPresent(channel -> channel.getServers().forEach(server ->
-                                actionService.broadcastToServer(server, request)));
-                break;
-            case "server":
-            default:
-                // Broadcast to the target server only (join destination / leave origin)
-                serverService.getServer(targetServerName)
-                        .ifPresent(server -> actionService.broadcastToServer(server, request));
-                break;
+        String normalized = scope == null ? "" : scope.toLowerCase(Locale.ROOT);
+        switch (normalized) {
+            case "proxy", "all" -> deliver(AnnouncementScope.ALL, List.of(),
+                    request, server -> request);
+            case "channel" -> channelService.getChannelForServer(targetServerName)
+                    .ifPresent(channel -> deliver(AnnouncementScope.CHANNEL,
+                            channel.getServers(), request, server -> request));
+            default -> serverService.getServer(targetServerName)
+                    .ifPresent(server -> deliver(AnnouncementScope.SERVER,
+                            List.of(server), request, target -> request));
         }
     }
 
@@ -469,9 +528,10 @@ public class BroadcastServiceImpl implements BroadcastService, Initializable, St
 
                         String prefix = getPrefix(serverName);
                         String message = messages.get((int) (Math.random() * messages.size()));
-                        PlaceholderContext context = PlaceholderContext.builder().serverName(serverName).build();
-                        actionService.broadcastToServer(server,
-                                TextRenderRequest.of(prefix + message, null, context, null));
+                        String text = prefix + message;
+                        deliver(AnnouncementScope.SERVER, List.of(server),
+                                announcementRenderRequest(text, serverName),
+                                target -> announcementRenderRequest(text, target.getName()));
                     });
                 },
                 interval,

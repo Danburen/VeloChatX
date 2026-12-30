@@ -1,7 +1,7 @@
 # Admin messages (not recommended to modify)
 # These messages are for admin/console only, not visible to regular players
 # Version of this file, generally does not need to be changed, used for update checks
-config-version: 2.1.2
+config-version: 2.1.3
 
 # First-launch guide (printed once)
 first-launch-title: "§6First launch: complete the setup using the docs below, then restart the proxy:§r"
@@ -28,6 +28,11 @@ mention-command-format-message: "§6/mention <PlayerName>§r - §4Display a ment
 msg-command-format-message: "§6/vcmsg <PlayerName> [MessageText]§r - §4Send a private message to a specific player. §r"
 config-command-format-message: "§6/velochatx config <reload|update|diff> [name/all]§r - §4Reload / add missing keys / show differences§r"
 reload-command-format-message: "§6/velochatx reload§r - §4Reload all config files and reschedule timed tasks§r"
+announce-command-format-message: "§6/velochatx announce [all|server <id>|channel <name>] <message...>§r - §4Send an immediate proxy announcement (defaults to all)§r"
+announce-success-message: "§aAnnouncement sent (scope: %s, %d server(s)).§r"
+announce-unknown-server-message: "§cUnknown server: %s§r"
+announce-unknown-channel-message: "§cUnknown channel: %s§r"
+announce-failure-message: "§cFailed to send announcement: %s§r"
 help-command-format-message: "§6/velochatx help§r - §4Shows all help for VeloChatX (vcx/chatx/vc)§r"
 on-command-format-message: "§6/velochatx on§r - §4Enable cross-server chat support for you. §r"
 off-command-format-message: "§6/velochatx off§r - §4Disable cross-server chat support for you. §r"

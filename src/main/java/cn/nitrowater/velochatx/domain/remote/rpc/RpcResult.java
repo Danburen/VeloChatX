@@ -6,22 +6,23 @@ import com.google.gson.JsonObject;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Result of one explicit RPC call. Fields mirror N's {@code InstanceCommandResultReq}.
+ * Result of one explicit RPC call. {@link #status()} maps to the wire {@code status},
+ * {@link #error()} to the wire {@code message}, and {@link #data()} to the wire {@code data}.
  */
-public record RpcOutcome(String result, JsonObject data, String error) {
+public record RpcResult(String status, JsonObject data, String error) {
 
     private static final int MAX_ERROR_BYTES = 512;
 
-    public static RpcOutcome ok(JsonObject data) {
-        return new RpcOutcome("OK", data == null ? RemoteJson.object() : data, null);
+    public static RpcResult ok(JsonObject data) {
+        return new RpcResult("OK", data == null ? RemoteJson.object() : data, null);
     }
 
-    public static RpcOutcome error(String message) {
-        return new RpcOutcome("ERROR", RemoteJson.object(), trim(message));
+    public static RpcResult error(String message) {
+        return new RpcResult("ERROR", RemoteJson.object(), trim(message));
     }
 
-    public static RpcOutcome timeout() {
-        return new RpcOutcome("TIMEOUT", RemoteJson.object(), "execution timed out");
+    public static RpcResult timeout() {
+        return new RpcResult("TIMEOUT", RemoteJson.object(), "execution timed out");
     }
 
     private static String trim(String message) {

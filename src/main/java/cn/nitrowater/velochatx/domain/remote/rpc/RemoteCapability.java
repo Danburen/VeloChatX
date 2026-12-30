@@ -8,14 +8,16 @@ import java.util.stream.Collectors;
 /**
  * Explicit remote RPC capabilities.
  * <p>
- * Remote acts as the NitroWater platform entry. The only exposed method is the read-only
- * {@code status} snapshot used by the instance card; future AI-assisted configuration will add
- * explicit capabilities here rather than a generic command endpoint.
+ * Remote acts as the NitroWater platform entry. It exposes the read-only {@code status}
+ * snapshot used by the instance card and the explicit {@code announce} action for immediate
+ * announcements. Future capabilities are added here rather than through a generic command
+ * endpoint.
  * </p>
  */
 public enum RemoteCapability {
 
-    STATUS("status");
+    STATUS("status"),
+    ANNOUNCE("announce");
 
     private final String method;
 

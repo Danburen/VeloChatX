@@ -21,6 +21,9 @@ public final class RemoteDto {
                                long issuedAt) {
     }
 
-    public record CommandResultReq(String commandId, String result, JsonObject data, String error) {
+    /**
+     * Body for {@code POST /commands/{commandId}/result}; the command id travels in the path.
+     */
+    public record CommandResultReq(String status, String message, JsonObject data) {
     }
 }

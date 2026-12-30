@@ -1,9 +1,12 @@
-package cn.nitrowater.velochatx.domain.remote.rpc;
+package cn.nitrowater.velochatx.domain.remote.rpc.handler;
 
 import cn.nitrowater.velochatx.domain.remote.RemoteClient;
 import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
+import cn.nitrowater.velochatx.domain.remote.rpc.RpcHandler;
 import com.google.gson.JsonObject;
 
+import java.util.List;
 import java.util.function.IntSupplier;
 
 /**
@@ -11,7 +14,7 @@ import java.util.function.IntSupplier;
  * version fields. The instance identity, display name and start time already travel in the
  * heartbeat; everything else the old monitor exposed is intentionally gone.
  */
-public final class RemoteStatusService implements RpcRegistry.Handler {
+public final class RemoteStatusService implements RpcHandler {
 
     private final IntSupplier onlinePlayerCount;
     private final String pluginVersion;
@@ -24,9 +27,14 @@ public final class RemoteStatusService implements RpcRegistry.Handler {
     }
 
     @Override
-    public JsonObject execute(String method, JsonObject params) {
-        if (!RemoteCapability.STATUS.method().equals(method)) {
-            throw new IllegalArgumentException("Unsupported RPC method: " + method);
+    public List<RemoteCapability> getSupportedCapabilities() {
+        return List.of(RemoteCapability.STATUS);
+    }
+
+    @Override
+    public JsonObject execute(RemoteCapability capability, JsonObject params) {
+        if (capability != RemoteCapability.STATUS) {
+            throw new IllegalArgumentException("Unsupported RPC capability: " + capability);
         }
         JsonObject data = RemoteJson.object();
         data.addProperty("state", "RUNNING");

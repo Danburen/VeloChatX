@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -275,6 +276,99 @@ class BroadcastServiceImplTest {
         service.broadcastProxyJoin(TestPlayers.online(proxy, "Alice", "lobby"));
 
         assertTrue(sender.allBroadcasts.isEmpty());
+    }
+
+    @Test
+    void announcementsUseConfiguredPrefixAndResolveScopes() {
+        BroadcastServiceImpl service = service(TestConfigs.config(
+                "global.enable", false,
+                "locale.enable", false,
+                "announcement.prefix", "[A] "));
+
+        AnnouncementResult all = service.announce(new AnnouncementRequest("Hello", null, null));
+        assertEquals(AnnouncementScope.ALL, all.scope());
+        assertEquals(3, all.serverCount());
+        assertEquals(List.of("[A] Hello"), sender.allBroadcasts);
+
+        AnnouncementResult server = service.announce(
+                new AnnouncementRequest("Hi {server}", AnnouncementScope.SERVER, "lobby"));
+        assertEquals(1, server.serverCount());
+        assertEquals(List.of("[A] Hi lobby"), sender.serverBroadcastTexts("lobby"));
+
+        AnnouncementResult channel = service.announce(
+                new AnnouncementRequest("Channel {server}", AnnouncementScope.CHANNEL, "login"));
+        assertEquals(2, channel.serverCount());
+        assertEquals(List.of("[A] Hi lobby", "[A] Channel lobby"),
+                sender.serverBroadcastTexts("lobby"));
+        assertEquals(List.of("[A] Channel server1"), sender.serverBroadcastTexts("server1"));
+        assertTrue(sender.serverBroadcastTexts("server2").isEmpty());
+    }
+
+    @Test
+    void announcementTargetsAreValidated() {
+        BroadcastServiceImpl service = service(TestConfigs.config(
+                "global.enable", false, "locale.enable", false));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                service.announce(new AnnouncementRequest("x", AnnouncementScope.SERVER, "ghost")));
+        assertThrows(IllegalArgumentException.class, () ->
+                service.announce(new AnnouncementRequest("x", AnnouncementScope.CHANNEL, "missing")));
+        assertThrows(IllegalArgumentException.class, () ->
+                new AnnouncementRequest("  ", AnnouncementScope.ALL, null));
+        assertTrue(sender.allBroadcasts.isEmpty());
+        assertTrue(sender.serverBroadcasts.isEmpty());
+    }
+
+    @Test
+    void scheduledBroadcastDoesNotFallBackToAnnouncementPrefix() {
+        BroadcastServiceImpl service = service(globalOnly(
+                "interval", 10L,
+                "announcement.prefix", "[A] ",
+                "global.prefix", "",
+                "global.message-list", List.of("M")));
+
+        assertEquals("", service.getPrefix("lobby"));
+        service.start();
+        scheduler.lastTask().run();
+
+        assertEquals(3, sender.serverBroadcasts.stream()
+                .filter(broadcast -> broadcast.message().equals("M"))
+                .count());
+        service.stop();
+    }
+
+    @Test
+    void localeBroadcastReusesGlobalPrefixWhenItsPrefixIsEmpty() {
+        BroadcastServiceImpl service = service(TestConfigs.config(
+                "global.enable", true,
+                "global.prefix", "[G]",
+                "locale.enable", true,
+                "locale.broadcast-list", Map.of("loginBct", Map.of(
+                        "enable", true,
+                        "prefix", "",
+                        "message-list", List.of("L"),
+                        "channel-list", List.of("login")))));
+
+        assertEquals("[G]", service.getPrefix("lobby"));
+        assertEquals("[G]", service.getPrefix("server1"));
+        assertEquals("[G]", service.getPrefix("server2"));
+    }
+
+    @Test
+    void localeBroadcastReusesGlobalPrefixEvenWhenGlobalBroadcastIsDisabled() {
+        BroadcastServiceImpl service = service(TestConfigs.config(
+                "global.enable", false,
+                "global.prefix", "[G]",
+                "locale.enable", true,
+                "locale.broadcast-list", Map.of("loginBct", Map.of(
+                        "enable", true,
+                        "prefix", "",
+                        "message-list", List.of("L"),
+                        "channel-list", List.of("login")))));
+
+        assertEquals("[G]", service.getPrefix("lobby"));
+        assertEquals("[G]", service.getPrefix("server1"));
+        assertEquals("", service.getPrefix("server2"));
     }
 
     @Test

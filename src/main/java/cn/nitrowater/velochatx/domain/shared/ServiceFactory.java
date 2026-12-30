@@ -187,6 +187,7 @@ public class ServiceFactory {
                 mainConfig,
                 loggerService,
                 () -> wProxyServer.getAllOnlinePlayers().size(),
+                broadcastService,
                 template -> kernel.getMessageService().getMessage(template, kernel.getLocale().getLanguage()),
                 pluginVersion,
                 proxyVersion

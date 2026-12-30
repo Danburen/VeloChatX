@@ -1,18 +1,21 @@
 # 【Enabled since version 2.0.0】
 # Version of this file, generally does not need to be changed, used for update checks
-config-version: 2.1.1
+config-version: 2.1.2
 # Whether to shuffle the broadcast order
 random: true
 # Interval between each broadcast (in seconds)
 # If it's a large server, please appropriately increase this interval to avoid consuming too many server resources.
 interval: 120
+# Announcement prefix (active push): used only by /velochatx announce and remote announce; independent of scheduled broadcast prefixes
+announcement:
+  prefix: "§7[§bAnnouncement§7]§r §8:§r"
 # Global scheduled broadcast, applies to all servers
 # 【Please note】
 # 1. When global broadcasts are enabled, the message-list for broadcasts will be merged (global broadcasts will appear at the top)
 # 2. The broadcast prefix of sub-server broadcasts (prefix) has the highest priority (overrides global broadcasts)
 global:
   enable: true
-  # Prefix for the broadcast
+  # Base prefix for scheduled broadcasts; locale broadcasts without their own prefix inherit it (empty means no prefix)
   prefix: "§7[§bServerBot§7]§r §8:§r"
   # Broadcast messages
   message-list:
@@ -36,6 +39,7 @@ global:
 #     i. Prefix will only inherit the last broadcast's prefix
 #     ii. Identical messages in different broadcasts will be merged, repeating messages will not increase their occurrence
 # 4. If the same sub-server broadcast name appears multiple times, only the first read broadcast will be used
+# leave the local 'prefix' empty will inherit global.prefix; set a value to override
 locale:
   enable: true
   broadcast-list:
@@ -43,7 +47,7 @@ locale:
     # channel-list corresponds to config.yml channel-list
     example:
       enable: true
-      prefix: "[§aServerBot§r] §8:§r"
+      prefix: ""
       message-list:
         - "The server is currently §aunder construction§r, more exciting content will be available soon."
         - "§6Welcome§r to the server official group!"
@@ -55,7 +59,7 @@ locale:
         -
     example2:
       enable: false
-      prefix: "[§aServerBot§r] §8:§r"
+      prefix: ""
       message-list:
         - "The server is currently §aunder construction§r, more exciting content will be available soon."
         - "§6Welcome§r to the server official group!"
@@ -67,10 +71,6 @@ locale:
         - minigames
       server-list:
         -
-
-#################################
-# Player-action triggered broadcasts below #
-#################################
 
 # Broadcast message when a player joins the proxy server (group server)
 welcome-broadcast:

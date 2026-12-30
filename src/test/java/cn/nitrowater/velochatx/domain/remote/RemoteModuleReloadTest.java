@@ -2,7 +2,6 @@ package cn.nitrowater.velochatx.domain.remote;
 
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialServiceImpl;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteSecretCodec;
-import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
 import cn.nitrowater.waterapi.domain.kernel.application.KernelConfigUpdateEvent;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 import cn.nitrowater.waterapi.domain.shared.config.FileConfigData;
@@ -41,7 +40,7 @@ class RemoteModuleReloadTest {
                                        RemoteClient client,
                                        RemoteTestSupport.FakeLogger logger) {
         return new RemoteModule(
-                null, null, null, logger, () -> 0, template -> template.getKey(),
+                null, null, null, logger, () -> 0, null, template -> template.getKey(),
                 "2.1.1", "3.4.0", credentials, client);
     }
 
@@ -51,7 +50,7 @@ class RemoteModuleReloadTest {
                 credentials,
                 new RemoteTestSupport.FakeTransport(),
                 new RemoteTestSupport.FakeOutbox(),
-                new RpcRegistry((method, params) -> RemoteJson.object()),
+                RemoteTestSupport.okRpcRegistry(),
                 logger,
                 "2.1.1", "3.4.0",
                 template -> template.getKey() + " (%s)",

@@ -24,6 +24,10 @@ public enum BroadcastConfigKey implements ConfigKey {
      * Broadcast interval in seconds
      */
     INTERVAL("interval", 120L),
+    /**
+     * Announcement prefix used only by immediate announcements.
+     */
+    ANNOUNCEMENT_PREFIX("announcement.prefix", "§7[§b公告§7]§r §8:§r"),
 
     // Global broadcast
     /**
@@ -31,7 +35,7 @@ public enum BroadcastConfigKey implements ConfigKey {
      */
     GLOBAL_ENABLED("global.enable", true),
     /**
-     * Global broadcast prefix
+     * Broadcast base prefix; empty means locale broadcasts without their own prefix get no prefix.
      */
     GLOBAL_PREFIX("global.prefix", "§7[§b服务器娘§7]§r §8:§r"),
     /**

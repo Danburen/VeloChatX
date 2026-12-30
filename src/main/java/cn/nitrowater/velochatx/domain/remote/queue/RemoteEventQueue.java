@@ -15,48 +15,52 @@ import java.util.Optional;
  * Durable outbox for command results. Rows are written before any network attempt so a plugin
  * restart cannot lose a result, and removed only after N acknowledges it.
  */
-public final class RemoteEventQueue extends BaseMapper<RemoteDto.CommandResultReq, Long>
+public final class RemoteEventQueue extends BaseMapper<RemoteEventQueue.StoredResult, Long>
         implements RemoteResultOutbox {
 
     private static final int DRAIN_BATCH = 50;
+
+    /**
+     * Persisted row shape: the wire body plus the command id kept outside the body.
+     */
+    public record StoredResult(String commandId, String status, String message, JsonObject data) {
+    }
 
     public RemoteEventQueue(Database database) {
         super(database);
     }
 
-    private static QueuedResult parse(long id, String payload) {
+    private static StoredResult parseStored(String payload) {
         JsonObject json = RemoteJson.parseObject(payload);
-        return new QueuedResult(id, new RemoteDto.CommandResultReq(
+        return new StoredResult(
                 RemoteJson.string(json, "commandId", ""),
-                RemoteJson.string(json, "result", "ERROR"),
+                RemoteJson.string(json, "status", "ERROR"),
+                json.has("message") && !json.get("message").isJsonNull()
+                        ? RemoteJson.string(json, "message", null) : null,
                 json.has("data") && json.get("data").isJsonObject()
-                        ? json.getAsJsonObject("data") : RemoteJson.object(),
-                json.has("error") && !json.get("error").isJsonNull()
-                        ? RemoteJson.string(json, "error", null) : null));
+                        ? json.getAsJsonObject("data") : RemoteJson.object());
     }
 
     @Override
-    public void enqueue(RemoteDto.CommandResultReq result) {
-        insert(result);
+    public void enqueue(String commandId, RemoteDto.CommandResultReq result) {
+        insert(new StoredResult(commandId, result.status(), result.message(), result.data()));
     }
 
     @Override
-    public Optional<RemoteDto.CommandResultReq> findById(Long id) {
+    public Optional<StoredResult> findById(Long id) {
         return executeQuery("SELECT id, payload FROM remote_event_queue WHERE id = ?", new Object[]{id},
-                rs -> rs.next()
-                        ? Optional.of(parse(rs.getLong("id"), rs.getString("payload")).result())
-                        : Optional.empty());
+                rs -> rs.next() ? Optional.of(parseStored(rs.getString("payload"))) : Optional.empty());
     }
 
     @Override
-    public int insert(RemoteDto.CommandResultReq entity) {
+    public int insert(StoredResult entity) {
         executeUpdate("INSERT INTO remote_event_queue (payload, created_at) VALUES (?, ?)",
                 new Object[]{RemoteJson.write(entity), Instant.now()});
         return 1;
     }
 
     @Override
-    public int update(RemoteDto.CommandResultReq entity) {
+    public int update(StoredResult entity) {
         return 0; // outbox rows are immutable; delete + insert instead
     }
 
@@ -74,7 +78,10 @@ public final class RemoteEventQueue extends BaseMapper<RemoteDto.CommandResultRe
                 new Object[0], rs -> {
                     List<QueuedResult> results = new ArrayList<>();
                     while (rs.next()) {
-                        results.add(parse(rs.getLong("id"), rs.getString("payload")));
+                        StoredResult stored = parseStored(rs.getString("payload"));
+                        results.add(new QueuedResult(rs.getLong("id"), stored.commandId(),
+                                new RemoteDto.CommandResultReq(
+                                        stored.status(), stored.message(), stored.data())));
                     }
                     return results;
                 });

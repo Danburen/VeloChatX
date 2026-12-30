@@ -9,7 +9,7 @@ import java.util.List;
  */
 public interface RemoteResultOutbox {
 
-    void enqueue(RemoteDto.CommandResultReq result);
+    void enqueue(String commandId, RemoteDto.CommandResultReq result);
 
     List<QueuedResult> drain();
 
@@ -19,6 +19,6 @@ public interface RemoteResultOutbox {
 
     void trim(int limit);
 
-    record QueuedResult(long id, RemoteDto.CommandResultReq result) {
+    record QueuedResult(long id, String commandId, RemoteDto.CommandResultReq result) {
     }
 }

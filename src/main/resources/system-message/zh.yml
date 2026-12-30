@@ -1,7 +1,7 @@
 # 管理员消息（不建议修改）
 # 以下消息仅供管理员/控制台查看，普通玩家不可见
 # 此文件的版本，通常不需要改变，检测更新需要用到
-config-version: 2.1.2
+config-version: 2.1.3
 
 # 首次启动提示（只输出一次）
 first-launch-title: "§6首次启动，请参考配置文档完成配置，配置后请重启服务器：§r"
@@ -28,6 +28,11 @@ mention-command-format-message: "§6/mention <玩家名字>§r - §4对某人显
 msg-command-format-message: "§6/vcmsg <玩家名字> [消息文本]§r - §4对某人发送私聊消息。§r"
 config-command-format-message: "§6/velochatx config <reload|update|diff> [配置名/all]§r - §4重载 / 补充缺失项 / 查看差异§r"
 reload-command-format-message: "§6/velochatx reload§r - §4重载全部配置文件并重排定时任务§r"
+announce-command-format-message: "§6/velochatx announce [all|server <服务器ID>|channel <频道名>] <消息...>§r - §4发送一条即时代理公告（省略范围默认 all）§r"
+announce-success-message: "§a公告已发送（范围：%s，覆盖 %d 个服务器）。§r"
+announce-unknown-server-message: "§c未知的服务器：%s§r"
+announce-unknown-channel-message: "§c未知的频道：%s§r"
+announce-failure-message: "§c公告发送失败：%s§r"
 help-command-format-message: "§6/velochatx help§r - §4所有有关VeloChatX帮助(vcx/chatx/vc)§r"
 on-command-format-message: "§6/velochatx on§r - §4开启当前你对跨服聊天的支持§r"
 off-command-format-message: "§6/velochatx off§r - §4关闭当前你对跨服聊天的支持§r"

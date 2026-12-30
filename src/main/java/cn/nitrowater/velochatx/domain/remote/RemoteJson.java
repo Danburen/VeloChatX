@@ -6,7 +6,7 @@ import com.google.gson.*;
  * Small JSON adapter so no plugin code needs to know which JSON library is bundled.
  */
 public final class RemoteJson {
-    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
+    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
 
     private RemoteJson() {
     }

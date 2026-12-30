@@ -1,8 +1,8 @@
 package cn.nitrowater.velochatx.domain.remote;
 
-import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
 
+import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +23,7 @@ class RemoteClientTest {
                 first[0] = false;
                 return new RemoteApiException(409, RemoteCodes.CONFLICT, "clone");
             }
-            return RemoteTestSupport.heartbeatData(0, 5_000);
+            return RemoteTestSupport.heartbeatData();
         });
 
         String oldId = h.credentials.instanceId().orElseThrow();
@@ -76,7 +76,7 @@ class RemoteClientTest {
         String original = credentials.instanceId().orElseThrow();
         RemoteClient client = RemoteTestSupport.client(credentials, transport,
                 new RemoteTestSupport.FakeOutbox(),
-                new RpcRegistry((method, params) -> RemoteJson.object()), logger);
+                RemoteTestSupport.okRpcRegistry(), logger);
         client.forceRunning(true);
 
         for (int i = 0; i < 6; i++) {
@@ -102,7 +102,7 @@ class RemoteClientTest {
         credentials.setKey(RemoteTestSupport.KEY_ONE);
         RemoteClient client = RemoteTestSupport.client(credentials,
                 new RemoteTestSupport.FakeTransport(), new RemoteTestSupport.FakeOutbox(),
-                new RpcRegistry((method, params) -> RemoteJson.object()),
+                RemoteTestSupport.okRpcRegistry(),
                 new RemoteTestSupport.FakeLogger());
         client.forceRunning(true);
         long now = System.currentTimeMillis();
@@ -122,7 +122,7 @@ class RemoteClientTest {
         credentials.setKey(RemoteTestSupport.KEY_ONE);
         RemoteClient client = RemoteTestSupport.client(credentials,
                 new RemoteTestSupport.FakeTransport(), new RemoteTestSupport.FakeOutbox(),
-                new RpcRegistry((method, params) -> RemoteJson.object()),
+                RemoteTestSupport.okRpcRegistry(),
                 new RemoteTestSupport.FakeLogger());
         client.forceRunning(true);
         long now = System.currentTimeMillis();
@@ -183,10 +183,14 @@ class RemoteClientTest {
 
         assertEquals(List.of("/commands/cmd-1/result"), h.transport.paths);
         assertEquals(0, h.outbox.count());
-        RemoteDto.CommandResultReq result =
+        RemoteDto.CommandResultReq payload =
                 (RemoteDto.CommandResultReq) h.transport.bodies.get(0);
-        assertEquals("cmd-1", result.commandId());
-        assertEquals("OK", result.result());
+        assertEquals("OK", payload.status());
+        assertNull(payload.message());
+        assertTrue(payload.data().isEmpty());
+        JsonObject wire = RemoteJson.parseObject(RemoteJson.write(payload));
+        assertEquals(java.util.Set.of("status", "message", "data"), wire.keySet());
+        assertTrue(wire.get("message").isJsonNull());
 
         h.client.handleCommand(frame); // replay after reconnect
         assertEquals(1, h.transport.paths.size());
@@ -220,7 +224,7 @@ class RemoteClientTest {
         RemoteTestSupport.FakeLogger logger = new RemoteTestSupport.FakeLogger();
         RemoteClient client = RemoteTestSupport.client(
                 credentials, new RemoteTestSupport.FakeTransport(), new RemoteTestSupport.FakeOutbox(),
-                new RpcRegistry((method, params) -> RemoteJson.object()), logger);
+                RemoteTestSupport.okRpcRegistry(), logger);
 
         client.start();
 
@@ -256,7 +260,7 @@ class RemoteClientTest {
         credentials.setKey(RemoteTestSupport.KEY_ONE);
         RemoteTestSupport.FakeTransport transport = new RemoteTestSupport.FakeTransport();
         RemoteClient client = new RemoteClient(credentials, transport, new RemoteTestSupport.FakeOutbox(),
-                new RpcRegistry((method, params) -> RemoteJson.object()), new RemoteTestSupport.FakeLogger(),
+                RemoteTestSupport.okRpcRegistry(), new RemoteTestSupport.FakeLogger(),
                 "2.1.0", longVersion, template -> template.getKey(),
                 new RemoteTestSupport.DirectExecutor(), new RemoteTestSupport.DirectExecutor());
         client.forceRunning(true);
@@ -271,7 +275,7 @@ class RemoteClientTest {
 
     @Test
     void debugLogsExposeHeartbeatAndIncomingCommandDetails() throws Exception {
-        Harness h = harness(Map.of(), path -> RemoteTestSupport.heartbeatData(4, 5_000));
+        Harness h = harness(Map.of(), path -> RemoteTestSupport.heartbeatData());
 
         h.client.heartbeatOnce();
         assertTrue(h.logger.debugs.stream().anyMatch(s -> s.contains("Remote heartbeat #")
@@ -284,7 +288,7 @@ class RemoteClientTest {
         assertTrue(h.logger.debugs.stream().anyMatch(s -> s.contains("Remote command received")
                 && s.contains("id=cmd-dbg") && s.contains("method=status")), h.logger.debugs.toString());
         assertTrue(h.logger.debugs.stream().anyMatch(s -> s.contains("Remote command cmd-dbg finished")
-                && s.contains("result=OK")), h.logger.debugs.toString());
+                && s.contains("status=OK")), h.logger.debugs.toString());
         assertTrue(h.logger.debugs.stream().anyMatch(s -> s.contains("Remote result uploading")
                 && s.contains("command=cmd-dbg")), h.logger.debugs.toString());
         assertTrue(h.logger.debugs.stream().anyMatch(s -> s.contains("Remote result acknowledged")
@@ -340,7 +344,7 @@ class RemoteClientTest {
                 first[0] = false;
                 return new RemoteApiException(503, "instance_integration_disabled", "disabled");
             }
-            return RemoteTestSupport.heartbeatData(0, 5_000);
+            return RemoteTestSupport.heartbeatData();
         });
 
         h.client.heartbeatOnce();
@@ -361,7 +365,7 @@ class RemoteClientTest {
                 credentials,
                 new RemoteTestSupport.FakeTransport(),
                 new RemoteTestSupport.FakeOutbox(),
-                new RpcRegistry((method, params) -> RemoteJson.object()),
+                RemoteTestSupport.okRpcRegistry(),
                 logger,
                 "2.1.0",
                 "3.4.0",
@@ -379,7 +383,7 @@ class RemoteClientTest {
         transport.responder = responder;
         RemoteTestSupport.FakeOutbox outbox = new RemoteTestSupport.FakeOutbox();
         RemoteTestSupport.FakeLogger logger = new RemoteTestSupport.FakeLogger();
-        RpcRegistry rpc = new RpcRegistry((method, params) -> RemoteJson.object());
+        RpcRegistry rpc = RemoteTestSupport.okRpcRegistry();
         RemoteClient client = RemoteTestSupport.client(credentials, transport, outbox, rpc, logger);
         client.forceRunning(true);
         return new Harness(credentials, store, transport, outbox, logger, client);

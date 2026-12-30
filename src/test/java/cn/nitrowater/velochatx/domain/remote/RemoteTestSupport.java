@@ -27,6 +27,8 @@ import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialServiceI
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialStore;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteSecretCodec;
 import cn.nitrowater.velochatx.domain.remote.queue.RemoteResultOutbox;
+import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
+import cn.nitrowater.velochatx.domain.remote.rpc.RpcHandler;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
 import cn.nitrowater.velochatx.domain.remote.transport.RemoteTransport;
 import cn.nitrowater.velochatx.domain.remote.transport.SseConnection;
@@ -82,18 +84,21 @@ final class RemoteTestSupport {
     }
 
     static final class FakeOutbox implements RemoteResultOutbox {
-        final List<RemoteDto.CommandResultReq> rows = new ArrayList<>();
+        private record Row(String commandId, RemoteDto.CommandResultReq result) {
+        }
+
+        final List<Row> rows = new ArrayList<>();
 
         @Override
-        public void enqueue(RemoteDto.CommandResultReq result) {
-            rows.add(result);
+        public void enqueue(String commandId, RemoteDto.CommandResultReq result) {
+            rows.add(new Row(commandId, result));
         }
 
         @Override
         public List<QueuedResult> drain() {
             List<QueuedResult> out = new ArrayList<>();
             for (int i = 0; i < rows.size(); i++) {
-                out.add(new QueuedResult(i, rows.get(i)));
+                out.add(new QueuedResult(i, rows.get(i).commandId(), rows.get(i).result()));
             }
             return out;
         }
@@ -264,12 +269,26 @@ final class RemoteTestSupport {
                 new DirectExecutor(), new DirectExecutor());
     }
 
-    static JsonObject heartbeatData(int viewers, int interval) {
+    static RpcRegistry okRpcRegistry() {
+        return new RpcRegistry(new RpcHandler() {
+            @Override
+            public List<RemoteCapability> getSupportedCapabilities() {
+                return List.of(RemoteCapability.values());
+            }
+
+            @Override
+            public JsonObject execute(RemoteCapability capability, JsonObject params) {
+                return RemoteJson.object();
+            }
+        });
+    }
+
+    static JsonObject heartbeatData() {
         JsonObject data = RemoteJson.object();
-        data.addProperty("viewers", viewers);
-        data.addProperty("reportIntervalMs", interval);
-        data.addProperty("instanceState", viewers > 0 ? "ACTIVE" : "IDLE");
+        data.addProperty("v", 1);
+        data.addProperty("instanceId", "instance-test");
         data.addProperty("displayName", "instance-test");
+        data.addProperty("serverTime", System.currentTimeMillis());
         return data;
     }
 }

@@ -78,7 +78,11 @@ public interface BroadcastService extends SchemaProvider, ConfigurableService<Br
     List<String> getMessages(String serverName);
 
     /**
-     * Get the broadcast prefix for a specific server.
+     * Get the effective scheduled-broadcast prefix for a specific server.
+     * <p>
+     * Uses the last non-empty locale broadcast prefix, falling back to the global broadcast
+     * prefix and then an empty prefix. Announcements never affect this value.
+     * </p>
      *
      * @param serverName the server name
      * @return the prefix, or empty string if none
@@ -92,6 +96,15 @@ public interface BroadcastService extends SchemaProvider, ConfigurableService<Br
      * @return message count
      */
     int getMessageCount(String serverName);
+
+    /**
+     * Deliver an immediate announcement using {@code announcement.prefix}.
+     *
+     * @param request validated announcement request
+     * @return delivery status with the number of covered servers
+     * @throws IllegalArgumentException when the message/target is invalid or the target does not exist
+     */
+    AnnouncementResult announce(AnnouncementRequest request);
 
     /**
      * Broadcast player join event (switch server).
