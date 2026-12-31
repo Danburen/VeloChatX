@@ -1,4 +1,7 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.protocol;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Wire paths of N's instance API. The prefix lives in code (not in config) so a path change ships
@@ -13,6 +16,8 @@ public final class RemotePaths {
      * Prefix shared by heartbeat, status, command stream and result upload.
      */
     public static final String INSTANCE_API = "/api/public/instance";
+    public static final String HEARTBEAT = "/heartbeat";
+    public static final String COMMAND_STREAM = "/commands/stream";
 
     private RemotePaths() {
     }
@@ -34,5 +39,12 @@ public final class RemotePaths {
             return value;
         }
         return value.isEmpty() ? "" : value + INSTANCE_API;
+    }
+
+    /**
+     * @return the result callback path for one command id
+     */
+    public static String resultPath(String commandId) {
+        return "/commands/" + URLEncoder.encode(commandId, StandardCharsets.UTF_8) + "/result";
     }
 }

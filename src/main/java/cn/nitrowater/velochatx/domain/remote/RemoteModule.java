@@ -5,11 +5,11 @@ import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialReposito
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialServiceImpl;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteSecretCodec;
-import cn.nitrowater.velochatx.domain.remote.queue.RemoteEventQueue;
+import cn.nitrowater.velochatx.domain.remote.queue.JdbcRemoteResultOutbox;
 import cn.nitrowater.velochatx.domain.remote.rpc.handler.RemoteAnnounceService;
 import cn.nitrowater.velochatx.domain.remote.rpc.handler.RemoteStatusService;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
-import cn.nitrowater.velochatx.domain.remote.transport.JdkRemoteTransport;
+import cn.nitrowater.velochatx.domain.remote.transport.HttpRemoteTransport;
 import cn.nitrowater.velochatx.domain.shared.Initializable;
 import cn.nitrowater.velochatx.domain.shared.Startable;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
@@ -118,9 +118,9 @@ public final class RemoteModule implements Initializable, Startable, AutoCloseab
 
         this.client = new RemoteClient(
                 credentialService,
-                new JdkRemoteTransport(credentialService::endpoint,
+                new HttpRemoteTransport(credentialService::endpoint,
                         credentialService::apiKey, credentialService.tlsVerify()),
-                new RemoteEventQueue(database),
+                new JdbcRemoteResultOutbox(database),
                 rpcRegistry,
                 loggerService,
                 pluginVersion,

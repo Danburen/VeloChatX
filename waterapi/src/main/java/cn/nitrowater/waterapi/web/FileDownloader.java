@@ -1,15 +1,13 @@
-package cn.nitrowater.waterapi.domain.infra.io.web;
-
-import cn.nitrowater.waterapi.domain.infra.web.DownloadResult;
+package cn.nitrowater.waterapi.web;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -23,6 +21,9 @@ public class FileDownloader {
                 t.setDaemon(true);
                 return t;
             });
+
+    private static final WebHttpClient CLIENT = new WebHttpClient(
+            Duration.ofSeconds(10), Duration.ofSeconds(30), true);
 
     /**
      * Download file synchronize
@@ -52,15 +53,11 @@ public class FileDownloader {
 
     public static void downloadAndSaveToDisk(String fileUrl, String savedPath, long expectedSize)
             throws IOException {
-
-        HttpURLConnection connection = null;
-        try {
-            URL url = new URL(fileUrl);
-            connection = (HttpURLConnection) url.openConnection();
-            connection.setConnectTimeout(10000);
-            connection.setReadTimeout(30000);
-
-            try (BufferedInputStream in = new BufferedInputStream(connection.getInputStream());
+        try (WebHttpClient.StreamResponse response = CLIENT.openStream(fileUrl, Map.of())) {
+            if (response.status() < 200 || response.status() >= 300) {
+                throw new IOException("Download failed: HTTP " + response.status());
+            }
+            try (BufferedInputStream in = new BufferedInputStream(response.stream());
                  BufferedOutputStream out = new BufferedOutputStream(
                          new FileOutputStream(savedPath))) {
                 byte[] buffer = new byte[8192];  // 8KB buffer
@@ -80,8 +77,9 @@ public class FileDownloader {
                     );
                 }
             }
-        } finally {
-            if (connection != null) connection.disconnect();
+        } catch (IOException e) {
+            cleanup(savedPath);
+            throw e;
         }
     }
 

@@ -1,6 +1,6 @@
 package cn.nitrowater.velochatx.domain.remote.queue;
 
-import cn.nitrowater.velochatx.domain.remote.RemoteDto;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDto;
 
 import java.util.List;
 

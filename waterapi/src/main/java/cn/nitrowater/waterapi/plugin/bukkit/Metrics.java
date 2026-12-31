@@ -1,8 +1,8 @@
 package cn.nitrowater.waterapi.plugin.bukkit;
 
+import cn.nitrowater.waterapi.utils.JsonUtil;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -297,7 +297,7 @@ public class Metrics {
                                     Method jsonStringGetter = jsonObjectJsonSimple.getDeclaredMethod("toJSONString");
                                     jsonStringGetter.setAccessible(true);
                                     String jsonString = (String) jsonStringGetter.invoke(plugin);
-                                    JsonObject object = new JsonParser().parse(jsonString).getAsJsonObject();
+                                    JsonObject object = JsonUtil.parseObject(jsonString);
                                     pluginData.add(object);
                                 }
                             } catch (ClassNotFoundException e) {

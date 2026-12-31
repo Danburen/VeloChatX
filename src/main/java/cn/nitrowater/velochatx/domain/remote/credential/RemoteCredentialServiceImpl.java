@@ -1,7 +1,7 @@
 package cn.nitrowater.velochatx.domain.remote.credential;
 
-import cn.nitrowater.velochatx.domain.remote.RemoteDefaults;
 import cn.nitrowater.velochatx.domain.remote.config.RemoteConfigKey;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDefaults;
 import cn.nitrowater.velochatx.domain.shared.Initializable;
 import cn.nitrowater.waterapi.domain.shared.config.Config;
 

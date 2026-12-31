@@ -11,10 +11,6 @@ import java.util.*;
  * @author Danburen
  */
 public class JsonStringParser {
-    private static Gson gson = new Gson();
-    static{
-        Gson gson = new Gson();
-    }
 
     /**
      * Convert List of HashSet to Json string
@@ -28,7 +24,7 @@ public class JsonStringParser {
         for(int i = 0 ; i < Math.min(sets.size(),keyNames.length) ; i++){
             JsonArray jsonArray = new JsonArray();
             for(Object o : sets.get(i)){
-                jsonArray.add(new Gson().toJsonTree(o));
+                jsonArray.add(JsonUtil.toElement(o));
             }
             jsonObject.add(keyNames[i],jsonArray);
         }
@@ -41,7 +37,7 @@ public class JsonStringParser {
      * @return json array string
      */
     public static String hashSetToJsonArray(Set<?> set){
-        return new Gson().toJsonTree(set).toString();
+        return JsonUtil.write(set);
     }
 
     /**
@@ -51,14 +47,14 @@ public class JsonStringParser {
      */
     public static Map<String,HashSet<String>> JsonToStringHashMap(String json){
         Map<String,HashSet<String>> map = new HashMap<>();
-        JsonObject jsonObject = JsonParser.parseString(json).getAsJsonObject();
+        JsonObject jsonObject = JsonUtil.parseObject(json);
         for(Map.Entry<String, JsonElement> entry : jsonObject.entrySet()){
             String key = entry.getKey();
             JsonArray value = entry.getValue().getAsJsonArray();
 
             HashSet<String> set = new HashSet<>();
             for(JsonElement e : value){
-                set.add(gson.fromJson(e, String.class));
+                set.add(e.getAsString());
             }
             map.put(key,set);
         }

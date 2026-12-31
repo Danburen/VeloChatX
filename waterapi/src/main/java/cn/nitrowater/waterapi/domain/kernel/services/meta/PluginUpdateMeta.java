@@ -3,7 +3,7 @@ package cn.nitrowater.waterapi.domain.kernel.services.meta;
 import lombok.Getter;
 import cn.nitrowater.waterapi.domain.shared.common.KernelMessage;
 import cn.nitrowater.waterapi.domain.shared.common.Message;
-import cn.nitrowater.waterapi.domain.infra.web.DownloadableFile;
+import cn.nitrowater.waterapi.web.DownloadableFile;
 import cn.nitrowater.waterapi.domain.shared.common.SemVer;
 
 /**

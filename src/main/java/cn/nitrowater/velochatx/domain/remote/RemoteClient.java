@@ -2,54 +2,34 @@ package cn.nitrowater.velochatx.domain.remote;
 
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteConnectionStatus;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteApiException;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteCodes;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDefaults;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDto;
 import cn.nitrowater.velochatx.domain.remote.queue.RemoteResultOutbox;
-import cn.nitrowater.velochatx.domain.remote.rpc.RpcResult;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
 import cn.nitrowater.velochatx.domain.remote.transport.RemoteTransport;
-import cn.nitrowater.velochatx.domain.remote.transport.SseConnection;
-import cn.nitrowater.velochatx.domain.remote.transport.SseReader;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
 import cn.nitrowater.waterapi.domain.logger.LoggerService;
-import com.google.gson.JsonObject;
 import lombok.Getter;
 
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Function;
 
 /**
  * Orchestrates the NitroWater platform entry: heartbeat registration, the command SSE stream
- * and the result outbox. Future AI-assisted configuration will add whitelisted RPC methods.
- * <p>
- * One dedicated worker serializes heartbeat/result HTTP calls, one blocking thread owns
- * SSE, and RPC handlers are dispatched to a separate small pool so a slow command never stalls
- * the read loop. Reconnects are immediate on EOF; error paths use bounded backoff.
- * </p>
+ * and the result outbox. Lifecycle, heartbeat and status stay here; SSE ownership, command
+ * execution and failure policy live in the small collaborators this class wires together.
  */
 public final class RemoteClient {
 
-    /**
-     * The server validates diagnostic version fields with {@code @Size(max = 64)}.
-     */
-    private static final int MAX_VERSION_LENGTH = 64;
-
-    /**
-     * A just-disconnected command stream can stay alive on NitroWater for a few keep-alive
-     * intervals (normal restart / reload), so retry the same instanceId before treating a 409 as
-     * a real clone and rotating the UUID. Seven conflicts span the full SSE backoff (~60s).
-     */
-    private static final int CONFLICT_RETRIES_BEFORE_ROTATE = 7;
-
     private static final long LOOP_TICK_MS = 1_000L;
-    private static final long MAX_SSE_BACKOFF_MS = 30_000L;
     private final RemoteCredentialService credentials;
     private final RemoteTransport transport;
     private final RemoteResultOutbox outbox;
-    private final RpcRegistry rpc;
     private final LoggerService logger;
     private final RemoteStateMachine state = new RemoteStateMachine();
     private final String bootId = UUID.randomUUID().toString();
@@ -57,21 +37,12 @@ public final class RemoteClient {
     private final String pluginVersion;
     private final String proxyVersion;
     private final Function<VeloChatXSystemMessage, String> messageRenderer;
+    private final RemoteFailureHandler failureHandler;
+    private final RemoteCommandProcessor commandProcessor;
+    private final RemoteSseWorker sseWorker;
     private ExecutorService worker;
-    private ExecutorService rpcPool;
-    private volatile Thread sseThread;
-    private volatile SseConnection activeSse;
-    private volatile boolean reconnectRequested;
     @Getter
     private volatile boolean running;
-    /**
-     * A site-wide shutdown is reported once per connection attempt, not once per request path.
-     */
-    private volatile boolean siteDisabledNotified;
-    /**
-     * A transport outage warns once when it starts instead of on every retry tick.
-     */
-    private volatile boolean transportDegraded;
 
     public RemoteClient(RemoteCredentialService credentials, RemoteTransport transport,
                         RemoteResultOutbox outbox, RpcRegistry rpc, LoggerService logger,
@@ -92,48 +63,27 @@ public final class RemoteClient {
         this.credentials = credentials;
         this.transport = transport;
         this.outbox = outbox;
-        this.rpc = rpc;
         this.logger = logger;
         // Clamp versions to the server's 64-char limit (ProxyServer#getVersion can be longer).
-        this.pluginVersion = clampVersion(pluginVersion);
-        this.proxyVersion = clampVersion(proxyVersion);
-        this.messageRenderer = messageRenderer == null ? template -> template.getKey() : messageRenderer;
+        this.pluginVersion = RemoteDefaults.clampVersion(pluginVersion);
+        this.proxyVersion = RemoteDefaults.clampVersion(proxyVersion);
+        this.messageRenderer =
+                messageRenderer == null ? template -> template.getKey() : messageRenderer;
         this.worker = worker;
-        this.rpcPool = rpcPool;
+        this.failureHandler = new RemoteFailureHandler(credentials, state, logger, this.messageRenderer,
+                this::heartbeatOnce, this::requestReconnect);
+        this.commandProcessor = new RemoteCommandProcessor(
+                transport, outbox, rpc, state, logger, failureHandler, rpcPool);
+        this.sseWorker = new RemoteSseWorker(credentials, transport, state, logger,
+                this::handleCommand, failureHandler, () -> running);
+    }
+
+    private void requestReconnect() {
+        sseWorker.requestReconnect();
     }
 
     /**
-     * Trim to the server's 64-char limit; never emit an empty or oversized diagnostic field.
-     */
-    public static String clampVersion(String value) {
-        if (value == null || value.isBlank()) {
-            return "unknown";
-        }
-        String trimmed = value.trim();
-        return trimmed.length() > MAX_VERSION_LENGTH ? trimmed.substring(0, MAX_VERSION_LENGTH) : trimmed;
-    }
-
-    private static void closeQuietly(SseConnection connection) {
-        if (connection == null) {
-            return;
-        }
-        try {
-            connection.close();
-        } catch (IOException ignored) {
-            // socket is already gone
-        }
-    }
-
-    /**
-     * 5xx and offline/upstream failures are transient: retry with backoff, never give up.
-     */
-    private static boolean isTransient(RemoteApiException error) {
-        String code = error.code() == null ? "" : error.code();
-        return error.status() >= 500 || RemoteCodes.OFFLINE.equals(code) || code.startsWith("http_5");
-    }
-
-    /**
-     * Create the background executors. Idempotent; injected test executors are kept.
+     * Create the background worker executor. Idempotent; injected test executors are kept.
      */
     public void init() {
         if (worker == null) {
@@ -141,15 +91,9 @@ public final class RemoteClient {
                 Thread thread = new Thread(runnable, "velochatx-remote-worker");
                 thread.setDaemon(true);
                 return thread;
-            });;
-        }
-        if (rpcPool == null) {
-            rpcPool = Executors.newCachedThreadPool(runnable -> {
-                Thread thread = new Thread(runnable, "velochatx-remote-rpc");
-                thread.setDaemon(true);
-                return thread;
             });
         }
+        commandProcessor.init();
     }
 
     /**
@@ -158,8 +102,6 @@ public final class RemoteClient {
     void forceRunning(boolean value) {
         running = value;
     }
-
-    // ---------- worker loop ----------
 
     public RemoteStateMachine state() {
         return state;
@@ -173,31 +115,24 @@ public final class RemoteClient {
             if (state.isHalted()) {
                 // start() re-arms a client halted by a fatal rejection (remote connect / fresh set).
                 state.resume();
-                siteDisabledNotified = false;
-                transportDegraded = false;
-                reconnectRequested = true;
+                failureHandler.reset();
+                requestReconnect();
                 logger.info("Remote monitoring reconnecting as " + credentials.maskedKey()
                         + " / instance " + credentials.instanceId().orElse("<none>"));
             }
             return;
         }
-        // disable
         if (!credentials.enabled()) return;
-        // missing key
         if (!credentials.hasKey()) {
             logger.info(messageRenderer.apply(VeloChatXSystemMessage.REMOTE_KEY_HINT));
             return;
         }
         init();
         state.resume();
-        siteDisabledNotified = false;
-        transportDegraded = false;
+        failureHandler.reset();
         running = true;
         worker.execute(this::workLoop);
-        Thread stream = new Thread(this::sseLoop, "velochatx-remote-sse");
-        stream.setDaemon(true);
-        sseThread = stream;
-        stream.start();
+        sseWorker.start();
         logger.info("Remote monitoring connecting as " + credentials.maskedKey()
                 + " / instance " + credentials.instanceId().orElse("<none>"));
         logger.debug("Remote client started: endpoint={0}, key={1}, instance={2}, heartbeatInterval={3}ms",
@@ -213,18 +148,14 @@ public final class RemoteClient {
             return;
         }
         running = false;
-        Thread stream = sseThread;
-        if (stream != null) {
-            stream.interrupt();
-        }
-        closeQuietly(activeSse);
+        sseWorker.pause();
         credentials.markStatus(RemoteConnectionStatus.DISCONNECTED);
-        transportDegraded = false;
+        failureHandler.clearTransportDegraded();
         logger.info("Remote monitoring disconnected.");
     }
 
     /**
-     * Final shutdown: stop loops, flush the outbox, then release executors.
+     * Final shutdown: stop loops, flush the outbox, then release executors and transport.
      */
     public void stop() {
         pause();
@@ -232,9 +163,8 @@ public final class RemoteClient {
         if (worker != null) {
             worker.shutdownNow();
         }
-        if (rpcPool != null) {
-            rpcPool.shutdownNow();
-        }
+        commandProcessor.close();
+        transport.close();
     }
 
     private void workLoop() {
@@ -253,8 +183,6 @@ public final class RemoteClient {
             }
         }
     }
-
-    // ---------- SSE ----------
 
     /**
      * One bounded heartbeat. The worker loop calls it on each tick; tests call it directly.
@@ -276,14 +204,13 @@ public final class RemoteClient {
         logger.debug("Remote heartbeat #{0} sending: instance={1}, plugin={2}, proxy={3}",
                 seq, instanceId, pluginVersion, proxyVersion);
         try {
-            JsonObject data = transport.post("/heartbeat", request);
-            credentials.updateDisplayName(RemoteJson.string(data, "displayName", ""));
+            String displayName = transport.heartbeat(request);
+            credentials.updateDisplayName(displayName);
             credentials.markStatus(RemoteConnectionStatus.CONNECTED);
-            transportDegraded = false;
+            failureHandler.clearTransportDegraded();
             state.clearNotFound();
             state.heartbeatSent(System.currentTimeMillis(), RemoteDefaults.HEARTBEAT_INTERVAL_MS);
-            logger.debug("Remote heartbeat #{0} ok: displayName={1}",
-                    seq, RemoteJson.string(data, "displayName", ""));
+            logger.debug("Remote heartbeat #{0} ok: displayName={1}", seq, displayName);
         } catch (RemoteApiException e) {
             logger.debug("Remote heartbeat #{0} rejected: {1}", seq, e.describe());
             handleError(e, false);
@@ -293,260 +220,27 @@ public final class RemoteClient {
             }
         } catch (IOException e) {
             logger.debug("Remote heartbeat #{0} network error: {1}", seq, e.toString());
-            noteTransportFailure("heartbeat: " + e.getMessage());
+            failureHandler.transportFailure("heartbeat: " + e.getMessage());
             state.heartbeatSent(System.currentTimeMillis(), RemoteDefaults.HEARTBEAT_INTERVAL_MS);
         }
     }
-
-    private void sseLoop() {
-        long backoff = 0L;
-        while (running && !Thread.currentThread().isInterrupted()) {
-            boolean reconnectNow = reconnectRequested;
-            reconnectRequested = false;
-            SseConnection connection = null;
-            try {
-                String instanceId = credentials.instanceId().orElse("");
-                if (!credentials.hasKey() || instanceId.isEmpty() || state.isHalted()) {
-                    Thread.sleep(LOOP_TICK_MS);
-                    continue;
-                }
-                connection = transport.openSse(instanceId, state.lastEventId());
-                activeSse = connection;
-                backoff = 0L;
-                state.clearConflict();
-                state.clearNotFound();
-                logger.debug("Remote SSE connected: instance={0}, lastEventId={1}",
-                        instanceId, state.lastEventId());
-                SseReader reader = new SseReader(connection.reader(), state.lastEventId());
-                reader.readLoop(frame -> {
-                    logger.debug("Remote SSE frame: event={0}, lastEventId={1}, data={2}",
-                            frame.event(), reader.lastEventId(), frame.data());
-                    if (frame.event().isEmpty() || "command".equals(frame.event())) {
-                        try {
-                            handleCommand(SseReader.parseCommand(frame.data()));
-                        } catch (RuntimeException e) {
-                            logger.warning("Malformed command frame ignored: " + e.getMessage());
-                        }
-                    }
-                    state.setLastEventId(reader.lastEventId());
-                    return true;
-                });
-                state.setLastEventId(reader.lastEventId());
-            } catch (RemoteApiException e) {
-                handleError(e, true);
-                backoff = backoff == 0 ? 1_000L : Math.min(MAX_SSE_BACKOFF_MS, backoff * 2);
-            } catch (IOException e) {
-                noteTransportFailure("command stream: " + e.getMessage());
-                backoff = backoff == 0 ? 500L : Math.min(MAX_SSE_BACKOFF_MS, backoff * 2);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                break;
-            } finally {
-                if (connection != null) {
-                    if (activeSse == connection) {
-                        activeSse = null;
-                    }
-                    closeQuietly(connection);
-                }
-            }
-            // 409 rotated the UUID: reconnect immediately with the new identity.
-            if (backoff > 0 && !reconnectNow && !reconnectRequested) {
-                logger.debug("Remote SSE reconnecting in {0}ms", backoff);
-                try {
-                    Thread.sleep(backoff);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-            }
-        }
-    }
-
-    // ---------- commands / results ----------
 
     /**
      * Execute an explicit RPC command idempotently, persist the result, then upload it.
      */
     public void handleCommand(RemoteDto.CommandFrame frame) {
-        if (frame == null || frame.commandId().isEmpty()) {
-            return;
-        }
-        if (!state.rememberCommand(frame.commandId())) {
-            return; // replay after reconnect: already executed
-        }
-        JsonObject params = frame.params() == null ? RemoteJson.object() : frame.params();
-        logger.debug("Remote command received: id={0}, event={1}, method={2}, params={3}, issuedAt={4}",
-                frame.commandId(), frame.eventId(), frame.method(), RemoteJson.write(params), frame.issuedAt());
-        RpcResult rpcResult;
-        Future<RpcResult> future = rpcPool.submit(() -> rpc.dispatch(frame.method(), params));
-        try {
-            rpcResult = future.get(RemoteDefaults.RPC_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        } catch (TimeoutException e) {
-            future.cancel(true);
-            rpcResult = RpcResult.timeout();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            future.cancel(true);
-            rpcResult = RpcResult.error("interrupted");
-        } catch (Exception e) {
-            future.cancel(true);
-            rpcResult = RpcResult.error(e.getMessage());
-        }
-        logger.debug("Remote command {0} finished: method={1}, status={2}, message={3}, data={4}",
-                frame.commandId(), frame.method(), rpcResult.status(),
-                rpcResult.error(),
-                RemoteJson.write(rpcResult.data() == null ? RemoteJson.object() : rpcResult.data()));
-        RemoteDto.CommandResultReq payload = new RemoteDto.CommandResultReq(
-                rpcResult.status(),
-                rpcResult.error(),
-                rpcResult.data() == null ? RemoteJson.object() : rpcResult.data());
-        try {
-            outbox.enqueue(frame.commandId(), payload);
-            outbox.trim(RemoteDefaults.QUEUE_LIMIT);
-        } catch (RuntimeException e) {
-            logger.warning("Failed to persist remote command result: " + e.getMessage(), e);
-            return;
-        }
-        flushOutbox();
+        commandProcessor.handleCommand(frame);
     }
 
     /**
      * Upload acknowledged outbox rows; failures stay queued for the next tick.
      */
     public void flushOutbox() {
-        List<RemoteResultOutbox.QueuedResult> batch;
-        try {
-            batch = outbox.drain();
-        } catch (RuntimeException e) {
-            logger.warning("Failed to read remote result outbox: " + e.getMessage());
-            return;
-        }
-        if (!batch.isEmpty()) {
-            logger.debug("Remote outbox flush: {0} row(s) queued", batch.size());
-        }
-        for (RemoteResultOutbox.QueuedResult item : batch) {
-            if (state.isHalted()) {
-                return;
-            }
-            try {
-                String path = "/commands/"
-                        + URLEncoder.encode(item.commandId(), StandardCharsets.UTF_8) + "/result";
-                logger.debug("Remote result uploading: id={0}, command={1}, status={2}, message={3}",
-                        item.id(), item.commandId(), item.result().status(), item.result().message());
-                transport.post(path, item.result());
-                outbox.delete(item.id());
-                logger.debug("Remote result acknowledged: command={0}", item.commandId());
-            } catch (RemoteApiException e) {
-                handleError(e, false);
-                return;
-            } catch (IOException e) {
-                noteTransportFailure("result upload: " + e.getMessage());
-                return;
-            } catch (RuntimeException e) {
-                logger.warning("Failed to update remote result outbox: " + e.getMessage());
-                return;
-            }
-        }
+        commandProcessor.flushOutbox();
     }
 
     void handleError(RemoteApiException error, boolean sse) {
-        String code = error.code() == null ? "" : error.code();
-        switch (code) {
-            case RemoteCodes.UNAUTHORIZED -> {
-                state.halt("api key rejected (401)");
-                credentials.markStatus(RemoteConnectionStatus.REVOKED);
-                logger.warning("Remote monitoring stopped: api key unauthorized. "
-                        + "Check the key in N; it was neither cleared nor rotated locally.");
-            }
-            case RemoteCodes.FORBIDDEN -> {
-                state.halt("missing scope (403)");
-                logger.warning("Remote monitoring stopped: " + error.describe()
-                        + ". Reissue the key with telemetry/rpc scopes.");
-            }
-            case RemoteCodes.LIMIT_EXCEEDED -> {
-                state.halt("instance limit exceeded (3)");
-                logger.warning("Remote monitoring stopped: this key already has 3 instances. "
-                        + "Remove one in N's instance page, then reconnect.");
-            }
-            case RemoteCodes.DISABLED -> {
-                // Site kill switch rejects all requests; halt the state machine, local retries cannot help.
-                state.halt("NitroWater integration disabled (503)");
-                credentials.markStatus(RemoteConnectionStatus.DISCONNECTED);
-                if (!siteDisabledNotified) {
-                    siteDisabledNotified = true;
-                    logger.warning(messageRenderer.apply(VeloChatXSystemMessage.REMOTE_SITE_DISABLED));
-                }
-            }
-            case RemoteCodes.CONFLICT -> {
-                if (sse && state.noteConflictRetry() < CONFLICT_RETRIES_BEFORE_ROTATE) {
-                    logger.debug("Instance stream conflict (409); retrying with the same instance id: "
-                            + error.describe());
-                    return;
-                }
-                if (sse) {
-                    state.resetConflictRetries();
-                }
-                state.noteConflict();
-                if (state.conflictLimitReached()) {
-                    state.halt("repeated instance conflicts (409)");
-                    logger.warning("Remote monitoring stopped after 3 clone conflicts; keeping UUID "
-                            + credentials.instanceId().orElse("<none>") + " unchanged.");
-                    return;
-                }
-                if (credentials.rotateInstanceId()) {
-                    logger.warning("Clone detected (409): rotated instance id to "
-                            + credentials.instanceId().orElse("<none>") + " and reconnecting.");
-                    state.requestHeartbeatNow();
-                    if (sse) {
-                        // Register the new UUID before the next SSE open; otherwise the command
-                        // stream hits 404 instance_not_found until the next scheduled heartbeat.
-                        heartbeatOnce();
-                    }
-                    reconnectRequested = true;
-                    closeQuietly(activeSse);
-                } else {
-                    logger.warning("Clone detected (409) but H2 refused the UUID update; "
-                            + "keeping the old instance id to avoid drift.");
-                }
-            }
-            case RemoteCodes.RATE_LIMITED -> state.rateLimited();
-            case RemoteCodes.BAD_PROTOCOL -> logger.warning("Remote protocol rejected: " + error.describe());
-            case RemoteCodes.NOT_FOUND -> {
-                if (sse) {
-                    // The command stream only accepts registered instances; schedule a heartbeat
-                    // instead of waiting up to a full 30s interval.
-                    state.requestHeartbeatNow();
-                }
-                state.noteNotFound();
-                if (state.notFoundLimitReached()) {
-                    logger.warning("Instance is still unknown to NitroWater after 3 attempts: "
-                            + error.describe());
-                }
-            }
-            default -> {
-                if (isTransient(error)) {
-// 5xx/offline failures are recoverable: retry quietly and warn once per outage.
-                    noteTransportFailure(error.describe());
-                } else {
-                    logger.warning("Remote request failed: " + error.describe());
-                }
-            }
-        }
-    }
-
-    /**
-     * Mark the connection degraded and warn exactly once per outage, at non-debug level so an
-     * operator notices. Later failures log at debug; a successful heartbeat clears the flag.
-     */
-    private void noteTransportFailure(String detail) {
-        credentials.markStatus(RemoteConnectionStatus.RECONNECTING);
-        if (transportDegraded) {
-            logger.debug("Remote still unreachable: {0}", detail);
-            return;
-        }
-        transportDegraded = true;
-        logger.warning("Remote connection lost (" + detail + "). Retrying in the background; "
-                + "run `vcx remote connect` to retry immediately.");
+        failureHandler.handle(error, sse);
     }
 
     public RemoteStatusInfo statusInfo() {

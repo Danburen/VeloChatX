@@ -36,6 +36,17 @@ public final class JsonUtil {
     }
 
     /**
+     * Converts a value to its JSON tree representation.
+     *
+     * @param value value to convert, may be {@code null}
+     * @return JSON element representing the value
+     * @since 2.3.0
+     */
+    public static JsonElement toElement(Object value) {
+        return GSON.toJsonTree(value);
+    }
+
+    /**
      * Creates an empty JSON object.
      *
      * @return new empty {@link JsonObject}
@@ -43,6 +54,18 @@ public final class JsonUtil {
      */
     public static JsonObject object() {
         return new JsonObject();
+    }
+
+    /**
+     * Parses JSON text of any value type.
+     *
+     * @param json JSON text
+     * @return parsed JSON element
+     * @throws com.google.gson.JsonParseException if the text is not valid JSON
+     * @since 2.3.0
+     */
+    public static JsonElement parse(String json) {
+        return JsonParser.parseString(json);
     }
 
     /**
@@ -54,11 +77,34 @@ public final class JsonUtil {
      * @since 2.3.0
      */
     public static JsonObject parseObject(String json) {
-        JsonElement parsed = JsonParser.parseString(json);
+        JsonElement parsed = parse(json);
         if (!parsed.isJsonObject()) {
             throw new IllegalArgumentException("Expected a JSON object");
         }
         return parsed.getAsJsonObject();
+    }
+
+    /**
+     * Leniently parses JSON text that should be a JSON object.
+     * <p>
+     * Returns {@code null} for {@code null} or blank input, malformed JSON, or valid JSON that is
+     * not an object. Use {@link #parseObject(String)} when invalid input must fail fast.
+     * </p>
+     *
+     * @param json JSON text, may be {@code null}
+     * @return parsed JSON object, or {@code null}
+     * @since 2.3.0
+     */
+    public static JsonObject parseObjectOrNull(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            JsonElement parsed = parse(json);
+            return parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     /**

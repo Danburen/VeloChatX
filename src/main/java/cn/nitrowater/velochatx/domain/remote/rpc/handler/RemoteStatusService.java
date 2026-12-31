@@ -1,7 +1,7 @@
 package cn.nitrowater.velochatx.domain.remote.rpc.handler;
 
-import cn.nitrowater.velochatx.domain.remote.RemoteClient;
-import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDefaults;
+import cn.nitrowater.waterapi.utils.JsonUtil;
 import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcHandler;
 import com.google.gson.JsonObject;
@@ -22,8 +22,8 @@ public final class RemoteStatusService implements RpcHandler {
 
     public RemoteStatusService(IntSupplier onlinePlayerCount, String pluginVersion, String proxyVersion) {
         this.onlinePlayerCount = onlinePlayerCount;
-        this.pluginVersion = RemoteClient.clampVersion(pluginVersion);
-        this.proxyVersion = RemoteClient.clampVersion(proxyVersion);
+        this.pluginVersion = RemoteDefaults.clampVersion(pluginVersion);
+        this.proxyVersion = RemoteDefaults.clampVersion(proxyVersion);
     }
 
     @Override
@@ -36,7 +36,7 @@ public final class RemoteStatusService implements RpcHandler {
         if (capability != RemoteCapability.STATUS) {
             throw new IllegalArgumentException("Unsupported RPC capability: " + capability);
         }
-        JsonObject data = RemoteJson.object();
+        JsonObject data = JsonUtil.object();
         data.addProperty("state", "RUNNING");
         data.addProperty("onlinePlayers", Math.max(0, onlinePlayerCount.getAsInt()));
         data.addProperty("pluginVersion", pluginVersion);

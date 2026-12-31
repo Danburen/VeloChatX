@@ -1,6 +1,6 @@
 package cn.nitrowater.velochatx.domain.remote.config;
 
-import cn.nitrowater.velochatx.domain.remote.RemoteDefaults;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDefaults;
 import cn.nitrowater.waterapi.domain.shared.config.ConfigKey;
 
 /**

@@ -1,4 +1,4 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.protocol;
 
 /**
  * Machine-readable error codes returned by N's instance API.

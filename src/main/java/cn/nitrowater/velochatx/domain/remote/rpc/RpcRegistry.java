@@ -1,6 +1,6 @@
 package cn.nitrowater.velochatx.domain.remote.rpc;
 
-import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+import cn.nitrowater.waterapi.utils.JsonUtil;
 import com.google.gson.JsonObject;
 
 import java.util.EnumMap;
@@ -57,7 +57,7 @@ public final class RpcRegistry {
             return RpcResult.error("no handler registered for method: " + capability.method());
         }
         try {
-            return RpcResult.ok(handler.execute(capability, params == null ? RemoteJson.object() : params));
+            return RpcResult.ok(handler.execute(capability, params == null ? JsonUtil.object() : params));
         } catch (Exception e) {
             String message = e.getMessage();
             return RpcResult.error(message == null || message.isBlank()

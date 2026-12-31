@@ -1,7 +1,4 @@
-package cn.nitrowater.velochatx.domain.remote.transport;
-
-import cn.nitrowater.velochatx.domain.remote.RemoteDto;
-import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+package cn.nitrowater.waterapi.web;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -9,12 +6,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Minimal SSE decoder for N's bare-JSON {@code command} frames.
+ * Minimal Server-Sent Events decoder.
  * <p>
  * Comment lines ({@code : ping}) are ignored, multi-line {@code data} fields are joined with a
- * newline, and {@code lastEventId} is only advanced after the listener accepted a frame — so a
- * failed RPC keeps the old id for replay after reconnect.
+ * newline, and {@code lastEventId} is only advanced after the listener accepted a frame. Protocol
+ * layers can then decide how to parse each frame's data payload.
  * </p>
+ *
+ * @since 2.3.0
  */
 public final class SseReader {
 
@@ -24,24 +23,6 @@ public final class SseReader {
     public SseReader(BufferedReader reader, String lastEventId) {
         this.reader = reader;
         this.lastEventId = lastEventId == null ? "" : lastEventId;
-    }
-
-    /**
-     * Parse one bare-JSON command payload into a DTO.
-     */
-    public static RemoteDto.CommandFrame parseCommand(String json) {
-        com.google.gson.JsonObject object = RemoteJson.parseObject(json);
-        com.google.gson.JsonObject params = null;
-        var paramsElement = object.get("params");
-        if (paramsElement != null && paramsElement.isJsonObject()) {
-            params = paramsElement.getAsJsonObject();
-        }
-        return new RemoteDto.CommandFrame(
-                RemoteJson.number(object, "eventId", 0L),
-                RemoteJson.string(object, "commandId", ""),
-                RemoteJson.string(object, "method", ""),
-                params,
-                RemoteJson.number(object, "issuedAt", 0L));
     }
 
     public String lastEventId() {

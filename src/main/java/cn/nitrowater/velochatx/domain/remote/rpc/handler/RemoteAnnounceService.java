@@ -4,7 +4,7 @@ import cn.nitrowater.velochatx.domain.broadcast.AnnouncementRequest;
 import cn.nitrowater.velochatx.domain.broadcast.AnnouncementResult;
 import cn.nitrowater.velochatx.domain.broadcast.AnnouncementScope;
 import cn.nitrowater.velochatx.domain.broadcast.BroadcastService;
-import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+import cn.nitrowater.waterapi.utils.JsonUtil;
 import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcHandler;
 import com.google.gson.JsonElement;
@@ -55,7 +55,7 @@ public final class RemoteAnnounceService implements RpcHandler {
         }
         AnnouncementResult result = broadcastService.announce(
                 new AnnouncementRequest(message, scope, target));
-        JsonObject data = RemoteJson.object();
+        JsonObject data = JsonUtil.object();
         data.addProperty("sent", true);
         data.addProperty("scope", result.scope().token());
         data.addProperty("target", result.target() == null ? "" : result.target());

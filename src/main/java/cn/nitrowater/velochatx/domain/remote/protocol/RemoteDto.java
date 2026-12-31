@@ -1,5 +1,6 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.protocol;
 
+import cn.nitrowater.waterapi.utils.JsonUtil;
 import com.google.gson.JsonObject;
 
 /**
@@ -8,6 +9,24 @@ import com.google.gson.JsonObject;
 public final class RemoteDto {
 
     private RemoteDto() {
+    }
+
+    /**
+     * Parses one bare-JSON command payload from an SSE frame.
+     */
+    public static CommandFrame parseCommandFrame(String json) {
+        JsonObject object = JsonUtil.parseObject(json);
+        JsonObject params = null;
+        var paramsElement = object.get("params");
+        if (paramsElement != null && paramsElement.isJsonObject()) {
+            params = paramsElement.getAsJsonObject();
+        }
+        return new CommandFrame(
+                JsonUtil.number(object, "eventId", 0L),
+                JsonUtil.string(object, "commandId", ""),
+                JsonUtil.string(object, "method", ""),
+                params,
+                JsonUtil.number(object, "issuedAt", 0L));
     }
 
     public record HeartbeatReq(int v, String instanceId, String bootId, long seq, long startTime,

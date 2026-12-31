@@ -1,4 +1,4 @@
-package cn.nitrowater.velochatx.domain.remote;
+package cn.nitrowater.velochatx.domain.remote.protocol;
 
 /**
  * A rejection from N, carrying the {@code code} from the {@code ApiResponse} envelope.

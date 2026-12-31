@@ -1,6 +1,6 @@
 package cn.nitrowater.waterapi.domain.kernel;
 
-import cn.nitrowater.waterapi.domain.infra.web.DownloadableFile;
+import cn.nitrowater.waterapi.web.DownloadableFile;
 import cn.nitrowater.waterapi.domain.kernel.services.meta.PluginUpdateMeta;
 import cn.nitrowater.waterapi.domain.shared.common.SemVer;
 import org.junit.jupiter.api.Test;

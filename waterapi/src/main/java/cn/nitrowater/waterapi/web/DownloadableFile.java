@@ -1,4 +1,4 @@
-package cn.nitrowater.waterapi.domain.infra.web;
+package cn.nitrowater.waterapi.web;
 
 import lombok.Getter;
 

@@ -1,9 +1,10 @@
 package cn.nitrowater.waterapi.domain.infra.io.file;
 
-import com.google.gson.Gson;
+import cn.nitrowater.waterapi.utils.JsonUtil;
 import com.google.gson.JsonObject;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 
@@ -15,8 +16,8 @@ public class FileMapperBase {
     // Helper method to read JSON from a file
     protected JsonObject readJsonFile(String filePath) {
         try {
-            String content = new String(Files.readAllBytes(Paths.get(filePath)));
-            return new Gson().fromJson(content, JsonObject.class);
+            String content = Files.readString(Paths.get(filePath), StandardCharsets.UTF_8);
+            return JsonUtil.parseObjectOrNull(content);
         } catch (IOException e) {
             System.out.println("Error reading file " + filePath + ": " + e.getMessage());
             return null;
@@ -26,7 +27,7 @@ public class FileMapperBase {
     // Helper method to write JSON to a file
     protected void writeJsonFile(String filePath, JsonObject jsonObject) {
         try {
-            Files.write(Paths.get(filePath), new Gson().toJson(jsonObject).getBytes());
+            Files.write(Paths.get(filePath), JsonUtil.write(jsonObject).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             System.out.println("Error writing file " + filePath + ": " + e.getMessage());
         }

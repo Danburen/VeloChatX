@@ -1,28 +1,28 @@
 package cn.nitrowater.velochatx.domain.remote.rpc;
 
-import cn.nitrowater.velochatx.domain.remote.RemoteJson;
+import cn.nitrowater.waterapi.utils.JsonUtil;
 import com.google.gson.JsonObject;
 
 import java.nio.charset.StandardCharsets;
 
 /**
  * Result of one explicit RPC call. {@link #status()} maps to the wire {@code status},
- * {@link #error()} to the wire {@code message}, and {@link #data()} to the wire {@code data}.
+ * {@link #message()} to the wire {@code message}, and {@link #data()} to the wire {@code data}.
  */
-public record RpcResult(String status, JsonObject data, String error) {
+public record RpcResult(String status, JsonObject data, String message) {
 
     private static final int MAX_ERROR_BYTES = 512;
 
     public static RpcResult ok(JsonObject data) {
-        return new RpcResult("OK", data == null ? RemoteJson.object() : data, null);
+        return new RpcResult("OK", data == null ? JsonUtil.object() : data, null);
     }
 
     public static RpcResult error(String message) {
-        return new RpcResult("ERROR", RemoteJson.object(), trim(message));
+        return new RpcResult("ERROR", JsonUtil.object(), trim(message));
     }
 
     public static RpcResult timeout() {
-        return new RpcResult("TIMEOUT", RemoteJson.object(), "execution timed out");
+        return new RpcResult("TIMEOUT", JsonUtil.object(), "execution timed out");
     }
 
     private static String trim(String message) {

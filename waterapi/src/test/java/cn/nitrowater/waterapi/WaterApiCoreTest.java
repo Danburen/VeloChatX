@@ -1,7 +1,7 @@
 package cn.nitrowater.waterapi;
 
 import org.junit.jupiter.api.Test;
-import cn.nitrowater.waterapi.domain.infra.web.DownloadableFile;
+import cn.nitrowater.waterapi.web.DownloadableFile;
 import cn.nitrowater.waterapi.domain.kernel.services.meta.PluginUpdateMeta;
 import cn.nitrowater.waterapi.domain.shared.common.BatchActionResult;
 import cn.nitrowater.waterapi.domain.shared.common.SemVer;

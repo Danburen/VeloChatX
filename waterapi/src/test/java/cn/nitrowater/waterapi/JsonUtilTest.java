@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,9 +22,31 @@ class JsonUtilTest {
     }
 
     @Test
+    void toElementConvertsValueToJsonTree() {
+        assertEquals("{\"a\":1}", JsonUtil.toElement(JsonUtil.parseObject("{\"a\":1}")).toString());
+        assertEquals("[1]", JsonUtil.toElement(java.util.List.of(1)).toString());
+    }
+
+    @Test
+    void parseReadsAnyJsonValue() {
+        assertEquals(2, JsonUtil.parse("[1,2]").getAsJsonArray().size());
+        assertEquals("x", JsonUtil.parse("\"x\"").getAsString());
+        assertThrows(RuntimeException.class, () -> JsonUtil.parse("{bad"));
+    }
+
+    @Test
     void parseObjectRejectsNonObjects() {
         assertEquals("v", JsonUtil.parseObject("{\"k\":\"v\"}").get("k").getAsString());
         assertThrows(IllegalArgumentException.class, () -> JsonUtil.parseObject("[1,2]"));
+    }
+
+    @Test
+    void parseObjectOrNullReturnsNullForBlankMalformedOrNonObjectInput() {
+        assertEquals("v", JsonUtil.parseObjectOrNull("{\"k\":\"v\"}").get("k").getAsString());
+        assertNull(JsonUtil.parseObjectOrNull(null));
+        assertNull(JsonUtil.parseObjectOrNull(" "));
+        assertNull(JsonUtil.parseObjectOrNull("{bad"));
+        assertNull(JsonUtil.parseObjectOrNull("[1,2]"));
     }
 
     @Test
