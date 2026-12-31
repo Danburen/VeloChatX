@@ -10,6 +10,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialServiceImpl;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDefaults;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteSecretCodec;
 
 class RemoteCredentialServiceTest {

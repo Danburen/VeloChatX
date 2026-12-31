@@ -1,5 +1,6 @@
 package cn.nitrowater.velochatx.domain.remote;
 
+import cn.nitrowater.waterapi.utils.JsonUtil;
 import org.junit.jupiter.api.Test;
 import cn.nitrowater.velochatx.mapper.migration.V001__CreatePlayerTables;
 import cn.nitrowater.velochatx.mapper.migration.V003__CreateRemoteTables;
@@ -15,7 +16,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteConnectionStatus;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredential;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialRepository;
-import cn.nitrowater.velochatx.domain.remote.queue.RemoteEventQueue;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDto;
+import cn.nitrowater.velochatx.domain.remote.queue.JdbcRemoteResultOutbox;
+import cn.nitrowater.velochatx.domain.remote.queue.RemoteResultOutbox;
 
 /** H2 round-trip for V003: credential row, UUID persistence and the result outbox. */
 class RemotePersistenceTest {
@@ -63,12 +66,12 @@ class RemotePersistenceTest {
     void outboxKeepsResultsUntilAcknowledgedAndDropsOldestWhenFull() throws Exception {
         H2DataBase db = freshDatabase();
         try {
-            RemoteEventQueue queue = new RemoteEventQueue(db);
+            JdbcRemoteResultOutbox queue = new JdbcRemoteResultOutbox(db);
             queue.enqueue("cmd-1", result());
             queue.enqueue("cmd-2", result());
 
             assertEquals(2, queue.count());
-            List<RemoteEventQueue.QueuedResult> batch = queue.drain();
+            List<RemoteResultOutbox.QueuedResult> batch = queue.drain();
             assertEquals(2, batch.size());
             assertEquals("cmd-1", batch.get(0).commandId());
             assertEquals("OK", batch.get(0).result().status());
@@ -143,7 +146,7 @@ class RemotePersistenceTest {
     }
 
     private static RemoteDto.CommandResultReq result() {
-        return new RemoteDto.CommandResultReq("OK", null, RemoteJson.object());
+        return new RemoteDto.CommandResultReq("OK", null, JsonUtil.object());
     }
 
     private static H2DataBase freshDatabase() throws Exception {

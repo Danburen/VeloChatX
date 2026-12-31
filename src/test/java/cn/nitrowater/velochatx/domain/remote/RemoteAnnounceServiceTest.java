@@ -1,5 +1,6 @@
 package cn.nitrowater.velochatx.domain.remote;
 
+import cn.nitrowater.waterapi.utils.JsonUtil;
 import cn.nitrowater.velochatx.domain.broadcast.BroadcastServiceImpl;
 import cn.nitrowater.velochatx.domain.channel.ChannelServiceImpl;
 import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
@@ -62,7 +63,7 @@ class RemoteAnnounceServiceTest {
     @Test
     void announceDefaultsToAllWithStructuredParams() {
         assertEquals(List.of(RemoteCapability.ANNOUNCE), service.getSupportedCapabilities());
-        JsonObject params = RemoteJson.object();
+        JsonObject params = JsonUtil.object();
         params.addProperty("message", "Remote hello");
 
         JsonObject data = service.execute(RemoteCapability.ANNOUNCE, params);
@@ -76,7 +77,7 @@ class RemoteAnnounceServiceTest {
 
     @Test
     void announceSupportsScopedTargetsAndProxyAlias() {
-        JsonObject channelParams = RemoteJson.object();
+        JsonObject channelParams = JsonUtil.object();
         channelParams.addProperty("message", "Hello {server}");
         channelParams.addProperty("scope", "channel");
         channelParams.addProperty("target", "login");
@@ -89,7 +90,7 @@ class RemoteAnnounceServiceTest {
         assertEquals(List.of("[A] Hello lobby"), sender.serverBroadcastTexts("lobby"));
         assertEquals(List.of("[A] Hello server1"), sender.serverBroadcastTexts("server1"));
 
-        JsonObject proxyParams = RemoteJson.object();
+        JsonObject proxyParams = JsonUtil.object();
         proxyParams.addProperty("message", "Alias");
         proxyParams.addProperty("scope", "proxy");
         assertEquals("all", service.execute(RemoteCapability.ANNOUNCE, proxyParams).get("scope").getAsString());
@@ -99,39 +100,39 @@ class RemoteAnnounceServiceTest {
     @Test
     void announceRejectsMalformedParamsAndUnknownTargets() {
         assertThrows(IllegalArgumentException.class,
-                () -> service.execute(RemoteCapability.ANNOUNCE, RemoteJson.object()));
+                () -> service.execute(RemoteCapability.ANNOUNCE, JsonUtil.object()));
 
-        JsonObject blank = RemoteJson.object();
+        JsonObject blank = JsonUtil.object();
         blank.addProperty("message", " ");
         assertThrows(IllegalArgumentException.class,
                 () -> service.execute(RemoteCapability.ANNOUNCE, blank));
 
-        JsonObject noTarget = RemoteJson.object();
+        JsonObject noTarget = JsonUtil.object();
         noTarget.addProperty("message", "Hi");
         noTarget.addProperty("scope", "server");
         assertThrows(IllegalArgumentException.class,
                 () -> service.execute(RemoteCapability.ANNOUNCE, noTarget));
 
-        JsonObject badScope = RemoteJson.object();
+        JsonObject badScope = JsonUtil.object();
         badScope.addProperty("message", "Hi");
         badScope.addProperty("scope", "world");
         assertThrows(IllegalArgumentException.class,
                 () -> service.execute(RemoteCapability.ANNOUNCE, badScope));
 
-        JsonObject nonStringScope = RemoteJson.object();
+        JsonObject nonStringScope = JsonUtil.object();
         nonStringScope.addProperty("message", "Hi");
         nonStringScope.addProperty("scope", 1);
         assertThrows(IllegalArgumentException.class,
                 () -> service.execute(RemoteCapability.ANNOUNCE, nonStringScope));
 
-        JsonObject nonStringTarget = RemoteJson.object();
+        JsonObject nonStringTarget = JsonUtil.object();
         nonStringTarget.addProperty("message", "Hi");
         nonStringTarget.addProperty("scope", "server");
         nonStringTarget.addProperty("target", 1);
         assertThrows(IllegalArgumentException.class,
                 () -> service.execute(RemoteCapability.ANNOUNCE, nonStringTarget));
 
-        JsonObject unknown = RemoteJson.object();
+        JsonObject unknown = JsonUtil.object();
         unknown.addProperty("message", "Hi");
         unknown.addProperty("scope", "server");
         unknown.addProperty("target", "ghost");
@@ -141,6 +142,6 @@ class RemoteAnnounceServiceTest {
         assertTrue(sender.allBroadcasts.isEmpty());
         assertTrue(sender.serverBroadcasts.isEmpty());
         assertThrows(IllegalArgumentException.class,
-                () -> service.execute(RemoteCapability.STATUS, RemoteJson.object()));
+                () -> service.execute(RemoteCapability.STATUS, JsonUtil.object()));
     }
 }

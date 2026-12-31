@@ -66,7 +66,7 @@ class RemoteModuleReloadTest {
         String instanceId = credentials.instanceId().orElseThrow();
         RemoteTestSupport.FakeLogger logger = new RemoteTestSupport.FakeLogger();
         RemoteClient client = client(credentials, logger);
-        client.forceRunning(true);
+        client.forceRunning();
         RemoteModule module = module(credentials, client, logger);
 
         module.onEvent(new KernelConfigUpdateEvent(config(false, "https://old.test")));
@@ -98,7 +98,7 @@ class RemoteModuleReloadTest {
         RemoteCredentialServiceImpl credentials = credentials(true, "https://old.test");
         RemoteTestSupport.FakeLogger logger = new RemoteTestSupport.FakeLogger();
         RemoteClient client = client(credentials, logger);
-        client.forceRunning(true);
+        client.forceRunning();
         RemoteModule module = module(credentials, client, logger);
 
         module.onEvent(new KernelConfigUpdateEvent(config(true, "https://new.test")));

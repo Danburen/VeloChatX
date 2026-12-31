@@ -1,5 +1,6 @@
 package cn.nitrowater.velochatx.domain.remote;
 
+import cn.nitrowater.waterapi.utils.JsonUtil;
 import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcHandler;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcResult;
@@ -34,13 +35,13 @@ class RpcRegistryTest {
         RpcRegistry registry = new RpcRegistry(
                 handler(List.of(RemoteCapability.STATUS, RemoteCapability.ANNOUNCE), (capability, params) -> {
                     invoked.add(capability);
-                    return RemoteJson.object();
+                    return JsonUtil.object();
                 }));
 
         for (String method : List.of("exec", "onlinePlayers", "broadcast", "reload")) {
-            RpcResult outcome = registry.dispatch(method, RemoteJson.object());
+            RpcResult outcome = registry.dispatch(method, JsonUtil.object());
             assertEquals("ERROR", outcome.status(), method);
-            assertTrue(outcome.error().contains("unknown method"), method);
+            assertTrue(outcome.message().contains("unknown method"), method);
         }
         assertTrue(invoked.isEmpty());
         assertEquals("ERROR", registry.dispatch(null, null).status());
@@ -53,19 +54,19 @@ class RpcRegistryTest {
         RpcRegistry registry = new RpcRegistry(
                 handler(List.of(RemoteCapability.STATUS), (capability, params) -> {
                     invoked.add(capability);
-                    JsonObject data = RemoteJson.object();
+                    JsonObject data = JsonUtil.object();
                     data.addProperty("onlinePlayers", 3);
                     return data;
                 }),
                 handler(List.of(RemoteCapability.ANNOUNCE), (capability, params) -> {
                     invoked.add(capability);
-                    JsonObject data = RemoteJson.object();
+                    JsonObject data = JsonUtil.object();
                     data.addProperty("sent", true);
                     return data;
                 }));
 
-        RpcResult status = registry.dispatch("status", RemoteJson.object());
-        RpcResult announce = registry.dispatch("announce", RemoteJson.object());
+        RpcResult status = registry.dispatch("status", JsonUtil.object());
+        RpcResult announce = registry.dispatch("announce", JsonUtil.object());
 
         assertEquals(List.of(RemoteCapability.STATUS, RemoteCapability.ANNOUNCE), invoked);
         assertEquals("OK", status.status());
@@ -80,39 +81,39 @@ class RpcRegistryTest {
         RpcRegistry registry = new RpcRegistry(
                 handler(List.of(RemoteCapability.STATUS, RemoteCapability.ANNOUNCE), (capability, params) -> {
                     invoked.add(capability);
-                    return RemoteJson.object();
+                    return JsonUtil.object();
                 }));
 
-        assertEquals("OK", registry.dispatch("status", RemoteJson.object()).status());
-        assertEquals("OK", registry.dispatch("announce", RemoteJson.object()).status());
+        assertEquals("OK", registry.dispatch("status", JsonUtil.object()).status());
+        assertEquals("OK", registry.dispatch("announce", JsonUtil.object()).status());
         assertEquals(List.of(RemoteCapability.STATUS, RemoteCapability.ANNOUNCE), invoked);
     }
 
     @Test
     void capabilityWithoutRegisteredHandlerReturnsError() {
         RpcRegistry registry = new RpcRegistry(
-                handler(List.of(RemoteCapability.STATUS), (capability, params) -> RemoteJson.object()));
+                handler(List.of(RemoteCapability.STATUS), (capability, params) -> JsonUtil.object()));
 
-        RpcResult outcome = registry.dispatch("announce", RemoteJson.object());
+        RpcResult outcome = registry.dispatch("announce", JsonUtil.object());
 
         assertEquals("ERROR", outcome.status());
-        assertTrue(outcome.error().contains("no handler registered"));
+        assertTrue(outcome.message().contains("no handler registered"));
     }
 
     @Test
     void registrationRejectsDuplicatesEmptyDeclarationsAndNullEntries() {
         RpcHandler announce = handler(List.of(RemoteCapability.ANNOUNCE),
-                (capability, params) -> RemoteJson.object());
+                (capability, params) -> JsonUtil.object());
 
         assertThrows(IllegalArgumentException.class, () -> new RpcRegistry(announce, announce));
         assertThrows(IllegalArgumentException.class, () -> new RpcRegistry((RpcHandler) null));
         assertThrows(IllegalArgumentException.class, () -> new RpcRegistry(
-                handler(List.of(), (capability, params) -> RemoteJson.object())));
+                handler(List.of(), (capability, params) -> JsonUtil.object())));
         assertThrows(IllegalArgumentException.class, () -> new RpcRegistry(
-                handler(null, (capability, params) -> RemoteJson.object())));
+                handler(null, (capability, params) -> JsonUtil.object())));
         assertThrows(IllegalArgumentException.class, () -> new RpcRegistry(
                 handler(java.util.Arrays.asList(RemoteCapability.STATUS, null),
-                        (capability, params) -> RemoteJson.object())));
+                        (capability, params) -> JsonUtil.object())));
     }
 
     @Test
@@ -125,18 +126,18 @@ class RpcRegistryTest {
         RpcResult outcome = registry.dispatch("status", null);
 
         assertEquals("ERROR", outcome.status());
-        assertEquals(512, outcome.error().getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
+        assertEquals(512, outcome.message().getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
     }
 
     @Test
     void outcomeResultsAreLimitedToOkErrorTimeoutAndBounded() {
-        JsonObject data = RemoteJson.object();
+        JsonObject data = JsonUtil.object();
         data.addProperty("sent", true);
         assertEquals("OK", RpcResult.ok(data).status());
         assertEquals(data, RpcResult.ok(data).data());
         assertEquals("TIMEOUT", RpcResult.timeout().status());
-        assertEquals("execution failed", RpcResult.error(null).error());
-        assertEquals(512, RpcResult.error("x".repeat(900)).error()
+        assertEquals("execution failed", RpcResult.error(null).message());
+        assertEquals(512, RpcResult.error("x".repeat(900)).message()
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
     }
 

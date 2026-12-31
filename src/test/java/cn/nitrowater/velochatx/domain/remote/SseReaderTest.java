@@ -1,5 +1,8 @@
 package cn.nitrowater.velochatx.domain.remote;
 
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDto;
+import cn.nitrowater.waterapi.utils.JsonUtil;
+import cn.nitrowater.waterapi.web.SseReader;
 import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;
@@ -9,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
-import cn.nitrowater.velochatx.domain.remote.transport.SseReader;
 
 class SseReaderTest {
 
@@ -82,10 +84,10 @@ class SseReaderTest {
         reader(stream).readLoop(frames::add);
 
         assertEquals(1, frames.size());
-        RemoteDto.CommandFrame frame = SseReader.parseCommand(frames.get(0).data());
+        RemoteDto.CommandFrame frame = RemoteDto.parseCommandFrame(frames.get(0).data());
         assertEquals("c-5", frame.commandId());
         assertEquals("broadcast", frame.method());
-        assertEquals("hello", RemoteJson.string(frame.params(), "message", ""));
+        assertEquals("hello", JsonUtil.string(frame.params(), "message", ""));
         assertEquals(1L, frame.issuedAt());
     }
 
@@ -94,6 +96,6 @@ class SseReaderTest {
     }
 
     private static RemoteDto.CommandFrame parse(SseReader.Frame frame) {
-        return SseReader.parseCommand(frame.data());
+        return RemoteDto.parseCommandFrame(frame.data());
     }
 }

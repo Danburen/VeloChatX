@@ -3,7 +3,7 @@ package cn.nitrowater.velochatx.domain.remote;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteConnectionStatus;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.remote.protocol.RemoteApiException;
-import cn.nitrowater.velochatx.domain.remote.protocol.RemoteCodes;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteCode;
 import cn.nitrowater.velochatx.domain.shared.VeloChatXSystemMessage;
 import cn.nitrowater.waterapi.domain.logger.LoggerService;
 
@@ -58,25 +58,24 @@ final class RemoteFailureHandler {
     }
 
     void handle(RemoteApiException error, boolean sse) {
-        String code = error.code() == null ? "" : error.code();
-        switch (code) {
-            case RemoteCodes.UNAUTHORIZED -> {
+        switch (error.code()) {
+            case UNAUTHORIZED -> {
                 state.halt("api key rejected (401)");
                 credentials.markStatus(RemoteConnectionStatus.REVOKED);
                 logger.warning("Remote monitoring stopped: api key unauthorized. "
                         + "Check the key in N; it was neither cleared nor rotated locally.");
             }
-            case RemoteCodes.FORBIDDEN -> {
+            case FORBIDDEN -> {
                 state.halt("missing scope (403)");
                 logger.warning("Remote monitoring stopped: " + error.describe()
                         + ". Reissue the key with telemetry/rpc scopes.");
             }
-            case RemoteCodes.LIMIT_EXCEEDED -> {
+            case LIMIT_EXCEEDED -> {
                 state.halt("instance limit exceeded (3)");
                 logger.warning("Remote monitoring stopped: this key already has 3 instances. "
                         + "Remove one in N's instance page, then reconnect.");
             }
-            case RemoteCodes.DISABLED -> {
+            case DISABLED -> {
                 // Site kill switch rejects all requests; halt the state machine, local retries cannot help.
                 state.halt("NitroWater integration disabled (503)");
                 credentials.markStatus(RemoteConnectionStatus.DISCONNECTED);
@@ -85,7 +84,7 @@ final class RemoteFailureHandler {
                     logger.warning(messageRenderer.apply(VeloChatXSystemMessage.REMOTE_SITE_DISABLED));
                 }
             }
-            case RemoteCodes.CONFLICT -> {
+            case CONFLICT -> {
                 if (sse && state.noteConflictRetry() < CONFLICT_RETRIES_BEFORE_ROTATE) {
                     logger.debug("Instance stream conflict (409); retrying with the same instance id: "
                             + error.describe());
@@ -116,9 +115,9 @@ final class RemoteFailureHandler {
                             + "keeping the old instance id to avoid drift.");
                 }
             }
-            case RemoteCodes.RATE_LIMITED -> state.rateLimited();
-            case RemoteCodes.BAD_PROTOCOL -> logger.warning("Remote protocol rejected: " + error.describe());
-            case RemoteCodes.NOT_FOUND -> {
+            case RATE_LIMITED -> state.rateLimited();
+            case BAD_PROTOCOL -> logger.warning("Remote protocol rejected: " + error.describe());
+            case NOT_FOUND -> {
                 if (sse) {
                     // The command stream only accepts registered instances; schedule a heartbeat
                     // instead of waiting up to a full 30s interval.
@@ -130,9 +129,10 @@ final class RemoteFailureHandler {
                             + error.describe());
                 }
             }
-            default -> {
+            case OFFLINE -> transportFailure(error.describe());
+            case UNKNOWN -> {
                 // 5xx/offline failures are recoverable: retry quietly and warn once per outage.
-                if (error.status() >= 500 || RemoteCodes.OFFLINE.equals(code) || code.startsWith("http_5")) {
+                if (error.status() >= 500) {
                     transportFailure(error.describe());
                 } else {
                     logger.warning("Remote request failed: " + error.describe());

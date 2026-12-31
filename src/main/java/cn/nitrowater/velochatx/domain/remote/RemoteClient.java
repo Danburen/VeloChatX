@@ -3,7 +3,7 @@ package cn.nitrowater.velochatx.domain.remote;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteConnectionStatus;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.remote.protocol.RemoteApiException;
-import cn.nitrowater.velochatx.domain.remote.protocol.RemoteCodes;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteCode;
 import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDefaults;
 import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDto;
 import cn.nitrowater.velochatx.domain.remote.queue.RemoteResultOutbox;
@@ -99,9 +99,7 @@ public final class RemoteClient {
     /**
      * Test hook: drive the lifecycle methods directly without background threads.
      */
-    void forceRunning(boolean value) {
-        running = value;
-    }
+    void forceRunning() { running = true; }
 
     public RemoteStateMachine state() {
         return state;
@@ -215,7 +213,7 @@ public final class RemoteClient {
             logger.debug("Remote heartbeat #{0} rejected: {1}", seq, e.describe());
             handleError(e, false);
             // Push the schedule out on every rejection so unknown errors do not retry every tick.
-            if (!e.is(RemoteCodes.RATE_LIMITED)) {
+            if (!e.is(RemoteCode.RATE_LIMITED)) {
                 state.heartbeatSent(System.currentTimeMillis(), RemoteDefaults.HEARTBEAT_INTERVAL_MS);
             }
         } catch (IOException e) {

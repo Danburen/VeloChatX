@@ -1,5 +1,6 @@
 package cn.nitrowater.velochatx.domain.remote;
 
+import cn.nitrowater.velochatx.domain.remote.protocol.RemotePaths;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,5 +31,11 @@ class RemotePathsTest {
         assertEquals("", RemotePaths.apiBase(null));
         assertEquals("", RemotePaths.apiBase(""));
         assertEquals("", RemotePaths.apiBase("   "));
+    }
+
+    @Test
+    void resultPathEncodesCommandId() {
+        assertEquals("/commands/cmd-1/result", RemotePaths.resultPath("cmd-1"));
+        assertEquals("/commands/a+b/result", RemotePaths.resultPath("a b"));
     }
 }

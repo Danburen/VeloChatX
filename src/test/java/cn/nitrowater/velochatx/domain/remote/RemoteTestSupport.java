@@ -1,5 +1,7 @@
 package cn.nitrowater.velochatx.domain.remote;
 
+import cn.nitrowater.waterapi.utils.JsonUtil;
+import cn.nitrowater.waterapi.web.SseConnection;
 import com.google.gson.JsonObject;
 import cn.nitrowater.waterapi.common.AnsiColor;
 import cn.nitrowater.waterapi.domain.logger.LoggerService;
@@ -26,12 +28,13 @@ import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialServiceImpl;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialStore;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteSecretCodec;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteApiException;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDto;
 import cn.nitrowater.velochatx.domain.remote.queue.RemoteResultOutbox;
 import cn.nitrowater.velochatx.domain.remote.rpc.RemoteCapability;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcHandler;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
 import cn.nitrowater.velochatx.domain.remote.transport.RemoteTransport;
-import cn.nitrowater.velochatx.domain.remote.transport.SseConnection;
 
 /** Shared in-memory fakes for the remote unit tests. */
 final class RemoteTestSupport {
@@ -222,13 +225,10 @@ final class RemoteTestSupport {
     static final class FakeTransport implements RemoteTransport {
         final List<String> paths = new ArrayList<>();
         final List<Object> bodies = new ArrayList<>();
-        Function<String, Object> responder = path -> RemoteJson.object();
+        Function<String, Object> responder = path -> JsonUtil.object();
         int sseOpens;
 
-        @Override
-        public JsonObject post(String path, Object body) throws IOException, RemoteApiException {
-            paths.add(path);
-            bodies.add(body);
+        private Object respond(String path) throws IOException, RemoteApiException {
             Object next = responder.apply(path);
             if (next instanceof RemoteApiException e) {
                 throw e;
@@ -236,13 +236,30 @@ final class RemoteTestSupport {
             if (next instanceof IOException e) {
                 throw e;
             }
-            return next instanceof JsonObject json ? json : RemoteJson.object();
+            return next;
+        }
+
+        @Override
+        public String heartbeat(RemoteDto.HeartbeatReq request) throws IOException, RemoteApiException {
+            paths.add("/heartbeat");
+            bodies.add(request);
+            Object next = respond("/heartbeat");
+            return next instanceof JsonObject json ? JsonUtil.string(json, "displayName", "") : "";
         }
 
         @Override
         public SseConnection openSse(String instanceId, String lastEventId) {
             sseOpens++;
             return new SseConnection(new BufferedReader(new StringReader("")));
+        }
+
+        @Override
+        public void uploadResult(String commandId, RemoteDto.CommandResultReq result)
+                throws IOException, RemoteApiException {
+            String path = "/commands/" + commandId + "/result";
+            paths.add(path);
+            bodies.add(result);
+            respond(path);
         }
     }
 
@@ -278,13 +295,13 @@ final class RemoteTestSupport {
 
             @Override
             public JsonObject execute(RemoteCapability capability, JsonObject params) {
-                return RemoteJson.object();
+                return JsonUtil.object();
             }
         });
     }
 
     static JsonObject heartbeatData() {
-        JsonObject data = RemoteJson.object();
+        JsonObject data = JsonUtil.object();
         data.addProperty("v", 1);
         data.addProperty("instanceId", "instance-test");
         data.addProperty("displayName", "instance-test");

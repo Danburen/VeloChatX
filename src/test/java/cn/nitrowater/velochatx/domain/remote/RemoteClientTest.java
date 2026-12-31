@@ -1,5 +1,6 @@
 package cn.nitrowater.velochatx.domain.remote;
 
+import cn.nitrowater.waterapi.utils.JsonUtil;
 import org.junit.jupiter.api.Test;
 
 import com.google.gson.JsonObject;
@@ -11,6 +12,10 @@ import java.util.function.Function;
 import static org.junit.jupiter.api.Assertions.*;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteConnectionStatus;
 import cn.nitrowater.velochatx.domain.remote.credential.RemoteCredentialService;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteApiException;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteCode;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDefaults;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDto;
 import cn.nitrowater.velochatx.domain.remote.rpc.RpcRegistry;
 
 class RemoteClientTest {
@@ -21,7 +26,7 @@ class RemoteClientTest {
         Harness h = harness(Map.of(), path -> {
             if (path.equals("/heartbeat") && first[0]) {
                 first[0] = false;
-                return new RemoteApiException(409, RemoteCodes.CONFLICT, "clone");
+                return new RemoteApiException(409, RemoteCode.CONFLICT, "clone");
             }
             return RemoteTestSupport.heartbeatData();
         });
@@ -45,7 +50,7 @@ class RemoteClientTest {
     @Test
     void threeConsecutive409sHaltWithoutFurtherRotation() throws Exception {
         Harness h = harness(Map.of(),
-                path -> new RemoteApiException(409, RemoteCodes.CONFLICT, "clone"));
+                path -> new RemoteApiException(409, RemoteCode.CONFLICT, "clone"));
 
         h.client.heartbeatOnce(); // rotates once
         String stableId = h.credentials.instanceId().orElseThrow();
@@ -77,15 +82,15 @@ class RemoteClientTest {
         RemoteClient client = RemoteTestSupport.client(credentials, transport,
                 new RemoteTestSupport.FakeOutbox(),
                 RemoteTestSupport.okRpcRegistry(), logger);
-        client.forceRunning(true);
+        client.forceRunning();
 
         for (int i = 0; i < 6; i++) {
-            client.handleError(new RemoteApiException(409, RemoteCodes.CONFLICT, "stale stream"), true);
+            client.handleError(new RemoteApiException(409, RemoteCode.CONFLICT, "stale stream"), true);
             assertEquals(original, credentials.instanceId().orElseThrow(),
                     "a restart / close lag must not immediately rotate the UUID");
         }
 
-        client.handleError(new RemoteApiException(409, RemoteCodes.CONFLICT, "real clone"), true);
+        client.handleError(new RemoteApiException(409, RemoteCode.CONFLICT, "real clone"), true);
 
         String rotated = credentials.instanceId().orElseThrow();
         assertNotEquals(original, rotated);
@@ -104,12 +109,12 @@ class RemoteClientTest {
                 new RemoteTestSupport.FakeTransport(), new RemoteTestSupport.FakeOutbox(),
                 RemoteTestSupport.okRpcRegistry(),
                 new RemoteTestSupport.FakeLogger());
-        client.forceRunning(true);
+        client.forceRunning();
         long now = System.currentTimeMillis();
         client.state().heartbeatSent(now, 30_000L);
         assertFalse(client.state().heartbeatDue(now + 1_000L));
 
-        client.handleError(new RemoteApiException(404, RemoteCodes.NOT_FOUND, "Instance not found"), true);
+        client.handleError(new RemoteApiException(404, RemoteCode.NOT_FOUND, "Instance not found"), true);
 
         assertTrue(client.state().heartbeatDue(now + 1_000L),
                 "an SSE not_found must schedule a heartbeat immediately");
@@ -124,11 +129,11 @@ class RemoteClientTest {
                 new RemoteTestSupport.FakeTransport(), new RemoteTestSupport.FakeOutbox(),
                 RemoteTestSupport.okRpcRegistry(),
                 new RemoteTestSupport.FakeLogger());
-        client.forceRunning(true);
+        client.forceRunning();
         long now = System.currentTimeMillis();
         client.state().heartbeatSent(now, 30_000L);
 
-        client.handleError(new RemoteApiException(404, RemoteCodes.NOT_FOUND, "wrong path"), false);
+        client.handleError(new RemoteApiException(404, RemoteCode.NOT_FOUND, "wrong path"), false);
 
         assertFalse(client.state().heartbeatDue(now + 1_000L));
     }
@@ -136,7 +141,7 @@ class RemoteClientTest {
     @Test
     void forbiddenKeyStopsOutboundTrafficWithoutClearingTheKey() throws Exception {
         Harness h = harness(Map.of(), path ->
-                new RemoteApiException(403, RemoteCodes.FORBIDDEN, "missing scope"));
+                new RemoteApiException(403, RemoteCode.FORBIDDEN, "missing scope"));
         String instanceId = h.credentials.instanceId().orElseThrow();
 
         h.client.heartbeatOnce();
@@ -154,7 +159,7 @@ class RemoteClientTest {
     @Test
     void unauthorizedKeyIsMarkedRevokedWithoutClearingTheCredential() throws Exception {
         Harness h = harness(Map.of(), path ->
-                new RemoteApiException(401, RemoteCodes.UNAUTHORIZED, "bad key"));
+                new RemoteApiException(401, RemoteCode.UNAUTHORIZED, "bad key"));
         String instanceId = h.credentials.instanceId().orElseThrow();
 
         h.client.heartbeatOnce();
@@ -171,14 +176,14 @@ class RemoteClientTest {
 
     @Test
     void commandResultIsPersistedBeforeUploadAndReplayIsIgnored() throws Exception {
-        Harness h = harness(Map.of(), path -> RemoteJson.object());
+        Harness h = harness(Map.of(), path -> JsonUtil.object());
         h.transport.responder = path -> {
             assertEquals(1, h.outbox.count(), "the result must be in H2 before the POST is attempted");
-            return RemoteJson.object();
+            return JsonUtil.object();
         };
 
         RemoteDto.CommandFrame frame =
-                new RemoteDto.CommandFrame(1L, "cmd-1", "status", RemoteJson.object(), 10L);
+                new RemoteDto.CommandFrame(1L, "cmd-1", "status", JsonUtil.object(), 10L);
         h.client.handleCommand(frame);
 
         assertEquals(List.of("/commands/cmd-1/result"), h.transport.paths);
@@ -188,7 +193,7 @@ class RemoteClientTest {
         assertEquals("OK", payload.status());
         assertNull(payload.message());
         assertTrue(payload.data().isEmpty());
-        JsonObject wire = RemoteJson.parseObject(RemoteJson.write(payload));
+        JsonObject wire = JsonUtil.parseObject(JsonUtil.write(payload));
         assertEquals(java.util.Set.of("status", "message", "data"), wire.keySet());
         assertTrue(wire.get("message").isJsonNull());
 
@@ -203,11 +208,11 @@ class RemoteClientTest {
             if (path.startsWith("/commands/") && fail[0]) {
                 return new IOException("connection reset");
             }
-            return RemoteJson.object();
+            return JsonUtil.object();
         });
 
         h.client.handleCommand(
-                new RemoteDto.CommandFrame(1L, "cmd-2", "status", RemoteJson.object(), 10L));
+                new RemoteDto.CommandFrame(1L, "cmd-2", "status", JsonUtil.object(), 10L));
         assertEquals(1, h.outbox.count());
 
         fail[0] = false;
@@ -248,11 +253,11 @@ class RemoteClientTest {
 
     @Test
     void versionFieldsAreClampedToServerLimit() throws Exception {
-        assertEquals("unknown", RemoteClient.clampVersion(null));
-        assertEquals("unknown", RemoteClient.clampVersion("   "));
-        assertEquals("2.1.0", RemoteClient.clampVersion("  2.1.0  "));
+        assertEquals("unknown", RemoteDefaults.clampVersion(null));
+        assertEquals("unknown", RemoteDefaults.clampVersion("   "));
+        assertEquals("2.1.0", RemoteDefaults.clampVersion("  2.1.0  "));
         String longVersion = "Velocity " + "Z".repeat(100);
-        assertEquals(64, RemoteClient.clampVersion(longVersion).length());
+        assertEquals(64, RemoteDefaults.clampVersion(longVersion).length());
 
         // The clamped value is what actually goes on the wire in the heartbeat payload.
         RemoteTestSupport.FakeStore store = new RemoteTestSupport.FakeStore();
@@ -263,7 +268,7 @@ class RemoteClientTest {
                 RemoteTestSupport.okRpcRegistry(), new RemoteTestSupport.FakeLogger(),
                 "2.1.0", longVersion, template -> template.getKey(),
                 new RemoteTestSupport.DirectExecutor(), new RemoteTestSupport.DirectExecutor());
-        client.forceRunning(true);
+        client.forceRunning();
         client.state().forceDue();
         client.heartbeatOnce();
 
@@ -283,7 +288,7 @@ class RemoteClientTest {
         assertTrue(h.logger.debugs.stream().anyMatch(s -> s.contains("Remote heartbeat #")
                 && s.contains(" ok:") && s.contains("displayName=instance-test")), h.logger.debugs.toString());
 
-        h.client.handleCommand(new RemoteDto.CommandFrame(7L, "cmd-dbg", "status", RemoteJson.object(), 10L));
+        h.client.handleCommand(new RemoteDto.CommandFrame(7L, "cmd-dbg", "status", JsonUtil.object(), 10L));
 
         assertTrue(h.logger.debugs.stream().anyMatch(s -> s.contains("Remote command received")
                 && s.contains("id=cmd-dbg") && s.contains("method=status")), h.logger.debugs.toString());
@@ -385,7 +390,7 @@ class RemoteClientTest {
         RemoteTestSupport.FakeLogger logger = new RemoteTestSupport.FakeLogger();
         RpcRegistry rpc = RemoteTestSupport.okRpcRegistry();
         RemoteClient client = RemoteTestSupport.client(credentials, transport, outbox, rpc, logger);
-        client.forceRunning(true);
+        client.forceRunning();
         return new Harness(credentials, store, transport, outbox, logger, client);
     }
 

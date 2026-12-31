@@ -1,7 +1,7 @@
 package cn.nitrowater.velochatx.domain.remote.transport;
 
 import cn.nitrowater.velochatx.domain.remote.protocol.RemoteApiException;
-import cn.nitrowater.velochatx.domain.remote.protocol.RemoteCodes;
+import cn.nitrowater.velochatx.domain.remote.protocol.RemoteCode;
 import cn.nitrowater.velochatx.domain.remote.protocol.RemoteDto;
 import cn.nitrowater.velochatx.domain.remote.protocol.RemotePaths;
 import cn.nitrowater.waterapi.utils.JsonUtil;
@@ -63,38 +63,32 @@ public final class HttpRemoteTransport implements RemoteTransport {
         int status = response.status();
         JsonObject envelope = JsonUtil.parseObjectOrNull(response.body());
         if (status < 200 || status >= 300) {
-            throw failure(status, envelope);
+            throw buildFailException(status, envelope);
         }
         if (envelope == null) {
-            throw new RemoteApiException(status, RemoteCodes.BAD_PROTOCOL, "Malformed JSON response");
+            throw new RemoteApiException(status, RemoteCode.BAD_PROTOCOL, "Malformed JSON response");
         }
         if (!JsonUtil.bool(envelope, "success", true)) {
-            throw failure(status, envelope);
+            throw buildFailException(status, envelope);
         }
         var data = envelope.get("data");
         return data == null || !data.isJsonObject() ? JsonUtil.object() : data.getAsJsonObject();
     }
 
-    private static RemoteApiException failure(int status, JsonObject envelope) {
+    private static RemoteApiException buildFailException(int status, JsonObject envelope) {
         String fallback = "HTTP " + status;
         String code = JsonUtil.string(envelope, "code", "");
-        if (code.isBlank()) {
-            code = switch (status) {
-                case 400 -> RemoteCodes.BAD_PROTOCOL;
-                case 401 -> RemoteCodes.UNAUTHORIZED;
-                case 403 -> RemoteCodes.FORBIDDEN;
-                case 404 -> RemoteCodes.NOT_FOUND;
-                case 409 -> RemoteCodes.CONFLICT;
-                case 429 -> RemoteCodes.RATE_LIMITED;
-                case 503 -> RemoteCodes.OFFLINE;
-                default -> "http_" + status;
-            };
-        }
         String message = JsonUtil.string(envelope, "message", fallback);
         if (message.isBlank()) {
             message = fallback;
         }
-        return new RemoteApiException(status, code, message.length() > 256 ? message.substring(0, 256) : message);
+        // trim message
+        if (message.length() > 256) {
+            message = message.substring(0, 256);
+        }
+        return code.isBlank()
+                ? new RemoteApiException(status, RemoteCode.fromStatus(status), message)
+                : new RemoteApiException(status, code, message);
     }
 
     @Override
@@ -114,7 +108,7 @@ public final class HttpRemoteTransport implements RemoteTransport {
         WebHttpClient.StreamResponse response = http.openStream(
                 base() + RemotePaths.COMMAND_STREAM + query, headers);
         if (response.status() < 200 || response.status() >= 300) {
-            throw failure(response.status(), JsonUtil.parseObjectOrNull(response.readBody()));
+            throw buildFailException(response.status(), JsonUtil.parseObjectOrNull(response.readBody()));
         }
         return new SseConnection(
                 new BufferedReader(new InputStreamReader(response.stream(), StandardCharsets.UTF_8)));
